@@ -1,0 +1,20 @@
+export {};
+
+const proc = Bun.spawn(["npm", "pack", "--dry-run", "--json"], {
+  stdout: "pipe",
+  stderr: "inherit",
+});
+const report = JSON.parse(await new Response(proc.stdout).text());
+if (await proc.exited) throw new Error("npm pack failed");
+const files = report[0].files.map((entry: { path: string }) => entry.path);
+for (const path of [
+  "dist/plugin/index.js",
+  "dist/client/client.js",
+  "dist/server/db/index.js",
+  "dist/drizzle/0000_canvas.sql",
+  "cordis.patch.yml",
+  "LICENSE",
+]) {
+  if (!files.includes(path)) throw new Error(`Missing artifact: ${path}`);
+}
+console.log(`Package files verified: ${files.length}`);

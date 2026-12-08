@@ -1,0 +1,77 @@
+import { homedir } from "node:os";
+import { join } from "node:path";
+import type { Context } from "@deepseek-ai/cordis";
+import type {} from "@deepseek-ai/dsh-host-webserver";
+import { defineTool } from "@deepseek-ai/dsh-tools";
+import z from "@deepseek-ai/schemastery";
+import { getRequestListener } from "@hono/node-server";
+import { createDatabase } from "../server/db/index.ts";
+import { createApp } from "../server/index.ts";
+export const name = "dsh-sky-canvas";
+export const inject = ["webServer", "tools"];
+export const Config = z.object({
+  dataDir: z.string().default(join(homedir(), ".local/share/dsh-sky-canvas")),
+});
+export interface Config {
+  dataDir: string;
+}
+export function apply(ctx: Context, config: Config) {
+  ctx.effect(async function* () {
+    const database = await createDatabase(join(config.dataDir, "canvas.db"));
+    yield () => database.close();
+    const app = createApp({ database });
+    const listener = getRequestListener(app.fetch);
+    const disposeRoute = ctx.webServer.register({
+      kind: "prefix",
+      path: "/sky-canvas/api",
+      auth: "required",
+      handler: async (req, res, peer) => {
+        if (peer?.principal.kind !== "owner") {
+          res.writeHead(403);
+          res.end();
+          return;
+        }
+        await listener(req, res);
+      },
+    });
+    yield disposeRoute;
+    const disposeTool = ctx.tools.register(
+      defineTool({
+        name: "sky_canvas_list",
+        environment: "independent",
+        description: "List local canvas metadata. This skeleton does not edit canvas contents.",
+        parameters: {},
+        output: {
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            properties: {
+              items: {
+                type: "array",
+                required: true,
+                items: {
+                  type: "object",
+                  additionalProperties: false,
+                  properties: {
+                    id: { type: "string", required: true },
+                    name: { type: "string", required: true },
+                    createdAt: { type: "string", required: true },
+                    updatedAt: { type: "string", required: true },
+                  },
+                },
+              },
+            },
+          },
+          render: (_args, value) => [{ type: "text", text: JSON.stringify(value) }],
+        },
+        async execute(_args, exec) {
+          exec.signal.throwIfAborted();
+          const response = await app.request("/sky-canvas/api/canvases");
+          if (!response.ok) throw new Error("Cannot list canvases");
+          return response.json();
+        },
+      }),
+    );
+    yield disposeTool;
+  }, "sky-canvas: database, authenticated route and tool");
+}

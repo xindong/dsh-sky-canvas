@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Sky canvas",
+    "description": "Canvas plugin scaffold with local canvas creation and listing inside the DSH sidebar. Canvas editing and media support are not implemented yet."
+  }
+}
