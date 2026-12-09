@@ -6,9 +6,13 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import z from "@deepseek-ai/schemastery";
 import { getRequestListener } from "@hono/node-server";
 import { createDatabase } from "../server/db/index.ts";
+import { SelectionRegistry } from "../server/features/conversations/selection.js";
 import { createApp } from "../server/index.ts";
+import { readBuildInfo } from "./build-info.js";
+import { installCanvasContext } from "./context.js";
+import { installCanvasTools } from "./tools.js";
 export const name = "dsh-sky-canvas";
-export const inject = ["webServer", "tools"];
+export const inject = ["webServer", "tools", "agents"];
 export const Config = z.object({
   dataDir: z.string().default(join(homedir(), ".local/share/dsh-sky-canvas")),
 });
@@ -19,7 +23,10 @@ export function apply(ctx: Context, config: Config) {
   ctx.effect(async function* () {
     const database = await createDatabase(join(config.dataDir, "canvas.db"));
     yield () => database.close();
-    const app = createApp({ database });
+    const selections = new SelectionRegistry();
+    const app = createApp({ database, selections, buildInfo: await readBuildInfo() });
+    yield installCanvasContext(ctx, database, selections);
+    yield installCanvasTools(ctx, database);
     const listener = getRequestListener(app.fetch);
     const disposeRoute = ctx.webServer.register({
       kind: "prefix",

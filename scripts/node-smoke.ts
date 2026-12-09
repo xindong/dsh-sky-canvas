@@ -2,10 +2,14 @@ import assert from "node:assert/strict";
 
 // Check the actual publishable Node modules, not Bun's compatibility layer.
 const { createDatabase } = await import(
-  new URL("../dist/server/db/index.js", import.meta.url).href
+  new URL(`${process.argv[2] ?? "../dist"}/server/db/index.js`, import.meta.url).href
 );
-const { createApp } = await import(new URL("../dist/server/index.js", import.meta.url).href);
-const plugin = await import(new URL("../dist/plugin/index.js", import.meta.url).href);
+const { createApp } = await import(
+  new URL(`${process.argv[2] ?? "../dist"}/server/index.js`, import.meta.url).href
+);
+const plugin = await import(
+  new URL(`${process.argv[2] ?? "../dist"}/plugin/index.js`, import.meta.url).href
+);
 assert.equal(typeof plugin.apply, "function");
 assert.ok(plugin.inject.includes("webServer"));
 const database = await createDatabase(":memory:");
@@ -21,7 +25,34 @@ try {
   const value = await response.json();
   assert.equal(value.item.name, "Node smoke");
   assert.equal((await (await app.request("/sky-canvas/api/canvases")).json()).items.length, 1);
+  const form = new FormData();
+  form.set("file", new File(["# Node archive"], "内容", { type: "application/octet-stream" }));
+  form.set("kind", "markdown");
+  const uploaded = await app.request("/sky-canvas/api/assets", { method: "POST", body: form });
+  assert.equal(uploaded.status, 201);
+  const { item: asset } = await uploaded.json();
+  const placed = await app.request(
+    `/sky-canvas/api/canvases/${value.item.id}/assets/${asset.assetId}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    },
+  );
+  assert.equal(placed.status, 201);
+  const exported = await app.request(`/sky-canvas/api/canvases/${value.item.id}/archive`);
+  assert.equal(exported.status, 200);
+  const backup = new FormData();
+  backup.set(
+    "file",
+    new File([await exported.arrayBuffer()], "node.skycanvas.zip", { type: "application/zip" }),
+  );
+  const imported = await app.request("/sky-canvas/api/archives", { method: "POST", body: backup });
+  assert.equal(imported.status, 201);
+  assert.equal((await imported.json()).canvasName, "Node smoke 2");
+  assert.equal((await (await app.request("/sky-canvas/api/assets")).json()).assets.length, 2);
   console.log("Node 24 SQLite + Hono smoke passed");
+  console.log("Node asset storage + ZIP roundtrip passed");
 } finally {
   database.close();
 }

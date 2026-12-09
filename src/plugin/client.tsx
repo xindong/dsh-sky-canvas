@@ -7,7 +7,6 @@ import type {} from "@deepseek-ai/dsh-client-ui-sidebar/client";
 import type {} from "@deepseek-ai/dsh-client-ui-workspace/client";
 import { PanelsTopLeft } from "lucide-react";
 import css from "../client/app.css?inline";
-import { createSelectionBridge } from "../client/features/conversations/attachments.ts";
 import { WorkbenchConversation } from "../client/features/conversations/Conversation.tsx";
 import { SidebarSelection } from "../client/features/conversations/SidebarSelection.tsx";
 import hostCss from "../client/features/workbench/host.css?inline";
@@ -19,6 +18,7 @@ import {
 } from "../client/features/workbench/navigation.ts";
 import { WorkbenchEntry } from "../client/features/workbench/WorkbenchEntry.tsx";
 
+declare const __SKY_SOURCE_ID__: string;
 export const inject = [
   "slots",
   "layout",
@@ -42,15 +42,14 @@ export function apply(ctx: Context) {
   ctx.effect(() => {
     const style = document.createElement("style");
     style.dataset.plugin = "dsh-sky-canvas";
+    style.dataset.sourceId =
+      typeof __SKY_SOURCE_ID__ === "undefined" ? "development" : __SKY_SOURCE_ID__;
     style.textContent = css + hostCss;
     document.head.append(style);
     return () => style.remove();
   }, "sky-canvas: styles");
   const host: HostServices = {
-    retain: (id) =>
-      ctx.sessions.retain(id, { source: "sky-canvas", facets: { conversation: true } }),
     openWorkspace: (id, adopt) => ctx.uiWorkspace.openWorkspace(id, adopt),
-    bridge: (reference, onRemove) => createSelectionBridge(ctx, reference, onRemove),
   };
   ctx.effect(
     () =>

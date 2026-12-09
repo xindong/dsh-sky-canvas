@@ -1,4 +1,13 @@
-import { blob, index, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import {
+  blob,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+import type { BoardDocument } from "pixiboardjs/core";
 
 export const canvases = sqliteTable(
   "canvases",
@@ -29,4 +38,35 @@ export const canvasImages = sqliteTable(
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("canvas_images_canvas_id_idx").on(table.canvasId)],
+);
+
+export const canvasDocuments = sqliteTable("canvas_documents", {
+  canvasId: text("canvas_id")
+    .primaryKey()
+    .references(() => canvases.id, { onDelete: "cascade" }),
+  revision: integer("revision").notNull(),
+  document: text("document", { mode: "json" }).$type<BoardDocument>().notNull(),
+});
+
+export const assetObjects = sqliteTable("asset_objects", {
+  hash: text("hash").primaryKey(),
+  bytes: blob("bytes", { mode: "buffer" }).notNull(),
+});
+export const assetItems = sqliteTable(
+  "asset_items",
+  {
+    id: text("id").primaryKey(),
+    objectHash: text("object_hash")
+      .notNull()
+      .references(() => assetObjects.hash),
+    kind: text("kind").notNull(),
+    name: text("name").notNull(),
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    width: real("width"),
+    height: real("height"),
+    duration: real("duration"),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("asset_items_object_hash_idx").on(table.objectHash)],
 );

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { InferResponseType } from "hono/client";
 import { api } from "../../lib/api.ts";
 import { useCanvasState } from "./state.ts";
 export function useCanvases() {
@@ -20,6 +21,11 @@ export function useCreateCanvas() {
       return res.json();
     },
     onSuccess: async ({ item }) => {
+      queries.setQueryData<
+        InferResponseType<(typeof api)["sky-canvas"]["api"]["canvases"]["$get"], 200>
+      >(["sky-canvas", "canvases"], (previous) => ({
+        items: [item, ...(previous?.items ?? []).filter((old) => old.id !== item.id)],
+      }));
       useCanvasState.getState().select(item.id);
       await queries.invalidateQueries({ queryKey: ["sky-canvas", "canvases"] });
     },

@@ -1,18 +1,41 @@
 import { Hono } from "hono";
+import type { BuildInfo } from "../plugin/build-info.js";
 import type { CanvasDatabase } from "./db/index.js";
+import { createArchiveRoutes } from "./features/archives/archives.routes.js";
+import { createAssetRoutes } from "./features/assets/assets.routes.js";
 import { createCanvasRoutes } from "./features/canvases/canvases.routes.js";
+import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
+import { SelectionRegistry } from "./features/conversations/selection.js";
+import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
 
 const VERSION = "0.1.0";
 
-export function createApp({ database }: { database: CanvasDatabase }) {
+export function createApp({
+  database,
+  selections = new SelectionRegistry(),
+  buildInfo,
+}: {
+  database: CanvasDatabase;
+  selections?: SelectionRegistry;
+  buildInfo?: BuildInfo;
+}) {
   return new Hono()
     .basePath("/sky-canvas/api")
     .get("/health", (c) =>
-      c.json({ status: "ok" as const, runtime: database.runtime, version: VERSION }),
+      c.json({
+        status: "ok" as const,
+        runtime: database.runtime,
+        version: VERSION,
+        build: buildInfo,
+      }),
     )
     .route("/", createCanvasRoutes(database))
-    .route("/", createImageRoutes(database));
+    .route("/", createImageRoutes(database))
+    .route("/", createAssetRoutes(database))
+    .route("/", createArchiveRoutes(database))
+    .route("/", createDocumentRoutes(database))
+    .route("/", createSelectionRoutes(selections));
 }
 
 export type AppType = ReturnType<typeof createApp>;

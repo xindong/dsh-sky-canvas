@@ -1,0 +1,107 @@
+import type { PixiBoard } from "pixiboardjs";
+import type { TextEditorController } from "pixiboardjs/browser";
+import type { BoardNode } from "pixiboardjs/core";
+
+let clipboard: BoardNode[] = [];
+let pasteCount = 0;
+export function createCommands(board: PixiBoard, editor: TextEditorController, host: HTMLElement) {
+  const copy = () => {
+    clipboard = board.nodes
+      .list()
+      .filter((node) => board.selection.get().includes(node.id))
+      .map((node) => structuredClone(node));
+    pasteCount = 0;
+  };
+  const remove = () =>
+    board.transaction("Delete nodes", () => {
+      for (const id of board.selection.get()) board.nodes.remove(id);
+    });
+  const clone = async (nodes: BoardNode[], offset: number) => {
+    const ids: string[] = [];
+    for (const node of nodes) {
+      const created = await board.nodes.create({
+        ...node,
+        id: crypto.randomUUID(),
+        x: node.x + offset,
+        y: node.y + offset,
+        zIndex: node.zIndex + 1,
+      });
+      ids.push(created.id);
+    }
+    board.selection.set(ids);
+  };
+  const addNote = async (at?: { x: number; y: number }) => {
+    const anchor =
+      at ?? board.viewport.toWorld({ x: host.clientWidth / 2, y: host.clientHeight / 2 });
+    const node = await board.nodes.create({
+      type: "text",
+      x: anchor.x - 120,
+      y: anchor.y - 80,
+      width: 240,
+      height: 160,
+      props: { text: "", variant: "note", tone: "yellow", autoFit: true, align: "left" },
+    });
+    board.selection.set([node.id]);
+    editor.open(node.id);
+  };
+  const commands = {
+    copy,
+    remove,
+    addNote,
+    cut: () => {
+      copy();
+      remove();
+    },
+    paste: () => clone(clipboard, 24 * ++pasteCount),
+    duplicate: () =>
+      clone(
+        board.nodes
+          .list()
+          .filter((node) => board.selection.get().includes(node.id))
+          .map((node) => structuredClone(node)),
+        24,
+      ),
+    undo: () => board.history.undo(),
+    redo: () => board.history.redo(),
+    fit: () => board.viewport.fitNodes(board.nodes.list().map((node) => node.id)),
+  };
+  const key = (event: KeyboardEvent) => {
+    if (
+      !host.contains(document.activeElement) ||
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLTextAreaElement ||
+      (event.target instanceof HTMLElement && event.target.isContentEditable)
+    )
+      return;
+    const mod = event.metaKey || event.ctrlKey,
+      name = event.key.toLowerCase();
+    let action: (() => unknown) | undefined;
+    if (mod && name === "z") action = event.shiftKey ? commands.redo : commands.undo;
+    else if (mod && name === "c") action = commands.copy;
+    else if (mod && name === "x") action = commands.cut;
+    else if (mod && name === "v") action = commands.paste;
+    else if (mod && name === "d") action = commands.duplicate;
+    else if (mod && name === "a")
+      action = () => board.selection.set(board.nodes.list().map((node) => node.id));
+    else if (name === "delete" || name === "backspace") action = commands.remove;
+    else if (!mod && (name === "n" || name === "t")) action = () => addNote();
+    else if (name === "home") action = commands.fit;
+    else if (name === "enter")
+      action = () => {
+        const id = board.selection.get()[0];
+        if (id) editor.open(id);
+      };
+    else if (name === "escape")
+      action = () => {
+        editor.close({ commit: true });
+        board.selection.clear();
+      };
+    if (action) {
+      event.preventDefault();
+      void action();
+    }
+  };
+  host.addEventListener("keydown", key);
+  return { ...commands, destroy: () => host.removeEventListener("keydown", key) };
+}
+export type BoardCommands = ReturnType<typeof createCommands>;

@@ -1,0 +1,209 @@
+/* Source: Cindy sky-canvas board.css (MIT). SDK-generated DOM only. */
+/* attachSelectionOverlay：单选描边与多选外框（选中指示 1.5px） */
+[data-sky-workbench] .pixiboard-selection-outline {
+  border: 1.5px solid var(--sky-select);
+  border-radius: 3px;
+  pointer-events: none;
+  animation: sky-focus-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+[data-sky-workbench] .pixiboard-selection-bbox {
+  border: 1px dashed color-mix(in srgb, var(--sky-select) 70%, transparent);
+  border-radius: 3px;
+  pointer-events: none;
+  animation: sky-focus-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+/* 选中聚焦：一圈主题色光环从外面收拢到节点上，同时边框淡入。只动 opacity 和 outline，不碰 SDK 写在行内的 transform */
+@keyframes sky-focus-in {
+  from {
+    opacity: 0;
+    outline: 1.5px solid var(--sky-select);
+    outline-offset: 10px;
+  }
+  to {
+    opacity: 1;
+    outline: 1.5px solid transparent;
+    outline-offset: 0;
+  }
+}
+
+/* attachDomTransformer：四角手柄（只开四角，边手柄始终隐藏） */
+[data-sky-workbench] .pixiboard-handle {
+  background: var(--sky-surface);
+  border: 1.5px solid var(--sky-select);
+  border-radius: 50%;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  transition: background var(--sky-motion);
+}
+
+/* 选中时四角手柄依次弹出（display 从 none 变回显示时重播；位置用 left/top，所以可以放心用 scale） */
+[data-sky-workbench] .pixiboard-handle {
+  animation: sky-handle-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  transition:
+    background var(--sky-motion),
+    scale 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+[data-sky-workbench] .pixiboard-handle:hover {
+  background: var(--sky-select);
+}
+[data-sky-workbench] .pixiboard-handle:hover {
+  scale: 1.2;
+}
+[data-sky-workbench] .pixiboard-handle-ne {
+  animation-delay: 40ms;
+}
+.pixiboard-handle-se {
+  animation-delay: 80ms;
+}
+.pixiboard-handle-sw {
+  animation-delay: 120ms;
+}
+@keyframes sky-handle-in {
+  from {
+    scale: 0.2;
+    opacity: 0;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+  }
+}
+.handle-overlay > .pixiboard-handle-n,
+.handle-overlay > .pixiboard-handle-e,
+.handle-overlay > .pixiboard-handle-s,
+.handle-overlay > .pixiboard-handle-w {
+  display: none;
+}
+
+/* attachLabelOverlay(classPrefix "media")：节点上方的类型标签 + 名称 */
+.media-label {
+  display: flex;
+  align-items: center;
+  gap: 5px; /* max-width 由 labels.ts 按节点屏幕宽度设置 */
+  height: 15px;
+  color: color-mix(in srgb, var(--sky-text) 75%, transparent);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  contain: layout paint;
+}
+.media-label .media-label-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--sky-chip-solid);
+  border: 0.5px solid var(--sky-edge);
+  color: var(--sky-text-2);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.media-label .media-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.media-overlay.is-editing-name .media-label-text {
+  visibility: hidden;
+}
+.media-label-collapsed {
+  gap: 0;
+}
+
+/* 连线（attachConnections） */
+[data-sky-workbench] .pixiboard-connection-port {
+  background: var(--sky-select);
+  border: 1.5px solid var(--sky-surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  animation: sky-port-in 300ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+/* 圆点出现：从小弹出（用独立的 scale 属性，不和 SDK 行内的 translate 居中冲突），并带一圈向外扩散的涟漪。display 从 none 变 block 时动画会重新播放 */
+@keyframes sky-port-in {
+  from {
+    scale: 0.2;
+    opacity: 0;
+    outline: 0 solid color-mix(in srgb, var(--sky-select) 45%, transparent);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    scale: 1;
+    opacity: 1;
+    outline: 6px solid transparent;
+  }
+}
+[data-sky-workbench] .pixiboard-connection-port:hover {
+  scale: 1.25;
+  transition: scale 120ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+/* 减少动画：根元素 data-reduce-motion 由 prefs.ts 按「设置 → 通用 → 动画」和系统设置维护 */
+[data-sky-workbench][data-reduce-motion]
+  :is(
+    .pixiboard-selection-outline,
+    [data-sky-workbench] .pixiboard-selection-bbox,
+    [data-sky-workbench] .pixiboard-connection-port,
+    [data-sky-workbench] .pixiboard-handle
+  ) {
+  animation: none;
+}
+
+/* 消失动画：SDK 的 exitDuration 在元素被移除 / 隐藏时留一个 data-state="leaving" 的副本（时长见 runtime.ts 的 EXIT，到时自动删除），这里只管外观 */
+[data-sky-workbench] .pixiboard-selection-outline[data-state="leaving"],
+[data-sky-workbench] .pixiboard-selection-bbox[data-state="leaving"] {
+  animation: sky-focus-out 200ms ease-in forwards;
+}
+[data-sky-workbench] .pixiboard-handle[data-state="leaving"],
+[data-sky-workbench] .pixiboard-connection-port[data-state="leaving"] {
+  animation: sky-pop-out 160ms ease-in forwards;
+  transition: none;
+}
+@keyframes sky-focus-out {
+  from {
+    opacity: 1;
+    outline: 1.5px solid color-mix(in srgb, var(--sky-select) 50%, transparent);
+    outline-offset: 0;
+  }
+  to {
+    opacity: 0;
+    outline: 1.5px solid transparent;
+    outline-offset: 8px;
+  }
+}
+@keyframes sky-pop-out {
+  from {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    scale: 0.2;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sky-workbench]
+    :is(
+      .pixiboard-selection-outline,
+      .pixiboard-selection-bbox,
+      .pixiboard-connection-port,
+      .pixiboard-handle
+    ) {
+    animation: none;
+    transition: none;
+  }
+}
+[data-sky-workbench] {
+  --sky-select: var(--dsw-alias-button-info-fill);
+  --sky-surface: var(--dsw-alias-bg-layer-1);
+  --sky-motion: 160ms cubic-bezier(0.2, 0, 0, 1);
+  --pixiboard-snap-guide-color: var(--dsw-alias-button-info-fill);
+  --pixiboard-grid-dot-color: color-mix(in srgb, var(--dsw-alias-label-primary) 18%, transparent);
+}

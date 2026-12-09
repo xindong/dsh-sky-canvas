@@ -1,5 +1,6 @@
 /* Host supplies fonts, color tokens and the active theme. No independent theme state. */
 /* Prefix utilities; never inject Tailwind Preflight into the DSH document. */
+@import "./features/canvases/board/overlays.css";
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(sky);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(sky);

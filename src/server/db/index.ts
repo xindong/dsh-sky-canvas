@@ -1,8 +1,8 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { sql } from "drizzle-orm";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
+import { adoptImageAssets } from "./adopt-assets.js";
+import { migrateDatabase } from "./migrations.js";
 import * as schema from "./schema.js";
 
 type QueryMethod = "all" | "get" | "run" | "values";
@@ -115,16 +115,8 @@ export async function createDatabase(path: string): Promise<CanvasDatabase> {
     throw error;
   }
   try {
-    for (const name of ["0000_canvas.sql", "0001_images.sql"]) {
-      const migrationUrl = new URL(`../../../drizzle/${name}`, import.meta.url);
-      const migration = await readFile(fileURLToPath(migrationUrl), "utf8");
-      for (const statement of migration
-        .split("--> statement-breakpoint")
-        .map((part) => part.trim())
-        .filter(Boolean)) {
-        await db.run(sql.raw(statement));
-      }
-    }
+    await migrateDatabase(db);
+    await adoptImageAssets(db);
   } catch (error) {
     driver.close();
     throw error;

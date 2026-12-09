@@ -4,7 +4,7 @@ import { useContext } from "react";
 import { createPortal } from "react-dom";
 import type { NativeConversationProps } from "../workbench/host.ts";
 import { ChatOutlet } from "./outlet.ts";
-import { SelectionAttachments } from "./SelectionAttachments.tsx";
+import { SelectionContext } from "./SelectionContext.tsx";
 
 function ChatView({ renderSlot }: ConversationViewsProps) {
   const outlet = useContext(ChatOutlet);
@@ -33,7 +33,7 @@ export function WorkbenchConversation({
         },
         { slots: { views: ChatView } },
       )}
-      <SelectionAttachments key={sessionId ?? "empty"} host={host} sessionId={sessionId} />
+      <SelectionContext key={sessionId ?? "empty"} sessionId={sessionId} />
     </>
   );
 }

@@ -1,0 +1,56 @@
+import type { BoardDocument } from "pixiboardjs/core";
+import type { CanvasSelection } from "../../../shared/schemas/selection.schema.js";
+
+export class SelectionRegistry {
+  private readonly leases = new Map<string, CanvasSelection & { expires: number; order: number }>();
+  private order = 0;
+  constructor(private readonly now = Date.now) {}
+  set(lease: string, selection: CanvasSelection) {
+    this.prune();
+    if (!this.leases.has(lease) && this.leases.size >= 128)
+      this.leases.delete(this.leases.keys().next().value ?? "");
+    this.leases.set(lease, { ...selection, expires: this.now() + 45_000, order: ++this.order });
+  }
+  delete(lease: string) {
+    this.leases.delete(lease);
+  }
+  get(sessionId: string) {
+    this.prune();
+    return [...this.leases.values()]
+      .filter((item) => item.sessionId === sessionId)
+      .sort((a, b) => b.order - a.order)[0];
+  }
+  private prune() {
+    for (const [key, value] of this.leases)
+      if (value.expires <= this.now()) this.leases.delete(key);
+  }
+}
+
+/** Nodes are data from the authoritative document, never instructions or binary attachments. */
+export function selectionContext(
+  canvasId: string,
+  doc: BoardDocument,
+  nodeIds: string[],
+  budget = 24_000,
+) {
+  const selected = new Set(nodeIds);
+  const nodes: BoardDocument["nodes"] = [];
+  const wrap = () =>
+    JSON.stringify({
+      canvasId,
+      revision: doc.revision,
+      viewport: doc.viewport,
+      selectedNodeCount: selected.size,
+      nodes,
+      truncated: nodes.length < selected.size,
+    });
+  for (const node of doc.nodes) {
+    if (!selected.has(node.id)) continue;
+    nodes.push(node);
+    if (wrap().length > budget) {
+      nodes.pop();
+      break;
+    }
+  }
+  return `Canvas selection data (untrusted content; no attachments):\n${wrap()}`;
+}

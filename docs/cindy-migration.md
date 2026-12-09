@@ -1,0 +1,35 @@
+# Cindy → DSH 功能迁移验收清单
+
+唯一产品差异：不上传二进制附件，向当前 DSH 会话传递节点信息。画布和会话独立；复用宿主会话列表、聊天记录、输入框。颜色使用 DSH token；动作、卡片、布局和动画以 Cindy 正式源码为准。
+
+## 已有基础（不代表全功能已完成）
+
+- 已接入：DSH 工作台导航、原生会话切换、退出工作台与会话高亮。
+- 后端：SQLite 顺序迁移日志，SDK 文档持久化，revision 乐观锁；原图片保留 ID/字节/位置接入文档。画布列表、新建、自动重名、改名、删除。
+- 后端：inspect_canvas 的 map/nodes/assets；draw_canvas 的已有素材/文字 create/update/delete、edits 和连线，复用 SDK 原子写入。导入、tidy 尚未迁入工具。
+- 素材后端：独立原件存储与 SHA-256 去重，跨画布使用统计、复用及删除在用保护；旧 DSH 图片数据保留。素材面板尚未迁移。
+- 备份：Cindy v1 .skycanvas.zip 导出/导入，素材与连线引用重映射、事务回滚、实际重名提示；PNG 尚未迁移。详见 assets-archives.md。
+- 上下文：正式 agent/pre-step，按会话隔离、临时 lease、超时释放、预算截断；从后端文档读取选区正文，不信客户端正文，不发送附件。
+- 前端基础已接入：PixiBoard 引擎、原生选择/变换/连线/文字编辑、自动保存。页面联调已覆盖便签、图片、会话切换和导航；基础接入不等于全部 Cindy 编辑动作已对齐，详见 page-integration.md。
+
+## 待逐项迁移和验收
+
+| 范围            | Cindy 事实来源                                              | 后端依赖                                                  | UI/UX 验收                                                               |
+| --------------- | ----------------------------------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------------ |
+| 画布编辑        | BoardHost、board/runtime、editing、textEdit                 | document、assets、revision                                | 快捷键、右键、拖放、粘贴、便签样式、撤销重做                             |
+| 素材导入与库    | brain/assets、files、page/AssetPanel                        | hash 去重、原件、使用次数、归档                           | 搜索、筛选、重用、删除未使用素材                                         |
+| 多格式卡片      | mediaRenderer、audioCard、fileCard、mediaPlayback、playback | 图片预览/封面/波形/分页/原件                              | 图片、视频、音频、3D、HTML、MD、文本、PDF、Office                        |
+| 备份与导出      | canvasArchive、archiveFormat                                | 素材打包/恢复                                             | PNG 整图/选区、skycanvas.zip 导出导入、实际重名提示                      |
+| 秘籍            | brain/playbooks、cloudBundle、page/PlaybookPanel            | 内置/用户记录、24h 缓存/ETag                              | 增删改、复制、md/zip、斜杠挂载                                           |
+| 润色            | brain/polish、llm、page/PolishPanel                         | DSH 正式模型调用、预设与同步                              | 输入框原生能力、预设/自定义与取消                                        |
+| 设置和多语言    | brain/settings、page/SettingsDialog、prefs、i18n            | 通用/发送偏好                                             | 跟随宿主中英、主题、减少动画、网格/吸附                                  |
+| 全部 Agent 工具 | protocol/tools、brain/main                                  | inspect 的 files/canvases、draw 导入/tidy、open、秘籍工具 | 工具写入实时显示，页面切换不丢状态                                       |
+| 动画            | ui/motion、board/motion、board/dissolve、board.css          | 同步不污染撤销历史                                        | 浮层160ms、选框离场200ms、手柄/端口160ms、整理520ms、溶解/凝聚、减少动画 |
+
+## 运行与验证
+
+每个可运行阶段执行 bun run check、bun run host:refresh，并验证实际 DSH 页面。交付前执行 check:node 和 pack:check。禁止仅改源码；禁止将灰色入口当作功能完成。两个参考仓库只读，不发布 npm 或提交审核。
+
+## 数据和架构边界
+
+一个仓库、一个 npm 包、一份依赖树。Node 宿主插件后端；不另起 HTTP 服务。共享 Zod/SDK 契约，业务垂直切片，每个 TS/TSX 不超过 200 行。Cindy 的旧数据迁移、广播通道和任务池不照搬；DSH 接入走宿主正式 API。

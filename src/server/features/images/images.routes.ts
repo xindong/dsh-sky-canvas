@@ -10,6 +10,8 @@ import {
 } from "../../../shared/schemas/image.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { canvases, canvasImages } from "../../db/schema.js";
+import { readAsset, registerAsset } from "../assets/storage.js";
+import { loadDocument, syncImageDocument } from "../canvases/documents.js";
 import { matchesImageMime } from "./image-upload.js";
 
 const metadata = {
@@ -82,11 +84,7 @@ export function createImageRoutes(database: CanvasDatabase) {
             .where(eq(canvases.id, canvasId))
             .get();
           if (!canvas) return null;
-          const existing = await tx
-            .select({ y: canvasImages.y, height: canvasImages.height })
-            .from(canvasImages)
-            .where(eq(canvasImages.canvasId, canvasId))
-            .all();
+          const existing = (await loadDocument(tx, canvasId))?.nodes ?? [];
           const bottom = existing.reduce(
             (value, image) => Math.max(value, image.y + image.height + 32),
             80,
@@ -103,7 +101,17 @@ export function createImageRoutes(database: CanvasDatabase) {
             height: input.data.height,
             createdAt: new Date().toISOString(),
           };
-          const [saved] = await tx.insert(canvasImages).values(row).returning(metadata);
+          await registerAsset(
+            tx,
+            { name: row.name, mime: row.mime, kind: "image", width: row.width, height: row.height },
+            bytes,
+            row,
+          );
+          const [saved] = await tx
+            .insert(canvasImages)
+            .values({ ...row, bytes: Buffer.alloc(0) })
+            .returning(metadata);
+          await syncImageDocument(tx, row, true);
           return saved;
         });
         if (!item) return c.json({ error: "canvas_not_found" }, 404);
@@ -112,6 +120,15 @@ export function createImageRoutes(database: CanvasDatabase) {
     )
     .get("/images/:id/content", async (c) => {
       const id = c.req.param("id");
+      const asset = await database.write((tx) => readAsset(tx, id));
+      if (asset)
+        return new Response(new Uint8Array(asset.bytes), {
+          headers: {
+            "Content-Type": asset.row.mime,
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "private, no-store",
+          },
+        });
       const item = await database.read((db) =>
         db
           .select({ bytes: canvasImages.bytes, mime: canvasImages.mime })
@@ -136,8 +153,11 @@ export function createImageRoutes(database: CanvasDatabase) {
           .update(canvasImages)
           .set(input)
           .where(eq(canvasImages.id, id))
-          .returning(metadata);
-        return saved;
+          .returning();
+        if (saved) await syncImageDocument(tx, saved, false);
+        if (!saved) return undefined;
+        const { bytes: _bytes, ...item } = saved;
+        return item;
       });
       if (!item) return c.json({ error: "image_not_found" }, 404);
       return c.json({ item: withUrl(item) });

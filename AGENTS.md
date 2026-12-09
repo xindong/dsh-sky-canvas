@@ -13,10 +13,10 @@ GitHub：xindong/dsh-sky-canvas 使用 maoxinxin-xd 账号（已确认 ADMIN 与
 7. 重置本地数据库必须同时处理对应 -wal、-shm 与 Litestream 隐藏状态；执行删除前确认目标目录与数据处置授权。
 8. 修改后执行 bun run check、bun run host:refresh；交付/提交前执行 check:node 和 pack:check 并在 DSH 页面验证。失败必须修复或明确报告。
 
-DSH Host 是 Node，禁止静态引入 bun:sqlite；Bun 仅为开发/测试运行时。包发布须真实 Node 验证。参考 ARCHITECTURE.md，不绕过宿主鉴权，不抢 frontend fallback，不重复打包 React。当前实现工作台接入和图片导入源码；不把宿主联调、深度编辑器、AI 写入和桌面 IPC 标为已完成。
+DSH Host 是 Node，禁止静态引入 bun:sqlite；Bun 仅为开发/测试运行时。包发布须真实 Node 验证。参考 ARCHITECTURE.md，不绕过宿主鉴权，不抢 frontend fallback，不重复打包 React。页面联调按 docs/page-integration.md 的固定流程与页面脚本验收；只对实际通过的范围标完成，不把基础 SDK 接入等同于深度编辑器、完整 AI 工具或桌面 IPC 全部完成。
 
 遵守 MIT，保留第三方来源说明。不得修改参考仓库；子 Agent 不得继续创建子 Agent。没有用户发布指令时不安装、不发布 npm、不提交插件审核。
 
 画布 UI 与动作以同级 sky-canvas 仓库的 Cindy 版实现为准：Toolbar、CanvasMenu、Composer、SelectionActions、ContextMenu 与 board/runtime 是交互事实来源。只将颜色映射为 DSH 语义 token，不自行增加或改写画布动作；不增加选中计数、节点引用按钮、固定引用或回复写回按钮。选中节点自动进入输入框，移除缩略图即取消选中，发送后保留选区。只使用 DSH 宿主的左侧对话列表，不在画布内复制会话列表。工作台开启时点击宿主会话只更新右侧记录和底部输入框，保留画布、选区及视口；其他工具导航正常。画布保持 root scope，仅原生对话子槽使用 session-maybe 跟随宿主当前会话。HTML 原型未接入的正式能力应保留源版入口并禁用，不用其他动作冒充。
 
-插件专用技术栈与目录以 ARCHITECTURE.md 为准：plugin 仅做宿主装配，client/features 按 workbench、conversations、canvases、images 收拢；server 是进程内插件后端，禁止另起常驻服务器。插件组件样式使用带 sky: 前缀的 Tailwind v4，禁止 CSS Modules 与全局 Preflight；仅 host.css 保留作用于宿主生成节点的局部样式桥。所有颜色引用 DSH token，无独立主题开关。共享契约用纯 Zod；db/schema.ts 集中表结构。不要引入独立 Better Auth、Litestream、Docker。prototype 是历史参考，不作为实际能力或产品行为的依据。
+插件专用技术栈与目录以 ARCHITECTURE.md 为准：plugin 仅做宿主装配，client/features 按 workbench、conversations、canvases、images 收拢；server 是进程内插件后端，禁止另起常驻服务器。插件组件样式使用带 sky: 前缀的 Tailwind v4，禁止 CSS Modules 与全局 Preflight；仅 host.css 保留作用于宿主生成节点的局部样式桥；canvases/board/overlays.css 只允许 SDK 自动生成的节点装饰样式（必须限定 data-sky-workbench），保留 Cindy 的选区/手柄/端口动画，不用于 React 组件布局。所有颜色引用 DSH token，无独立主题开关。共享契约用纯 Zod；db/schema.ts 集中表结构。不要引入独立 Better Auth、Litestream、Docker。prototype 是历史参考，不作为实际能力或产品行为的依据。

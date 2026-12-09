@@ -18,18 +18,15 @@ export function useImages(canvasId?: string) {
   });
 }
 async function dimensions(file: File) {
-  const url = URL.createObjectURL(file);
+  const image = await createImageBitmap(file);
   try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const ratio = Math.min(1, 360 / image.naturalWidth, 300 / image.naturalHeight);
+    const ratio = Math.min(1, 360 / image.width, 300 / image.height);
     return {
-      width: Math.max(1, Math.round(image.naturalWidth * ratio)),
-      height: Math.max(1, Math.round(image.naturalHeight * ratio)),
+      width: Math.max(1, Math.round(image.width * ratio)),
+      height: Math.max(1, Math.round(image.height * ratio)),
     };
   } finally {
-    URL.revokeObjectURL(url);
+    image.close();
   }
 }
 export function useImportImages(canvasId?: string) {

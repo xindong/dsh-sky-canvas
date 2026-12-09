@@ -1,89 +1,92 @@
-import { ChevronDown, ImagePlus, Plus, StickyNote, Type, Upload } from "lucide-react";
-import { useRef, useState } from "react";
-import { ImageBoard } from "../images/ImageBoard.tsx";
-import { useCanvases, useCreateCanvas } from "./queries.ts";
+import { Library, Plus, ScrollText, Settings2 } from "lucide-react";
+import { MotionConfig } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
+import { CanvasMenu } from "./CanvasMenu.tsx";
+import { ContextMenu } from "./ContextMenu.tsx";
+import { Feedback } from "./Feedback.tsx";
+import { useCanvases } from "./queries.ts";
 import { useCanvasState } from "./state.ts";
 
+const button =
+  "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-secondary sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:hover:bg-muted sky:hover:text-foreground sky:disabled:opacity-40 sky:disabled:cursor-default";
 export function CanvasWorkspace() {
   const canvases = useCanvases();
-  const create = useCreateCanvas();
   const { selectedId, select } = useCanvasState();
-  const [menu, setMenu] = useState(false);
+  const [engine, setEngine] = useState<ReadyBoard>();
+  const onReady = useCallback((engine: ReadyBoard | undefined) => setEngine(engine), []);
   const input = useRef<HTMLInputElement>(null);
   const items = canvases.data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? items[0];
+  useEffect(() => {
+    if (current && selectedId !== current.id) select(current.id);
+  }, [current, selectedId, select]);
   return (
-    <div className="sky:absolute sky:inset-y-0 sky:left-0 sky:right-[var(--chat-width)] sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button]:text-inherit sky:[&_button:disabled]:opacity-30 sky:[&_button:disabled]:cursor-default sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]">
-      <ImageBoard key={current?.id ?? "empty"} canvasId={current?.id} inputRef={input} />
-      <div className="sky:pointer-events-none sky:absolute sky:inset-x-3 sky:top-3 sky:z-4">
-        <nav
-          className="sky:pointer-events-auto sky:absolute sky:p-0 sky:border-0 sky:bg-transparent sky:cursor-pointer sky:outline-none sky:rounded-none sky:max-[750px]:[&_button]:px-[5px] sky:max-[750px]:[&_button]:text-[11px] sky:max-[750px]:[&_button:disabled]:hidden"
-          aria-label="画布工具栏"
-        >
-          <button
-            type="button"
-            onClick={() => setMenu(!menu)}
-            aria-expanded={menu}
-            aria-label="切换画布"
+    <MotionConfig reducedMotion="user">
+      <div className="sky:absolute sky:inset-y-0 sky:left-0 sky:right-[var(--chat-width)] sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]">
+        <BoardSurface
+          key={current?.id ?? "empty"}
+          canvasId={current?.id}
+          inputRef={input}
+          onReady={onReady}
+        />
+        <div className="sky:pointer-events-none sky:absolute sky:inset-x-0 sky:top-0 sky:z-10 sky:flex sky:justify-center sky:@container">
+          <nav
+            aria-label="画布工具栏"
+            className="sky:pointer-events-auto sky:relative sky:mt-3 sky:flex sky:items-center sky:gap-[2px] sky:p-1 sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/90 sky:shadow-md sky:backdrop-blur-xl sky:max-w-[calc(100%-24px)]"
           >
-            <span>{current?.name ?? "无界画布"}</span>
-            <ChevronDown size={12} />
-          </button>
-          <span className="" />
-          <button type="button" disabled={!current} onClick={() => input.current?.click()}>
-            <ImagePlus size={14} />
-            导入
-          </button>
-          <button type="button" disabled title="本轮暂未接入">
-            <StickyNote size={14} />
-            便签
-          </button>
-          <button type="button" disabled title="本轮暂未接入">
-            <Type size={14} />
-            文本
-          </button>
-          <button type="button" disabled title="本轮暂未接入">
-            <Upload size={14} />
-            导出
-          </button>
-        </nav>
-        {menu && (
-          <div className="sky:pointer-events-auto sky:absolute sky:p-0 sky:border-0 sky:bg-transparent sky:cursor-pointer sky:outline-none sky:rounded-none">
-            {items.map((item) => (
-              <button
-                type="button"
-                key={item.id}
-                aria-current={item.id === current?.id ? "page" : undefined}
-                onClick={() => {
-                  select(item.id);
-                  setMenu(false);
-                }}
-              >
-                {item.name}
-              </button>
-            ))}
+            <CanvasMenu save={engine?.save} />
+            <span className="sky:w-px sky:h-4 sky:mx-1 sky:bg-border" />
             <button
               type="button"
-              disabled={create.isPending || canvases.isPending || canvases.isError}
-              onClick={() => {
-                create.mutate();
-                setMenu(false);
-              }}
+              className={button}
+              disabled={!engine}
+              title="导入"
+              aria-label="导入"
+              onClick={() => input.current?.click()}
             >
-              <Plus size={14} />
-              新建画布
+              <Plus size={14} strokeWidth={1.75} />
+              <span className="sky:@max-[440px]:hidden">导入</span>
             </button>
-          </div>
+            <button
+              type="button"
+              className={button}
+              disabled
+              title="素材（尚在迁移）"
+              aria-label="素材"
+            >
+              <Library size={14} strokeWidth={1.75} />
+              <span className="sky:@max-[440px]:hidden">素材</span>
+            </button>
+            <button
+              type="button"
+              className={button}
+              disabled
+              title="秘籍（尚在迁移）"
+              aria-label="秘籍"
+            >
+              <ScrollText size={14} strokeWidth={1.75} />
+              <span className="sky:@max-[440px]:hidden">秘籍</span>
+            </button>
+            <button
+              type="button"
+              className={`${button} sky:w-7 sky:p-0`}
+              disabled
+              title="设置（尚在迁移）"
+              aria-label="设置"
+            >
+              <Settings2 size={14} strokeWidth={1.75} />
+            </button>
+          </nav>
+        </div>
+        <ContextMenu engine={engine} />
+        <Feedback />
+        {canvases.error && (
+          <p role="alert" className="sky:absolute sky:top-14 sky:left-3 sky:z-10 sky:text-xs">
+            {canvases.error.message}
+          </p>
         )}
       </div>
-      {(canvases.error || create.error) && (
-        <p
-          className="sky:absolute sky:top-[58px] sky:left-[18px] sky:right-4 sky:z-5 sky:p-2 sky:text-xs sky:bg-surface sky:rounded-[6px]"
-          role="alert"
-        >
-          {(canvases.error ?? create.error)?.message}
-        </p>
-      )}
-    </div>
+    </MotionConfig>
   );
 }

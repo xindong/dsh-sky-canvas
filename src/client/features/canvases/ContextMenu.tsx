@@ -1,0 +1,154 @@
+import {
+  Copy,
+  CopyPlus,
+  Download,
+  Maximize,
+  Pencil,
+  Redo2,
+  Scissors,
+  StickyNote,
+  Trash2,
+  Type,
+  Undo2,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import type { BoardEngine } from "./board/engine.ts";
+import { hitNode } from "./board/pointer.ts";
+import { pop } from "./motion.ts";
+
+export function ContextMenu({ engine }: { engine?: BoardEngine }) {
+  const [menu, setMenu] = useState<{
+    x: number;
+    y: number;
+    nodeId?: string;
+    at: { x: number; y: number };
+  }>();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!engine) return;
+    const host = document.querySelector<HTMLElement>("[data-sky-board]");
+    if (!host) return;
+    const open = (event: MouseEvent) => {
+      event.preventDefault();
+      const rect = host.getBoundingClientRect();
+      const at = engine.board.viewport.toWorld({
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      });
+      const node = hitNode(engine.board, at);
+      if (node && !engine.board.selection.get().includes(node.id))
+        engine.board.selection.set([node.id]);
+      setMenu({
+        x: Math.min(event.clientX, innerWidth - 220),
+        y: Math.min(event.clientY, innerHeight - (node ? 300 : 170)),
+        nodeId: node?.id,
+        at,
+      });
+    };
+    host.addEventListener("contextmenu", open);
+    return () => host.removeEventListener("contextmenu", open);
+  }, [engine]);
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: PointerEvent) => {
+      if (!ref.current?.contains(event.target as Node)) setMenu(undefined);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(undefined);
+    };
+    window.addEventListener("pointerdown", close, true);
+    window.addEventListener("keydown", key);
+    return () => {
+      window.removeEventListener("pointerdown", close, true);
+      window.removeEventListener("keydown", key);
+    };
+  }, [menu]);
+  const node = menu?.nodeId ? engine?.board.nodes.get(menu.nodeId) : undefined;
+  const actions =
+    !engine || !menu
+      ? []
+      : node
+        ? [
+            {
+              label: node.type === "text" ? "编辑文字" : "重命名",
+              icon: Pencil,
+              run: () => {
+                if (node.type === "text") engine.editor.open(node.id);
+              },
+              disabled: node.type !== "text",
+            },
+            { label: "复制", icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
+            { label: "剪切", icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
+            { label: "复制一份", icon: CopyPlus, shortcut: "⌘D", run: engine.commands.duplicate },
+            {
+              label: "复制名称",
+              icon: Type,
+              run: () => navigator.clipboard.writeText(node.name ?? node.id),
+            },
+            ...(node.type === "image"
+              ? [
+                  {
+                    label: "下载原件",
+                    icon: Download,
+                    run: () => {
+                      const assetId = node.assetRefs?.primary?.assetId;
+                      if (!assetId) return;
+                      const link = document.createElement("a");
+                      link.href = `/sky-canvas/api/images/${encodeURIComponent(assetId)}/content`;
+                      link.download = node.name ?? "image";
+                      link.click();
+                    },
+                  },
+                ]
+              : []),
+            { label: "删除", icon: Trash2, shortcut: "⌫", run: engine.commands.remove },
+          ]
+        : [
+            {
+              label: "新建便签",
+              icon: StickyNote,
+              shortcut: "N",
+              run: () => engine.commands.addNote(menu.at),
+            },
+            { label: "撤销", icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
+            { label: "重做", icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
+            { label: "回到中心", icon: Maximize, shortcut: "Home", run: engine.commands.fit },
+          ];
+  return (
+    <AnimatePresence>
+      {menu && engine && (
+        <motion.div
+          {...pop(-4)}
+          ref={ref}
+          role="menu"
+          style={{
+            left: Math.max(8, menu.x),
+            top: Math.max(8, menu.y),
+            transformOrigin: "top left",
+          }}
+          className="sky:fixed sky:z-50 sky:w-52 sky:p-[3px] sky:bg-surface sky:border-[0.5px] sky:border-border sky:rounded-lg sky:shadow-lg sky:backdrop-blur-xl"
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          {actions.map(({ label, icon: Icon, run, shortcut, ...rest }) => (
+            <button
+              type="button"
+              key={label}
+              role="menuitem"
+              disabled={"disabled" in rest && rest.disabled}
+              className="sky:flex sky:w-full sky:items-center sky:gap-2 sky:h-[30px] sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-xs sky:text-foreground sky:cursor-pointer sky:hover:bg-muted sky:disabled:opacity-40"
+              onClick={() => {
+                setMenu(undefined);
+                void run();
+              }}
+            >
+              <Icon size={14} />
+              <span>{label}</span>
+              <span className="sky:ml-auto sky:text-tertiary sky:text-[10px]">{shortcut}</span>
+            </button>
+          ))}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}

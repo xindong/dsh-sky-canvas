@@ -1,0 +1,158 @@
+import type { PixiBoard } from "pixiboardjs";
+import type { BoardDocument } from "pixiboardjs/core";
+
+/** Serialize local edits. A conflicting writer never silently overwrites the local board. */
+export async function syncBoard(
+  board: PixiBoard,
+  canvasId: string,
+  onError: (text: string) => void,
+) {
+  const url = `/sky-canvas/api/canvases/${encodeURIComponent(canvasId)}/document`;
+  const controller = new AbortController();
+  const read = async () => {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`无法读取画布（${response.status}）`);
+    return (await response.json()).document as BoardDocument;
+  };
+  let base = await read();
+  await board.document.load(base);
+  if (base.viewport) board.viewport.set(base.viewport);
+  const snapshot = () => ({ ...board.document.toJSON(), viewport: board.viewport.get() });
+  let savedSnapshot = JSON.stringify(snapshot());
+  let dirty = false;
+  let saving = false;
+  let conflicted = false;
+  let failed = false;
+  let applying = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending: Promise<void> | undefined;
+  const flush = (): Promise<void> => {
+    if (pending)
+      return pending.then(() =>
+        !conflicted && !failed && (dirty || JSON.stringify(snapshot()) !== savedSnapshot)
+          ? flush()
+          : undefined,
+      );
+    pending = perform().finally(() => {
+      pending = undefined;
+    });
+    return pending;
+  };
+  const perform = async () => {
+    if (JSON.stringify(snapshot()) !== savedSnapshot) dirty = true;
+    if (!dirty || saving || conflicted || controller.signal.aborted) return;
+    saving = true;
+    dirty = false;
+    const document = snapshot();
+    const serialized = JSON.stringify(document);
+    try {
+      const response = await fetch(url, {
+        method: "PUT",
+        signal: controller.signal,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ baseRevision: base.revision, document }),
+      });
+      if (response.status === 409) {
+        conflicted = true;
+        // Preserve the exact unsaved snapshot for recovery, including further local edits.
+        sessionStorage.setItem(
+          `sky-canvas:recovery:${canvasId}`,
+          JSON.stringify(board.document.toJSON()),
+        );
+        throw new Error("画布存在并发修改，本地内容已保存在浏览器恢复副本中，请勿关闭此页面");
+      }
+      if (!response.ok) throw new Error("画布保存失败，请保持页面打开");
+      base = (await response.json()).document;
+      savedSnapshot = serialized;
+      failed = false;
+      onError("");
+    } catch (cause) {
+      failed = true;
+      dirty = true;
+      if (!controller.signal.aborted) onError(String(cause));
+    } finally {
+      saving = false;
+      if (dirty && !conflicted && !controller.signal.aborted)
+        timer = setTimeout(() => void flush(), 1000);
+    }
+  };
+  const off = board.on("change", (event) => {
+    if (applying || event.changeSet.origin === "remote") return;
+    dirty = true;
+    if (conflicted)
+      sessionStorage.setItem(
+        `sky-canvas:recovery:${canvasId}`,
+        JSON.stringify(board.document.toJSON()),
+      );
+    clearTimeout(timer);
+    timer = setTimeout(() => void flush(), 120);
+  });
+  const refresh = async () => {
+    if (dirty || saving || applying || conflicted || controller.signal.aborted) return;
+    try {
+      const remote = await read();
+      if (
+        dirty ||
+        saving ||
+        conflicted ||
+        controller.signal.aborted ||
+        remote.revision === base.revision
+      )
+        return;
+      applying = true;
+      const viewport = board.viewport.get();
+      const selection = board.selection.get();
+      await board.document.load(remote);
+      board.viewport.set(viewport);
+      board.selection.set(selection.filter((id) => board.nodes.get(id)));
+      base = remote;
+      savedSnapshot = JSON.stringify(snapshot());
+    } catch (cause) {
+      if (!controller.signal.aborted) onError(String(cause));
+    } finally {
+      applying = false;
+    }
+  };
+  const poll = setInterval(async () => {
+    await flush();
+    await refresh();
+  }, 2000);
+  const viewportOff = board.on("viewport:change", () => {
+    if (!applying) {
+      dirty = true;
+      clearTimeout(timer);
+      timer = setTimeout(() => void flush(), 500);
+    }
+  });
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    if (!dirty && !saving && JSON.stringify(snapshot()) === savedSnapshot) return;
+    sessionStorage.setItem(
+      `sky-canvas:recovery:${canvasId}`,
+      JSON.stringify(board.document.toJSON()),
+    );
+    event.preventDefault();
+  };
+  window.addEventListener("beforeunload", beforeUnload);
+  return {
+    refresh,
+    flush,
+    assertSaved: () => {
+      if (dirty || conflicted || JSON.stringify(snapshot()) !== savedSnapshot)
+        throw new Error("画布尚未保存成功，请先处理保存错误再导入");
+    },
+    dispose: async () => {
+      off();
+      viewportOff();
+      clearTimeout(timer);
+      clearInterval(poll);
+      window.removeEventListener("beforeunload", beforeUnload);
+      await flush();
+      if (dirty || saving)
+        sessionStorage.setItem(
+          `sky-canvas:recovery:${canvasId}`,
+          JSON.stringify(board.document.toJSON()),
+        );
+      controller.abort();
+    },
+  };
+}

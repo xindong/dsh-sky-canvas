@@ -7,3 +7,5 @@ export const createCanvasSchema = z
   .strict();
 
 export type CreateCanvasInput = z.infer<typeof createCanvasSchema>;
+
+export const renameCanvasSchema = z.object({ name: z.string().trim().min(1).max(60) }).strict();

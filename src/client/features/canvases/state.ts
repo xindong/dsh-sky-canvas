@@ -1,24 +1,19 @@
 import { create } from "zustand";
-export interface SelectedImage {
+export interface SelectedNode {
   id: string;
-  url: string;
   name: string;
-  mime: string;
+  type: string;
 }
 interface CanvasState {
   selectedId?: string;
-  images: SelectedImage[];
-  panByCanvas: Record<string, { x: number; y: number }>;
-  setPan(id: string, pan: { x: number; y: number }): void;
+  nodes: SelectedNode[];
   select(id: string): void;
-  selectImages(images: SelectedImage[]): void;
+  selectNodes(nodes: SelectedNode[]): void;
   deselect(id: string): void;
 }
 export const useCanvasState = create<CanvasState>((set) => ({
-  images: [],
-  panByCanvas: {},
-  setPan: (id, pan) => set((state) => ({ panByCanvas: { ...state.panByCanvas, [id]: pan } })),
-  select: (selectedId) => set({ selectedId, images: [] }),
-  selectImages: (images) => set({ images }),
-  deselect: (id) => set((state) => ({ images: state.images.filter((image) => image.id !== id) })),
+  nodes: [],
+  select: (selectedId) => set({ selectedId, nodes: [] }),
+  selectNodes: (nodes) => set({ nodes }),
+  deselect: (id) => set((state) => ({ nodes: state.nodes.filter((node) => node.id !== id) })),
 }));

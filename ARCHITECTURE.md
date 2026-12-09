@@ -48,14 +48,14 @@ dsh-sky-canvas/
     │   ├── lib/              # RPC 客户端和 className 合并工具
     │   └── features/
     │       ├── workbench/    # 主布局、边界、导航状态、宿主契约与样式桥
-    │       ├── conversations/# 原生 Chat/Composer 组合、附件、侧栏高亮
+    │       ├── conversations/# 原生 Chat/Composer 组合、节点上下文、侧栏高亮
     │       ├── canvases/     # 画布切换、工具栏、Query 和本地选择状态
-    │       └── images/       # 图片显示/选中/平移、导入和 Query
+    │       └── images/       # 图片导入、尺寸读取和 Query
     ├── server/               # 插件进程内后端，不是独立网络服务
     │   ├── index.ts          # 链式汇总 Hono 路由，导出 AppType
     │   ├── dev.ts            # 仅 Vite 本地 API 预览入口
     │   ├── db/
-    │   │   ├── index.ts      # 运行时驱动、PRAGMA、SQL 初始化与访问串行队列
+    │   │   ├── index.ts      # 运行时驱动、PRAGMA、版本迁移与访问串行队列
     │   │   └── schema.ts     # 集中表结构
     │   └── features/
     │       ├── canvases/     # 路由、判重与内存 HTTP 回归
@@ -63,17 +63,17 @@ dsh-sky-canvas/
     └── shared/schemas/       # 无宿主依赖的纯 Zod 契约
 ```
 
-持久化业务 canvases/images 前后端镜像命名。workbench/conversations 是客户端对宿主的组合，不创建没有业务的后端同名目录。测试紧贴被测功能，不另设横向 controllers/services/repositories 层。单个 TS/TSX ≤200 行；业务目录层级 ≤3（从 features 起计）。复杂复用逻辑才在同一功能目录拆文件，不能为凑小文件增加跳转。
+持久化业务 canvases/images/archives 前后端镜像命名；assets 本阶段先提供后端接口，素材面板迁移时建立同名前端目录。workbench/conversations 是客户端对宿主的组合，不创建没有业务的后端同名目录。测试紧贴被测功能，不另设横向 controllers/services/repositories 层。单个 TS/TSX ≤200 行；业务目录层级 ≤3（从 features 起计）。复杂复用逻辑才在同一功能目录拆文件，不能为凑小文件增加跳转。
 
 ## 数据与权限链路
 
 React → hc<AppType> 同源 HTTP → DSH webServer required 认证/owner 检查 → Hono → Drizzle → SQLite。
 
-HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着有一个独立部署的后端服务。插件工具 sky_canvas_list 复用同一个 Hono 应用及数据库，只读；不绕过 Host 工具权限或创建第二份数据。
+HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着有一个独立部署的后端服务。插件工具 sky_canvas_list、inspect_canvas、draw_canvas 复用同一数据库和 SDK 文档；不绕过 Host 工具权限或创建第二份数据。
 
-后端是画布和图片的唯一权威数据源。SQLite 连接开启 WAL（文件库）、foreign_keys、busy_timeout=5000、synchronous=NORMAL、cache_size=-64000。没有 Litestream，不能禁用自动 checkpoint。同一连接的读写进入串行队列，写事务 BEGIN IMMEDIATE；事务内不访问外部网络。名称唯一索引是最终约束。
+后端是画布、素材及原件的唯一权威数据源。素材独立于画布存储，asset_objects 以 SHA-256 去重字节，asset_items 保留业务身份；详情见 docs/assets-archives.md。SQLite 连接开启 WAL（文件库）、foreign_keys、busy_timeout=5000、synchronous=NORMAL、cache_size=-64000。没有 Litestream，不能禁用自动 checkpoint。同一连接的读写进入串行队列，写事务 BEGIN IMMEDIATE；事务内不访问外部网络。名称唯一索引是最终约束。
 
-当前为单 owner、单写实例、本地磁盘，不支持 NFS/SMB、多租户或多人协作。Host dataDir 默认 ~/.local/share/dsh-sky-canvas；开发预览用 data/app.db，两者分离。SQL 路径相对 import.meta.url，与宿主 cwd 无关。启动按顺序执行当前两个幂等建表脚本；这不是带迁移日志的通用 Drizzle migrator。后续非幂等 ALTER 必须先补版本记录与升级回归，不得直接加入每次启动重放的列表。
+当前为单 owner、单写实例、本地磁盘，不支持 NFS/SMB、多租户或多人协作。Host dataDir 默认 ~/.local/share/dsh-sky-canvas；开发预览用 data/app.db，两者分离。SQL 路径相对 import.meta.url，与宿主 cwd 无关。启动使用 migrations.ts 中的顺序迁移与迁移日志，在 immediate 事务中记录每个 SQL 版本。已有幂等建表兼容首次登记；后续迁移只执行一次，禁止每次启动重放非幂等 ALTER。
 
 ## 工作台与宿主交互
 
@@ -81,22 +81,22 @@ main 工作台为 root scope，不绑定 Session；sky-canvas.conversation 为 s
 
 进入后左侧变为“退出「无界画布」”。宿主点会话先提交 mainView，插件通过公开 layout.panelInfo/selectPanel 保持画布面板；只切右侧记录与底部输入框。打开插件、自动化任务等面板暂时覆盖画布，但保留工作台模式；再次点会话回到工作台。只有显式退出才返回普通聊天模式，不拦截点击、不改写宿主导航。
 
-会话切换不重挂根画布；切其他工具可能重挂工作台，视口和选区保留在 Zustand。SidebarSelection 通过 shell.overlay 贡献纯 CSS，使用 DSH mainView 及祖先会话规则恢复侧栏选中底色；不替换列表。host.css 只定位宿主生成的原生对话内部节点，这是无法写入本地 JSX 的必要样式边界；插件自己的布局与节点样式均内聚在 JSX 的 Tailwind 类中。
+会话切换不重挂根画布；切其他工具可能重挂工作台，选区保留在 Zustand，视口随 SDK 文档保存并恢复。SidebarSelection 通过 shell.overlay 贡献纯 CSS，使用 DSH mainView 及祖先会话规则恢复侧栏选中底色；不替换列表。host.css 只定位宿主生成的原生对话内部节点，这是无法写入本地 JSX 的必要样式边界；插件自己的布局与节点样式均内聚在 JSX 的 Tailwind 类中。
 
-选中图片经 conversations/attachments.ts 加入原生草稿，仅管理自己创建的附件，额外 retain 当前 Session 并在清理时 release。当前 Controller createDrafts/releaseDraftAttachment 绑定 DSH 0.2.3-alpha.4，带运行时检查；不是稳定公开协议。异步换选可取消，发送中不提前释放。原生缩略图删除尚不能反向取消画布选区；发送保留选区，但重复发送同图需重新选择。此项等待宿主正式协议，不猜测发送/删除状态，不增加替代按钮。
+选区只上报节点 ID，由进程内后端读取权威文档正文。SelectionContext 采用按会话隔离的临时 lease，每 15 秒续期、45 秒失效。正式 agent/pre-step 仅在首步追加有来源和预算上限的节点信息；不改用户输入、不发送二进制附件。真实模型发送的端到端行为仍待验收。
 
 ## 当前能力与未完成项
 
-已实现：主工作台、原生会话组合、会话切换保留画布、退出模式、侧栏选中底色、画布创建与重名顺延、图片导入/显示/选中/平移及 SQLite 持久化。PNG/JPEG/WebP/GIF 每张 ≤20MiB，BLOB 不随元数据列表返回。
+已接入：主工作台、原生会话组合、会话切换保留画布、退出模式、侧栏选中底色、画布创建/改名/删除及重名顺延。PixiBoard SDK 承担基础选择/移动/变换/连线/便签编辑；SQLite 保存 SDK 文档，revision 乐观锁避免静默覆盖，冲突在浏览器保留恢复副本。图片导入保留原件，PNG/JPEG/WebP/GIF 每张 ≤20MiB，BLOB 不随元数据列表返回。图片尺寸和贴图使用 createImageBitmap 解码，并在释放时关闭位图。
 
-便签/文本/导出入口保留但禁用；PixiBoard 引擎、深度节点编辑、素材库、AI 写入尚未接入。真实模型发送与附件完整端到端行为尚未验收。当前只验证本地同源 Web profile，Electron file:// 与远程 Host 不宣称支持。prototype 只保留历史视觉参考，若与当前交互冲突，以本文及正式源码为准。
+素材库后端与 .skycanvas.zip 备份导入导出已接通；素材面板、PNG 导出、多格式卡片、秘籍、润色、完整快捷键/右键/整理和溶解动画仍按 docs/cindy-migration.md 逐项迁移。不得将灰色入口或基础 SDK 接入标为 Cindy 全功能对齐。当前只验证本地同源 Web profile，Electron file:// 与远程 Host 不宣称支持。prototype 只保留历史视觉参考。
 
 ## 修改后的反馈闭环
 
 1. bun run check：类型穿透、Biome、内存回归。秒级为优化目标，不承诺全套一秒。
-2. bun run host:refresh：构建 → ModuleLoader smoke → 重启本机 sky-canvas profile；每次改动必须更新运行实例，不停在源码。
+2. bun run host:refresh：check → 候选构建 → ModuleLoader 与真实 Node smoke → 原子替换 dist → 重启本机 sky-canvas profile → 校验运行指纹。候选失败保留旧 dist；构建期间源代码变化则拒绝替换。
 3. bun run check:node：真实 Node 检查已构建 Host/SQLite/Hono 路径。
 4. bun run pack:check：核对 npm 包关键产物，只检查不发布。
-5. 用 DSH 实际页面验证本次交互，避免把命令通过当作产品验收。测试不发送真实模型消息。
+5. 用受管浏览器在自己的 DSH 标签执行 scripts/page-check.js 的 verifyWorkbench：验证前后端指纹一致、SDK 启动、便签保存、图片导入、会话切换、高亮、工具导航与退出重入。仅创建/删除测试自己的画布，不发送真实模型消息。浏览器 DOM 模拟动作需要显式失焦事件，不将脚本未派发事件误认为产品行为。详见 docs/page-integration.md。
 
 构建输出 dist/plugin、dist/client、dist/server、dist/shared、dist/drizzle 和开发预览 dist/web，全部属于同一个 npm 包。客户端不能残留 process.env.NODE_ENV，React 不重复打包，DSH 功能包仅 type import。构建、安装、npm 发布、远程推送是不同动作；只有用户授权才发布。

@@ -1,16 +1,22 @@
-import { cp, mkdir, rm } from "node:fs/promises";
+import { cp, mkdir, rename, rm } from "node:fs/promises";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react-swc";
 import { build } from "vite";
+import { buildReceipt, sourceFingerprint } from "./build-info.ts";
 
-await rm("dist", { recursive: true, force: true });
-await build();
+const stage = ".build/candidate";
+const sourceId = await sourceFingerprint();
+await rm(stage, { recursive: true, force: true });
+await build({ build: { outDir: `${stage}/web` } });
 await build({
   configFile: false,
-  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production"),
+    __SKY_SOURCE_ID__: JSON.stringify(sourceId),
+  },
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: "dist/client",
+    outDir: `${stage}/client`,
     lib: { entry: "src/plugin/client.tsx", formats: ["cjs"], fileName: () => "client.js" },
     rollupOptions: {
       external: [
@@ -36,8 +42,28 @@ for await (const file of new Bun.Glob("**/*.ts").scan("src")) {
   const code = transpiler
     .transformSync(source)
     .replace(/(from\s+["'][^"']+)\.ts(["'])/g, "$1.js$2");
-  const output = `dist/${file.replace(/\.ts$/, ".js")}`;
+  const output = `${stage}/${file.replace(/\.ts$/, ".js")}`;
   await Bun.write(output, code);
 }
-await mkdir("dist/drizzle", { recursive: true });
-await cp("drizzle", "dist/drizzle", { recursive: true });
+await mkdir(`${stage}/drizzle`, { recursive: true });
+await cp("drizzle", `${stage}/drizzle`, { recursive: true });
+if (sourceId !== (await sourceFingerprint()))
+  throw new Error("Source changed during build; retry without replacing the running artifacts");
+const receipt = await buildReceipt(stage, sourceId);
+await Bun.write(`${stage}/build-info.json`, JSON.stringify(receipt, null, 2));
+for (const command of [
+  ["bun", "run", "scripts/client-smoke.ts", `${stage}/client/client.js`],
+  ["bun", "run", "scripts/node-check.ts", `../${stage}`],
+]) {
+  const proc = Bun.spawn(command, { stdout: "inherit", stderr: "inherit" });
+  if (await proc.exited) throw new Error("Staged smoke failed; previous dist is preserved");
+}
+await rm(".build/previous", { recursive: true, force: true });
+if (await Bun.file("dist/plugin/index.js").exists()) await rename("dist", ".build/previous");
+try {
+  await rename(stage, "dist");
+} catch (error) {
+  await rename(".build/previous", "dist");
+  throw error;
+}
+console.log(`Validated build promoted: ${receipt.buildId.slice(0, 12)}`);
