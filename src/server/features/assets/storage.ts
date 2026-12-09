@@ -1,8 +1,9 @@
 import { Buffer } from "node:buffer";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { eq, notExists } from "drizzle-orm";
 import type { AssetRecord } from "pixiboardjs/core";
 import type { z } from "zod";
+import { createAssetId } from "../../../shared/board/id.js";
 import type { assetInputSchema } from "../../../shared/schemas/asset.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { assetItems, assetObjects } from "../../db/schema.js";
@@ -21,9 +22,10 @@ export async function registerAsset(
     .insert(assetObjects)
     .values({ hash, bytes: Buffer.from(data) })
     .onConflictDoNothing();
+  const taken = identity ? [] : await tx.select({ id: assetItems.id }).from(assetItems).all();
   const row = {
     ...input,
-    id: identity?.id ?? randomUUID(),
+    id: identity?.id ?? createAssetId(input.kind, new Set(taken.map((item) => item.id))),
     objectHash: hash,
     size: data.byteLength,
     createdAt: identity?.createdAt ?? new Date().toISOString(),

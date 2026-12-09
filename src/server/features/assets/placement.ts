@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import type { BoardDocument, BoardNode } from "pixiboardjs/core";
+import { createNodeId } from "../../../shared/board/id.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import { type AssetRow, type AssetTransaction, assetRecord } from "./storage.js";
 
@@ -8,13 +8,13 @@ export async function placeAsset(
   canvasId: string,
   asset: AssetRow,
   at: { x?: number; y?: number } = {},
-  nodeId = randomUUID(),
+  nodeId?: string,
 ) {
   const document = await loadDocument(tx, canvasId);
   if (!document) return null;
   const ratio = Math.min(1, 360 / (asset.width ?? 360), 300 / (asset.height ?? 240));
   const node: BoardNode = {
-    id: nodeId,
+    id: nodeId ?? createNodeId(asset.kind, new Set(document.nodes.map((node) => node.id))),
     type: asset.kind,
     typeVersion: 1,
     name: asset.name,

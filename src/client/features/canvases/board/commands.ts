@@ -1,6 +1,7 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { TextEditorController } from "pixiboardjs/browser";
 import type { BoardNode } from "pixiboardjs/core";
+import { createNodeId } from "../../../../shared/board/id.ts";
 
 let clipboard: BoardNode[] = [];
 let pasteCount = 0;
@@ -21,7 +22,7 @@ export function createCommands(board: PixiBoard, editor: TextEditorController, h
     for (const node of nodes) {
       const created = await board.nodes.create({
         ...node,
-        id: crypto.randomUUID(),
+        id: createNodeId(node.type, new Set(board.nodes.list().map((item) => item.id))),
         x: node.x + offset,
         y: node.y + offset,
         zIndex: node.zIndex + 1,

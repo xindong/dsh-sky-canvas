@@ -12,6 +12,7 @@ import {
   PixiBoardRenderer,
 } from "pixiboardjs/browser";
 import type { AssetRef } from "pixiboardjs/core";
+import { createBoardIdFactory } from "../../../../shared/board/id.ts";
 import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import { createCommands } from "./commands.ts";
 import { wirePointer } from "./pointer.ts";
@@ -52,9 +53,15 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       throw cause;
     }
   };
+  let activeBoard: PixiBoard | undefined;
   const board = await createPixiBoard({
     container: host,
-    core: { nodeTypes: createNodeTypeRegistry() },
+    core: {
+      nodeTypes: createNodeTypeRegistry(),
+      idFactory: createBoardIdFactory(
+        () => new Set(activeBoard?.nodes.list().map((node) => node.id)),
+      ),
+    },
     interactions: { pointer: true, keyboard: true },
     snapping: { mode: "bounds" },
     motion: "system",
@@ -69,6 +76,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
         },
       }),
   });
+  activeBoard = board;
   await board.ready;
   if (app?.canvas instanceof HTMLCanvasElement) host.append(app.canvas);
   const applyViewport = () => {

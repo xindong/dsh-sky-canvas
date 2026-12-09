@@ -1,6 +1,7 @@
 import { createPixiBoardAgentTools } from "pixiboardjs/agent-tools";
 import { createBoardCapabilities } from "pixiboardjs/capabilities";
 import { createBoardCore } from "pixiboardjs/core";
+import { createBoardIdFactory } from "../../../shared/board/id.js";
 import { createNodeTypeRegistry, NODE_TYPES } from "../../../shared/board/node-types.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { agentAssetServices, prepareImports } from "../assets/agent-import.js";
@@ -22,7 +23,11 @@ export async function callCanvasAgent(
       signal?.throwIfAborted();
       const document = await loadDocument(tx, canvasId);
       if (!document) throw new Error("canvas_not_found");
-      const core = createBoardCore({ document, nodeTypes: createNodeTypeRegistry() });
+      const core = createBoardCore({
+        document,
+        nodeTypes: createNodeTypeRegistry(),
+        idFactory: createBoardIdFactory(() => new Set(document.nodes.map((node) => node.id))),
+      });
       const tools = createPixiBoardAgentTools(
         createBoardCapabilities(core, agentAssetServices(tx, document, prepared)),
         {

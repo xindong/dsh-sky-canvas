@@ -55,6 +55,12 @@ describe("image API", () => {
     });
     expect(response.status).toBe(201);
     const { item } = (await response.json()) as { item: ImageItem };
+    expect(first).toMatch(/^CVS[23456789abcdefghjkmnpqrstuvwxyz]{6,}$/);
+    expect(item.id).toMatch(/^AIMG[23456789abcdefghjkmnpqrstuvwxyz]{6,}$/);
+    const docPath = prefix + "/canvases/" + first + "/document";
+    const doc = (await (await app.request(docPath)).json()).document;
+    expect(doc.nodes[0].id).toMatch(/^IMG[23456789abcdefghjkmnpqrstuvwxyz]{5,}$/);
+    expect(doc.nodes[0].assetRefs.primary.assetId).toBe(item.id);
     expect(item.canvasId).toBe(first);
     expect(item.x).toBe(80);
     expect(item.y).toBe(80);
@@ -74,6 +80,9 @@ describe("image API", () => {
     });
     expect(patch.status).toBe(200);
     expect(await patch.json()).toMatchObject({ item: { x: -5, y: 100, width: 240 } });
+    const updated = (await (await app.request(docPath)).json()).document;
+    expect(updated.nodes).toHaveLength(1);
+    expect(updated.nodes[0]).toMatchObject({ id: doc.nodes[0].id, x: -5, y: 100, width: 240 });
     await database.write(async (tx) => {
       await tx.delete(canvases).where(eq(canvases.id, first));
     });

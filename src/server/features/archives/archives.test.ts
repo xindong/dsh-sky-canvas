@@ -78,6 +78,11 @@ test("Cindy-compatible archive roundtrip preserves bytes, geometry, connections,
   expect(imported.assetCount).toBe(1);
   if (!imported.item) throw new Error("import failed");
   const importedId = imported.item.id;
+  expect(importedId).toMatch(/^CVS[23456789abcdefghjkmnpqrstuvwxyz]{6,}$/);
+  const importedDocument = await database.write((tx) => loadDocument(tx, importedId));
+  for (const node of importedDocument?.nodes ?? [])
+    expect(node.id).toMatch(/^(TXT|MD)[23456789abcdefghjkmnpqrstuvwxyz]{5,}$/);
+  expect(importedDocument?.assets[0].id).toMatch(/^AMD[23456789abcdefghjkmnpqrstuvwxyz]{6,}$/);
   const copy = await database.write((tx) => loadDocument(tx, importedId));
   const original = await database.write((tx) => loadDocument(tx, "board"));
   expect(

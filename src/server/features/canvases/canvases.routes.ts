@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { zValidator } from "@hono/zod-validator";
 import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { createCanvasId } from "../../../shared/board/id.js";
 import { createCanvasSchema, renameCanvasSchema } from "../../../shared/schemas/canvas.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { canvases } from "../../db/schema.js";
@@ -30,13 +30,16 @@ export function createCanvasRoutes(database: CanvasDatabase) {
       const input = c.req.valid("json");
       const item = await database.write(async (tx) => {
         const requestedName = input.name ?? DEFAULT_NAME;
-        const taken = await tx.select({ name: canvases.name }).from(canvases).all();
+        const taken = await tx
+          .select({ id: canvases.id, name: canvases.name })
+          .from(canvases)
+          .all();
         const name = uniqueCanvasName(
           requestedName,
           taken.map((item) => item.name),
         );
         const now = new Date().toISOString();
-        const id = randomUUID();
+        const id = createCanvasId(new Set(taken.map((row) => row.id)));
         await tx
           .insert(canvases)
           .values({ id, name, nameKey: name.toLocaleLowerCase(), createdAt: now, updatedAt: now });

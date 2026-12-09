@@ -3,13 +3,14 @@ import { zValidator } from "@hono/zod-validator";
 import { asc, eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import { createAssetId } from "../../../shared/board/id.js";
 import {
   imageGeometrySchema,
   MAX_IMAGE_BYTES,
   patchImageSchema,
 } from "../../../shared/schemas/image.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
-import { canvases, canvasImages } from "../../db/schema.js";
+import { assetItems, canvases, canvasImages } from "../../db/schema.js";
 import { readAsset, registerAsset } from "../assets/storage.js";
 import { loadDocument, syncImageDocument } from "../canvases/documents.js";
 import { matchesImageMime } from "./image-upload.js";
@@ -89,8 +90,9 @@ export function createImageRoutes(database: CanvasDatabase) {
             (value, image) => Math.max(value, image.y + image.height + 32),
             80,
           );
+          const taken = await tx.select({ id: assetItems.id }).from(assetItems).all();
           const row = {
-            id: crypto.randomUUID(),
+            id: createAssetId("image", new Set(taken.map((item) => item.id))),
             canvasId,
             name: file.name.slice(0, 255),
             mime: file.type,

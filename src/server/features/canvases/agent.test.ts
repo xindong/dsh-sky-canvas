@@ -24,6 +24,10 @@ test("SDK agent creates text and connections, applies edits and rolls back inval
   expect(created.ok).toBe(true);
   let document = await database.write((tx) => loadDocument(tx, "board"));
   expect(document?.nodes).toHaveLength(2);
+  for (const node of document?.nodes ?? [])
+    expect(node.id).toMatch(/^TXT[23456789abcdefghjkmnpqrstuvwxyz]{5,}$/);
+  const links = document?.metadata?.connections as { id: string; source: string; target: string }[];
+  expect(links[0].id).toBe("LINE_" + links[0].source + "_" + links[0].target);
   const revision = document?.revision;
   const firstId = document?.nodes[0].id;
   const invalid = await callCanvasAgent(database, "board", "canvas.write", {

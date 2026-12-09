@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { createPlaybookId } from "../../../shared/board/id.js";
 import { normalizePlaybookKeywords, searchPlaybooks } from "../../../shared/playbooks/search.js";
 import {
   BUILTIN_PLAYBOOK_IDS,
@@ -90,9 +90,10 @@ export class PlaybookStore {
         return { ok: true, deleted: input.id };
       }
       const time = new Date().toISOString();
+      const taken = await tx.select({ id: playbooks.id }).from(playbooks).all();
       const record: PlaybookRecord = {
         id:
-          input.op === "create" ? "pb_" + randomUUID().replaceAll("-", "").slice(0, 20) : input.id!,
+          input.op === "create" ? createPlaybookId(new Set(taken.map((row) => row.id))) : input.id!,
         name: input.name ?? existing?.record.name ?? "",
         description: input.description?.trim() ?? existing?.record.description ?? "",
         whenToUse: input.whenToUse?.trim() ?? existing?.record.whenToUse ?? "",

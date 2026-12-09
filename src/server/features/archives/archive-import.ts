@@ -1,9 +1,14 @@
-import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import type { BoardDocument } from "pixiboardjs/core";
+import {
+  createAssetId,
+  createCanvasId,
+  createConnectionId,
+  createNodeId,
+} from "../../../shared/board/id.js";
 import { assetInputSchema, assetKindSchema } from "../../../shared/schemas/asset.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
-import { canvasDocuments, canvases } from "../../db/schema.js";
+import { assetItems, canvasDocuments, canvases } from "../../db/schema.js";
 import { assetRecord, registerAsset } from "../assets/storage.js";
 import { validateDocument } from "../canvases/documents.js";
 import { uniqueCanvasName } from "../canvases/unique-name.js";
@@ -44,11 +49,24 @@ export async function importArchive(database: CanvasDatabase, bytes: Uint8Array,
         metadata: { ...original?.metadata, ...record.metadata },
       });
     }
-    const nodeIds = new Map(manifest.document.nodes.map((node) => [node.id, randomUUID()]));
+    const usedNodeIds = new Set<string>();
+    const nodeIds = new Map(
+      manifest.document.nodes.map((node) => {
+        const id = createNodeId(node.type, usedNodeIds);
+        usedNodeIds.add(id);
+        return [node.id, id];
+      }),
+    );
     // Preserve missing-resource placeholders without accidentally pointing at another local asset.
     for (const node of manifest.document.nodes)
       for (const ref of Object.values(node.assetRefs ?? {}))
-        if (!idMap.has(ref.assetId)) idMap.set(ref.assetId, randomUUID());
+        if (!idMap.has(ref.assetId)) {
+          const taken = await tx.select({ id: assetItems.id }).from(assetItems).all();
+          idMap.set(
+            ref.assetId,
+            createAssetId(undefined, new Set([...taken.map((row) => row.id), ...idMap.values()])),
+          );
+        }
     const nodes = manifest.document.nodes.map((node) => ({
       ...node,
       id: nodeIds.get(node.id) ?? node.id,
@@ -71,7 +89,7 @@ export async function importArchive(database: CanvasDatabase, bytes: Uint8Array,
         const source = typeof value.source === "string" ? nodeIds.get(value.source) : undefined;
         const target = typeof value.target === "string" ? nodeIds.get(value.target) : undefined;
         if (!source || !target) throw new Error("invalid_connection_endpoints");
-        return { ...value, id: randomUUID(), source, target };
+        return { ...value, id: createConnectionId(source, target), source, target };
       });
     const document: BoardDocument = validateDocument({
       schemaVersion: 1,
@@ -81,7 +99,7 @@ export async function importArchive(database: CanvasDatabase, bytes: Uint8Array,
       metadata,
       ...(manifest.document.viewport ? { viewport: manifest.document.viewport } : {}),
     });
-    const taken = await tx.select({ name: canvases.name }).from(canvases).all();
+    const taken = await tx.select({ id: canvases.id, name: canvases.name }).from(canvases).all();
     const requested =
       manifest.canvasName?.trim() ||
       filename.replace(/(\.skycanvas)?\.zip$/i, "").trim() ||
@@ -90,7 +108,7 @@ export async function importArchive(database: CanvasDatabase, bytes: Uint8Array,
       requested,
       taken.map((row) => row.name),
     );
-    const id = randomUUID(),
+    const id = createCanvasId(new Set(taken.map((row) => row.id))),
       now = new Date().toISOString();
     await tx
       .insert(canvases)

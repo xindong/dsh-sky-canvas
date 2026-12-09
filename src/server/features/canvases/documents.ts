@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { type BoardDocument, createBoardCore } from "pixiboardjs/core";
+import { createNodeId } from "../../../shared/board/id.js";
 import { createNodeTypeRegistry } from "../../../shared/board/node-types.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { assetItems, canvasDocuments, canvases, canvasImages } from "../../db/schema.js";
@@ -7,9 +8,9 @@ import { assetItems, canvasDocuments, canvases, canvasImages } from "../../db/sc
 type Transaction = Parameters<Parameters<CanvasDatabase["write"]>[0]>[0];
 type Image = typeof canvasImages.$inferSelect;
 
-export function imageNode(image: Image, size = image.bytes.byteLength) {
+export function imageNode(image: Image, size = image.bytes.byteLength, nodeId = image.id) {
   return {
-    id: image.id,
+    id: nodeId,
     type: "image",
     typeVersion: 1,
     name: image.name,
@@ -21,7 +22,12 @@ export function imageNode(image: Image, size = image.bytes.byteLength) {
     zIndex: 0,
     fit: "contain" as const,
     assetRefs: { primary: { assetId: image.id, variant: "original" as const } },
-    props: { name: image.name, mimeType: image.mime, size },
+    props: {
+      name: image.name,
+      mimeType: image.mime,
+      size,
+      ...(nodeId !== image.id ? { imageRecordId: image.id } : {}),
+    },
   };
 }
 
@@ -89,10 +95,24 @@ export async function persistDocument(tx: Transaction, canvasId: string, documen
 export async function syncImageDocument(tx: Transaction, image: Image, insert: boolean) {
   const doc = await loadDocument(tx, image.canvasId);
   if (!doc) return;
-  const existing = doc.nodes.find((node) => node.id === image.id);
+  const existing = doc.nodes.find(
+    (node) =>
+      node.id === image.id ||
+      (node.props &&
+        typeof node.props === "object" &&
+        !Array.isArray(node.props) &&
+        node.props.imageRecordId === image.id),
+  );
   if (existing)
     Object.assign(existing, { x: image.x, y: image.y, width: image.width, height: image.height });
-  else if (insert) doc.nodes.push(imageNode(image));
+  else if (insert)
+    doc.nodes.push(
+      imageNode(
+        image,
+        image.bytes.byteLength,
+        createNodeId("image", new Set(doc.nodes.map((node) => node.id))),
+      ),
+    );
   if (insert && !doc.assets.some((asset) => asset.id === image.id))
     doc.assets.push(imageAsset(image));
   doc.revision++;
