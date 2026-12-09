@@ -4,14 +4,14 @@ DeepSeek Harness 的无界画布工作台，MIT 开源。一个仓库、一个 n
 
 左侧只使用 DSH 原生会话列表，中间画布、底部原生输入框、右侧原生聊天记录。进入后入口变为“退出「无界画布」”。点会话只切换记录与输入框，当前会话显示选中底色；查看插件/自动化任务保留工作台模式，再点会话返回画布。显式退出恢复普通聊天。
 
-画布与 Session 独立。支持画布创建、重名顺延、PNG/JPEG/WebP/GIF 导入（每张 ≤20MiB）、选择、平移和 SQLite 持久化。DSH 颜色 token 随宿主明暗切换。
+画布与 Session 独立。支持画布创建、重名顺延、多格式文件导入、选择、平移和 SQLite 持久化。图片缩图、视频封面、音频波形、MD/TXT/HTML/PDF 分页及常见模型静态图已接入，格式与限制见 [预览说明](./docs/previews.md)。DSH 颜色 token 随宿主明暗切换。
 
 ## 开发导航
 
 先读 [AGENTS.md](./AGENTS.md) 和 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
 - src/plugin：Host/客户端装配入口，不堆业务。
-- src/client/features：workbench、conversations、canvases、images；功能、适配器和测试就近放置。
+- src/client/features：workbench、conversations、canvases、images、previews；功能、适配器和测试就近放置。
 - src/server：进程内 Hono/Drizzle 后端，持久化业务与前端目录镜像命名。
 - src/shared/schemas：共享 Zod 契约；server/db/schema.ts 集中表结构。
 - prototype：历史 HTML 参考，不是正式行为依据，不随 npm 包分发。
@@ -51,6 +51,6 @@ cordis.patch.yml 声明 Host 插件，dsh.client 声明 ModuleLoader 客户端�
 
 Host 提供 webServer、tools 及原生会话/布局服务。API 为 /sky-canvas/api，复用宿主登录并限制 owner。dataDir 默认 ~/.local/share/dsh-sky-canvas，不同实例使用不同目录，数据不写源码仓库。Node/Bun SQLite 驱动共用 Drizzle 业务。
 
-选中图片通过版本绑定适配器进入原生草稿，只管理插件自己的附件。尚未验收真实模型发送与附件完整端到端行为；缩略图删除暂不反向取消画布选区，重复发送同图需重新选择。便签/文本/导出入口保留禁用，编辑引擎、素材库、AI 写入未接入。仅验证本地同源 Web profile，Electron file:// 与远程 Host 尚未验证。
+选中节点通过正式 agent/pre-step 提供节点信息，不发送二进制附件。已接入 SDK 编辑、五个 Agent 工具、素材后端与 ZIP 备份；素材库/秘籍面板、润色、PNG 导出与部分深层编辑/动画仍待迁移，详见 [迁移清单](./docs/cindy-migration.md)。未验收付费模型完整端到端；仅验证本地同源 Web profile，Electron file:// 与远程 Host 尚未验证。
 
 Better Auth、Litestream、Docker 不属于当前插件技术栈。许可与来源见 [LICENSE](./LICENSE) 和 [THIRD_PARTY.md](./THIRD_PARTY.md)。

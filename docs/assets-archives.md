@@ -11,6 +11,8 @@ GET /assets 返回全部素材、每块画布的使用节点数，以及按实�
 ## 接口
 
 - POST /assets：multipart file、kind，可选 width / height / duration。类型必须显式登记，不能根据「镜头 0.4s」这类名字误判。原件上限 512MiB；当前图片校验支持 PNG / JPEG / WebP / GIF。
+- POST /canvases/:id/import：页面通用文件导入，按真实图片头、MIME 与扩展名分类，原件/素材/节点原子保存。原件 GET 支持标准 byte range，供媒体读取和跳转。
+- GET/PUT /assets/:id/preview：按 renderer revision 与页码保存/读取预览；上传验证图片头、尺寸和 16MiB 上限，元信息在 X-Sky-Preview-Meta 返回。原件和预览分开，预览随素材级联删除。
 - GET /assets/:id/content：原件。沿用宿主 owner 认证，nosniff；文档内容具有 sandbox CSP，不授予它宿主脚本权限。
 - POST /canvases/:canvasId/assets/:id：将已有素材放入画布，生成独立节点并登记 SDK 素材表；可指定 x/y。
 - POST /assets/delete：批量请求删除未使用素材。
@@ -31,7 +33,7 @@ GET /assets 返回全部素材、每块画布的使用节点数，以及按实�
 
 画布菜单沿用 Cindy 的三个原入口：导出 PNG、导出画布、导入画布。本阶段接通后两项；PNG 仍禁用，未用其他动作替代。备份前提交文字、flush 并验证保存成功；阻塞期间使用同类状态卡，完成后从顶部提示。导入成功打开新画布，提示显示最终去重名称。浏览器使用标准下载，不额外申请宿主文件系统权限。
 
-素材面板与多格式卡片还未迁完，素材按钮继续禁用；后端接受和保存类型不等于已经有对应的预览器。秘籍、润色、PNG、整理和完整动画仍以迁移清单为准。
+素材面板尚未迁移，素材按钮继续禁用；多格式卡片与分页已接入，实际格式与限制见 previews.md。秘籍、润色、PNG、整理和完整动画仍以迁移清单为准。
 
 验证：assets.test.ts / archives.test.ts 覆盖原件去重、使用统计、在用保护、旧 DSH 图片数据、ZIP 往返、真实类型、连线重映射、事务回滚和异常包。真实 Node smoke 执行素材上传、放入画布及 ZIP 导入导出；scripts/archive-page-check.js 走真实页面菜单，拦截测试下载避免残留文件，最后只删除自己创建的画布与素材。原 scripts/page-check.js 继续验证工作台导航、便签和图片回归。
 

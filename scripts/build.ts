@@ -1,4 +1,5 @@
 import { cp, mkdir, rename, rm } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react-swc";
 import { build } from "vite";
@@ -10,6 +11,13 @@ await rm(stage, { recursive: true, force: true });
 await build({ build: { outDir: `${stage}/web` } });
 await build({
   configFile: false,
+  resolve: {
+    alias: {
+      "occt-import-js": fileURLToPath(
+        new URL("../src/client/features/previews/renderers/unsupported-step.ts", import.meta.url),
+      ),
+    },
+  },
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
     __SKY_SOURCE_ID__: JSON.stringify(sourceId),
@@ -33,6 +41,29 @@ await build({
         inlineDynamicImports: true,
       },
     },
+  },
+});
+await mkdir(stage + "/preview-static/pdfjs", { recursive: true });
+await cp("node_modules/pdfjs-dist/build/pdf.mjs", stage + "/preview-static/pdf.mjs");
+await cp(
+  "node_modules/pdfjs-dist/build/pdf.worker.min.mjs",
+  stage + "/preview-static/pdf.worker.min.mjs",
+);
+for (const directory of ["cmaps", "standard_fonts"])
+  await cp("node_modules/pdfjs-dist/" + directory, stage + "/preview-static/pdfjs/" + directory, {
+    recursive: true,
+  });
+await build({
+  configFile: false,
+  build: {
+    outDir: stage + "/preview-static",
+    emptyOutDir: false,
+    lib: {
+      entry: "src/client/features/previews/renderers/image.worker.ts",
+      formats: ["es"],
+      fileName: () => "image.worker.js",
+    },
+    rollupOptions: { output: { inlineDynamicImports: true } },
   },
 });
 const transpiler = new Bun.Transpiler({ loader: "ts", target: "node" });

@@ -13,6 +13,7 @@ import type { CanvasDatabase } from "../../db/index.js";
 import { assetItems, canvasImages } from "../../db/schema.js";
 import { matchesImageMime } from "../images/image-upload.js";
 import { assetCatalog } from "./catalog.js";
+import { assetContent } from "./content.js";
 import { placeAsset } from "./placement.js";
 import { assetMetadata, collectObjects, readAsset, registerAsset } from "./storage.js";
 
@@ -49,15 +50,7 @@ export function createAssetRoutes(database: CanvasDatabase) {
     .get("/assets/:id/content", async (c) => {
       const item = await database.write((tx) => readAsset(tx, c.req.param("id")));
       if (!item) return c.json({ error: "asset_not_found" }, 404);
-      return new Response(new Uint8Array(item.bytes), {
-        headers: {
-          "Content-Type": item.row.mime,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": "private, no-store",
-          "Content-Security-Policy":
-            "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
-        },
-      });
+      return assetContent(item.bytes, item.row.mime, c.req.header("range"));
     })
     .post("/canvases/:canvasId/assets/:id", zValidator("json", assetPlaceSchema), async (c) => {
       const result = await database.write(async (tx) => {

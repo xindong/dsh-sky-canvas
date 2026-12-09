@@ -12,6 +12,7 @@ runInNewContext(
   bundle,
   {
     window: {
+      navigator: { userAgent: "DSH client smoke", platform: "MacIntel" },
       __ModuleLoader__: {
         load(module: {
           id: string;
@@ -41,6 +42,9 @@ runInNewContext(
         },
       },
     },
+    TextEncoder,
+    TextDecoder,
+    URL,
     queueMicrotask,
     setTimeout,
     clearTimeout,

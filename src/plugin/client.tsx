@@ -9,6 +9,11 @@ import { PanelsTopLeft } from "lucide-react";
 import css from "../client/app.css?inline";
 import { WorkbenchConversation } from "../client/features/conversations/Conversation.tsx";
 import { SidebarSelection } from "../client/features/conversations/SidebarSelection.tsx";
+import {
+  disposeImageWorker,
+  disposeModelRenderer,
+  disposePdfDocuments,
+} from "../client/features/previews/page.ts";
 import { HostCommands } from "../client/features/workbench/HostCommands.tsx";
 import hostCss from "../client/features/workbench/host.css?inline";
 import type { HostServices } from "../client/features/workbench/host.ts";
@@ -30,6 +35,14 @@ export const inject = [
   "uiWorkspace",
 ];
 export function apply(ctx: Context) {
+  ctx.effect(
+    () => () => {
+      disposeImageWorker();
+      void disposePdfDocuments();
+      void disposeModelRenderer();
+    },
+    "sky-canvas: preview resources",
+  );
   const openCanvas = () => ctx.layout.selectPanel(WORKBENCH_PANEL);
   ctx.effect(
     () =>

@@ -14,3 +14,5 @@ https://github.com/shadcn-ui/ui/blob/main/LICENSE.md
 整理算法 tidy/tidyGraph/tidyPack、秘籍类型/排序/云包校验与 10 条随包精选迁自 sky-canvas/packages/protocol/src（MIT），按本仓库 200 行上限拆分并保留各文件来源。图片原始尺寸使用 image-size（MIT）。
 
 - src/shared/board/id.ts：语义 ID 规则与生成/校验函数来自 sky-canvas/packages/protocol/src/id.ts（MIT），DSH 接入增加批次预留与持续冲突扩码，强制 Web Crypto；不包含旧 ID 全库迁移。
+
+预览渲染器、媒体/文件卡片、分页与媒体控件迁自 sky-canvas/packages/preview 和 apps/page/src/board（MIT），按文件头保留来源，并拆分为本仓库垂直切片。使用未修改的 npm 库：PDF.js（Apache-2.0）、Pica、Markdown-it、DOMPurify、modern-screenshot、PixiJS、Three.js、mivo-model-viewer（各库许可随依赖保留）。后台视频封面额外使用未修改的 Mediabunny 1.66.5（MPL-2.0，Vanilagy and contributors；https://github.com/Vanilagy/mediabunny）；不改变本仓库 MIT 许可，Mediabunny 的库文件仍按 MPL-2.0 分发，其源码与许可保留在上游及 npm 包中。

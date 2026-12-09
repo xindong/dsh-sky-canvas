@@ -50,7 +50,8 @@ dsh-sky-canvas/
     │       ├── workbench/    # 主布局、边界、导航状态、宿主契约与样式桥
     │       ├── conversations/# 原生 Chat/Composer 组合、节点上下文、侧栏高亮
     │       ├── canvases/     # 画布切换、工具栏、Query 和本地选择状态
-    │       └── images/       # 图片导入、尺寸读取和 Query
+    │       ├── images/       # 图片兼容接口、尺寸读取和 Query
+    │       └── previews/     # 多格式出图、卡片/分页/播放、每画布纹理租约
     ├── server/               # 插件进程内后端，不是独立网络服务
     │   ├── index.ts          # 链式汇总 Hono 路由，导出 AppType
     │   ├── dev.ts            # 仅 Vite 本地 API 预览入口

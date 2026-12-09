@@ -14,6 +14,7 @@
 
 - 新建业务 ID 已接入与 Cindy 同规则的语义短 ID：页面/Agent 节点、素材、画布、连线、用户秘籍与备份导入。旧记录 ID 保留；全库旧 ID 转换未迁移。
 - 本轮五个 Agent 工具后端已接通，含 files/canvases、导入/tidy、open 页面确认、秘籍读写与官方缓存。润色/设置与其余前端仍待迁移。详见 backend-tools.md。
+- 多格式预览、Cindy 同款媒体/文件卡片、MD/TXT/HTML/PDF 翻页与页码持久化已接入；音视频控件与模型静态图已迁移。页面逐格式验收及播放限制见 previews.md。Office/压缩包与 Cindy 一样只显示文件卡片。
 
 ## 待逐项迁移和验收
 
@@ -21,7 +22,7 @@
 | --------------- | ----------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 画布编辑        | BoardHost、board/runtime、editing、textEdit                 | document、assets、revision                                     | 快捷键、右键、拖放、粘贴、便签样式、撤销重做                             |
 | 素材导入与库    | brain/assets、files、page/AssetPanel                        | hash 去重、原件、使用次数、归档                                | 搜索、筛选、重用、删除未使用素材                                         |
-| 多格式卡片      | mediaRenderer、audioCard、fileCard、mediaPlayback、playback | 图片预览/封面/波形/分页/原件                                   | 图片、视频、音频、3D、HTML、MD、文本、PDF、Office                        |
+| 多格式卡片      | mediaRenderer、audioCard、fileCard、mediaPlayback、playback | 预览缓存与通用导入已接通                                       | 格式与翻页已接入；媒体完整播放实机验收待补，详见 previews.md             |
 | 备份与导出      | canvasArchive、archiveFormat                                | 素材打包/恢复                                                  | PNG 整图/选区、skycanvas.zip 导出导入、实际重名提示                      |
 | 秘籍            | brain/playbooks、cloudBundle、page/PlaybookPanel            | 内置/用户记录、24h 缓存/ETag                                   | 增删改、复制、md/zip、斜杠挂载                                           |
 | 润色            | brain/polish、llm、page/PolishPanel                         | DSH 正式模型调用、预设与同步                                   | 输入框原生能力、预设/自定义与取消                                        |

@@ -1,6 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { IMAGE_MIME_TYPES } from "../../../shared/schemas/image.schema.ts";
-import { useImportImages } from "../images/queries.ts";
+import { useImportFiles } from "../previews/import.ts";
 import { type BoardEngine, createEngine } from "./board/engine.ts";
 import { syncBoard } from "./board/sync.ts";
 import { useFeedback } from "./feedback.ts";
@@ -21,7 +20,7 @@ export function BoardSurface({
   const overlay = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
-  const upload = useImportImages(canvasId);
+  const upload = useImportFiles(canvasId);
   const operation = useFeedback((state) => state.operation);
   const [importing, setImporting] = useState(false);
   const importingRef = useRef(false);
@@ -137,7 +136,6 @@ export function BoardSurface({
       <input
         ref={inputRef}
         type="file"
-        accept={IMAGE_MIME_TYPES.join(",")}
         multiple
         hidden
         onChange={(event) => {

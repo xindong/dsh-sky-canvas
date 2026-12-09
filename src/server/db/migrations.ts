@@ -8,6 +8,7 @@ const migrations = [
   "0002_documents.sql",
   "0003_assets.sql",
   "0004_playbooks.sql",
+  "0005_previews.sql",
 ];
 
 /** Adopt old installations by replaying only the idempotent bootstrap scripts. */

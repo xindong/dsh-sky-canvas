@@ -2,6 +2,7 @@ import {
   blob,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -86,4 +87,21 @@ export const assetItems = sqliteTable(
     createdAt: text("created_at").notNull(),
   },
   (table) => [index("asset_items_object_hash_idx").on(table.objectHash)],
+);
+
+export const assetPreviews = sqliteTable(
+  "asset_previews",
+  {
+    assetId: text("asset_id")
+      .notNull()
+      .references(() => assetItems.id, { onDelete: "cascade" }),
+    key: text("renderer_key").notNull(),
+    page: integer("page").notNull(),
+    mime: text("mime").notNull(),
+    bytes: blob("bytes", { mode: "buffer" }).notNull(),
+    metadata: text("metadata", { mode: "json" })
+      .$type<import("../../shared/schemas/preview.schema.js").PreviewMeta>()
+      .notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.assetId, table.key, table.page] })],
 );

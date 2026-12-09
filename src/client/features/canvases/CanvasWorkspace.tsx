@@ -1,6 +1,7 @@
 import { Library, Plus, ScrollText, Settings2 } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { MediaActions } from "../previews/controls/MediaActions.tsx";
 import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
 import { CanvasMenu } from "./CanvasMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -81,6 +82,14 @@ export function CanvasWorkspace() {
           </nav>
         </div>
         <ContextMenu engine={engine} />
+        {engine && (
+          <MediaActions
+            board={engine.board}
+            host={engine.host}
+            playback={engine.playback}
+            service={engine.service}
+          />
+        )}
         <Feedback />
         {canvases.error && (
           <p role="alert" className="sky:absolute sky:top-14 sky:left-3 sky:z-10 sky:text-xs">

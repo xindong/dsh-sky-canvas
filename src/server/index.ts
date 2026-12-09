@@ -3,11 +3,13 @@ import type { BuildInfo } from "../plugin/build-info.js";
 import type { CanvasDatabase } from "./db/index.js";
 import { createArchiveRoutes } from "./features/archives/archives.routes.js";
 import { createAssetRoutes } from "./features/assets/assets.routes.js";
+import { createImportRoutes } from "./features/assets/import.routes.js";
 import { createCanvasRoutes } from "./features/canvases/canvases.routes.js";
 import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
+import { createPreviewRoutes } from "./features/previews/previews.routes.js";
 
 import { WorkbenchCommands } from "./features/workbench/commands.js";
 import { createWorkbenchRoutes } from "./features/workbench/workbench.routes.js";
@@ -38,6 +40,8 @@ export function createApp({
     .route("/", createCanvasRoutes(database))
     .route("/", createImageRoutes(database))
     .route("/", createAssetRoutes(database))
+    .route("/", createImportRoutes(database))
+    .route("/", createPreviewRoutes(database))
     .route("/", createArchiveRoutes(database))
     .route("/", createDocumentRoutes(database))
     .route("/", createSelectionRoutes(selections))

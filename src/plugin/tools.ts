@@ -26,7 +26,7 @@ export function installCanvasTools(
       name: "inspect_canvas",
       environment: "independent",
       description:
-        "只读查看画布。map 紧凑关系图；nodes 节点详情；assets 素材信息；canvases 全部画布；files 按节点 ids 取只读原件本机路径，文本附正文。不会发送二进制附件，视频/PDF/3D 预览尚未迁移。",
+        "只读查看画布。map 紧凑关系图；nodes 节点详情；assets 素材信息；canvases 全部画布；files 按节点 ids 取只读原件本机路径，文本附正文。页面支持多格式预览，本工具不发送二进制附件或封面附件。",
       parameters: {
         canvas_id: canvasId,
         type: {

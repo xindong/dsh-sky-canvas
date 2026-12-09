@@ -8,13 +8,15 @@ import {
   attachTextEditor,
   createPixiApplicationFactory,
   createPixiBoard,
-  loadPixiRuntime,
   PixiBoardRenderer,
 } from "pixiboardjs/browser";
-import type { AssetRef } from "pixiboardjs/core";
 import { createBoardIdFactory } from "../../../../shared/board/id.ts";
 import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
+import { registerMediaRenderers } from "../../previews/cards/mediaRenderer.ts";
+import { InlinePlayback } from "../../previews/controls/InlinePlayback.ts";
+import { createPreviewService } from "../../previews/service.ts";
 import { createCommands } from "./commands.ts";
+import { createDisposalScope } from "./disposal.ts";
 import { wirePointer } from "./pointer.ts";
 import { textTheme } from "./theme.ts";
 
@@ -28,122 +30,148 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     autoDensity: true,
   });
   let app: Awaited<ReturnType<typeof factory>> | undefined;
-  const pixi = await loadPixiRuntime();
-  const acquireTexture = async (ref: AssetRef, { signal }: { signal: AbortSignal }) => {
-    const response = await fetch(
-      `/sky-canvas/api/assets/${encodeURIComponent(ref.assetId)}/content`,
-      { signal },
-    );
-    if (!response.ok) throw new Error("无法读取图片");
-    const image = await createImageBitmap(await response.blob());
-    try {
-      signal.throwIfAborted();
-      const texture = pixi.Texture?.from(image);
-      return {
-        texture,
-        width: image.width,
-        height: image.height,
-        release: () => {
-          (texture as { destroy?: (source: boolean) => void })?.destroy?.(true);
-          image.close();
-        },
-      };
-    } catch (cause) {
-      image.close();
-      throw cause;
-    }
-  };
+  const service = createPreviewService(host);
+  let media: ReturnType<typeof registerMediaRenderers> | undefined;
   let activeBoard: PixiBoard | undefined;
-  const board = await createPixiBoard({
-    container: host,
-    core: {
-      nodeTypes: createNodeTypeRegistry(),
-      idFactory: createBoardIdFactory(
-        () => new Set(activeBoard?.nodes.list().map((node) => node.id)),
-      ),
-    },
-    interactions: { pointer: true, keyboard: true },
-    snapping: { mode: "bounds" },
-    motion: "system",
-    ports: { events: window, createResizeObserver: (callback) => new ResizeObserver(callback) },
-    rendererFactory: (options) =>
-      new PixiBoardRenderer({
-        ...options,
-        acquireTexture,
-        applicationFactory: async () => {
-          app = await factory();
-          return app;
-        },
-      }),
+  const scope = createDisposalScope();
+  scope.defer(() => service.destroy());
+  scope.defer(() => media?.destroy());
+  scope.defer(async () => {
+    if (activeBoard) await activeBoard.destroy();
+    else app?.destroy?.(true, { children: true });
   });
-  activeBoard = board;
-  await board.ready;
-  if (app?.canvas instanceof HTMLCanvasElement) host.append(app.canvas);
-  const applyViewport = () => {
-    const viewport = board.viewport.get();
-    (app?.stage.scale as { set(x: number, y: number): void } | undefined)?.set(
-      viewport.scale,
-      viewport.scale,
+  try {
+    const board = await createPixiBoard({
+      container: host,
+      core: {
+        nodeTypes: createNodeTypeRegistry(),
+        idFactory: createBoardIdFactory(
+          () => new Set(activeBoard?.nodes.list().map((node) => node.id)),
+        ),
+      },
+      interactions: { pointer: true, keyboard: true },
+      snapping: { mode: "bounds" },
+      motion: "system",
+      ports: { events: window, createResizeObserver: (callback) => new ResizeObserver(callback) },
+      rendererFactory: (options) => {
+        const renderer = new PixiBoardRenderer({
+          ...options,
+          applicationFactory: async () => {
+            app = await factory();
+            return app;
+          },
+        });
+        const registry =
+          options.registry ?? (renderer as unknown as { registry: unknown }).registry;
+        media = registerMediaRenderers(registry as never, service, {
+          host,
+          onInfo: (id, patch) => {
+            const node = activeBoard?.nodes.get(id);
+            if (!activeBoard || !node) return;
+            const props =
+              node.props && typeof node.props === "object" && !Array.isArray(node.props)
+                ? node.props
+                : {};
+            activeBoard.transaction(
+              "Preview metadata",
+              () => activeBoard?.nodes.update(id, { props: { ...props, ...patch } }),
+              { origin: "ui", recordHistory: false },
+            );
+          },
+        });
+        return renderer;
+      },
+    });
+    activeBoard = board;
+    await board.ready;
+    if (app?.canvas instanceof HTMLCanvasElement) host.append(app.canvas);
+    const applyViewport = () => {
+      const viewport = board.viewport.get();
+      (app?.stage.scale as { set(x: number, y: number): void } | undefined)?.set(
+        viewport.scale,
+        viewport.scale,
+      );
+      (app?.stage.position as { set(x: number, y: number): void } | undefined)?.set(
+        viewport.offset.x,
+        viewport.offset.y,
+      );
+      app?.render?.();
+    };
+    const offViewport = board.on("viewport:change", applyViewport);
+    scope.defer(offViewport);
+    applyViewport();
+    const selection = attachSelectionOverlay(board, {
+      container: overlay,
+      groupBoxPadding: 0,
+      nodeOutlines: "single",
+      exitDuration: 200,
+    });
+    scope.defer(() => selection.destroy());
+    const transformer = attachDomTransformer(board, {
+      overlay,
+      surface: host,
+      handles: ["nw", "ne", "se", "sw"],
+      size: 9,
+      exitDuration: 160,
+    });
+    scope.defer(() => transformer.destroy());
+    const grid = attachGrid(board, { container: host, mode: "dots" });
+    scope.defer(() => grid.destroy());
+    const guides = attachSnapGuides(board, { container: overlay });
+    scope.defer(() => guides.destroy());
+    const editor = attachTextEditor(board, { container: text, ariaLabel: "编辑文字" });
+    scope.defer(() => editor.destroy());
+    const connections = await attachConnections(board, {
+      surface: host,
+      overlay,
+      enabled: true,
+      persistSettings: false,
+      exitDuration: 160,
+      animation: { reveal: 0, retract: 0 },
+    });
+    scope.defer(() => connections.destroy());
+    board.text.setTheme(textTheme(host));
+    const themeObserver = new MutationObserver(() => board.text.setTheme(textTheme(host)));
+    themeObserver.observe(document.body, { attributes: true });
+    themeObserver.observe(document.documentElement, { attributes: true });
+    scope.defer(() => themeObserver.disconnect());
+    const playback = new InlinePlayback(
+      board,
+      overlay,
+      (event) => {
+        event.preventDefault();
+        host.dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaX: event.deltaX,
+            deltaY: event.deltaY,
+            clientX: event.clientX,
+            clientY: event.clientY,
+            ctrlKey: event.ctrlKey,
+            bubbles: true,
+            cancelable: true,
+          }),
+        );
+      },
+      service,
     );
-    (app?.stage.position as { set(x: number, y: number): void } | undefined)?.set(
-      viewport.offset.x,
-      viewport.offset.y,
-    );
-    app?.render?.();
-  };
-  const offViewport = board.on("viewport:change", applyViewport);
-  applyViewport();
-  const selection = attachSelectionOverlay(board, {
-    container: overlay,
-    groupBoxPadding: 0,
-    nodeOutlines: "single",
-    exitDuration: 200,
-  });
-  const transformer = attachDomTransformer(board, {
-    overlay,
-    surface: host,
-    handles: ["nw", "ne", "se", "sw"],
-    size: 9,
-    exitDuration: 160,
-  });
-  const grid = attachGrid(board, { container: host, mode: "dots" });
-  const guides = attachSnapGuides(board, { container: overlay });
-  const editor = attachTextEditor(board, { container: text, ariaLabel: "编辑文字" });
-  const connections = await attachConnections(board, {
-    surface: host,
-    overlay,
-    enabled: true,
-    persistSettings: false,
-    exitDuration: 160,
-    animation: { reveal: 0, retract: 0 },
-  });
-  board.text.setTheme(textTheme(host));
-  const themeObserver = new MutationObserver(() => board.text.setTheme(textTheme(host)));
-  themeObserver.observe(document.body, { attributes: true });
-  themeObserver.observe(document.documentElement, { attributes: true });
-  const commands = createCommands(board, editor, host);
-  const offPointer = wirePointer(board, host, (at) => void commands.addNote(at), editor);
-  let destroyed = false;
-  return {
-    board,
-    commands,
-    editor,
-    destroy: async () => {
-      if (destroyed) return;
-      destroyed = true;
-      themeObserver.disconnect();
-      offPointer();
-      commands.destroy();
-      editor.destroy();
-      connections.destroy();
-      grid.destroy();
-      guides.destroy();
-      transformer.destroy();
-      selection.destroy();
-      offViewport();
-      await board.destroy();
-    },
-  };
+    scope.defer(() => playback.destroy());
+    const commands = createCommands(board, editor, host);
+    scope.defer(() => commands.destroy());
+    const offPointer = wirePointer(board, host, (at) => void commands.addNote(at), editor);
+    scope.defer(offPointer);
+    return {
+      board,
+      host,
+      service,
+      playback,
+      commands,
+      editor,
+      destroy: () => scope.destroy(),
+    };
+  } catch (error) {
+    await scope.destroy().catch(() => undefined);
+    throw error;
+  }
 }
 export type BoardEngine = Awaited<ReturnType<typeof createEngine>>;
 export function focusBoard(board: PixiBoard) {

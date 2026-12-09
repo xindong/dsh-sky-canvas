@@ -15,6 +15,7 @@ import { readBuildInfo } from "./build-info.js";
 import { installCanvasContext } from "./context.js";
 import { installOpenTool } from "./open-tool.js";
 import { installPlaybookTools } from "./playbook-tools.js";
+import { installPreviewStatic } from "./preview-static.js";
 import { installCanvasTools } from "./tools.js";
 export const name = "dsh-sky-canvas";
 export const inject = ["webServer", "tools", "agents", "workingDirectory"];
@@ -55,6 +56,7 @@ export function apply(ctx: Context, config: Config) {
       },
     });
     yield disposeRoute;
+    for (const dispose of installPreviewStatic(ctx)) yield dispose;
     const disposeTool = ctx.tools.register(
       defineTool({
         name: "sky_canvas_list",
