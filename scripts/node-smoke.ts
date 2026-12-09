@@ -51,6 +51,29 @@ try {
   assert.equal(imported.status, 201);
   assert.equal((await imported.json()).canvasName, "Node smoke 2");
   assert.equal((await (await app.request("/sky-canvas/api/assets")).json()).assets.length, 2);
+  const root = process.argv[2] ?? "../dist";
+  const load = (path: string) => import(new URL(root + "/" + path, import.meta.url).href);
+  const { callCanvasAgent } = await load("server/features/canvases/agent.js");
+  const written = await callCanvasAgent(database, value.item.id, "canvas.write", {
+    type: "create",
+    nodes: [
+      { type: "markdown", content: "# Node tools" },
+      { type: "text", content: "A" },
+      { type: "text", content: "B" },
+    ],
+  });
+  assert.equal(written.ok, true);
+  assert.equal(
+    (await callCanvasAgent(database, value.item.id, "canvas.write", { type: "tidy" })).ok,
+    true,
+  );
+  const { PlaybookStore } = await load("server/features/playbooks/store.js");
+  const store = new PlaybookStore(database);
+  const saved = await store.edit({ op: "create", name: "Node playbook", body: "Node steps" });
+  const found = await store.search({ ids: [saved.id] });
+  assert.equal(found.items[0].body, "Node steps");
+  await store.edit({ op: "delete", id: saved.id });
+  console.log("Node canvas import + tidy + playbook tools passed");
   console.log("Node 24 SQLite + Hono smoke passed");
   console.log("Node asset storage + ZIP roundtrip passed");
 } finally {

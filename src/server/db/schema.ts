@@ -52,6 +52,23 @@ export const assetObjects = sqliteTable("asset_objects", {
   hash: text("hash").primaryKey(),
   bytes: blob("bytes", { mode: "buffer" }).notNull(),
 });
+
+export const playbooks = sqliteTable("playbooks", {
+  id: text("id").primaryKey(),
+  record: text("record", { mode: "json" })
+    .$type<import("../../shared/playbooks/types.js").PlaybookRecord>()
+    .notNull(),
+});
+export const playbookCache = sqliteTable("playbook_cache", {
+  key: text("key").primaryKey(),
+  value: text("value", { mode: "json" })
+    .$type<{
+      items: import("../../shared/playbooks/types.js").PlaybookRecord[];
+      etag?: string;
+      syncedAt: number;
+    }>()
+    .notNull(),
+});
 export const assetItems = sqliteTable(
   "asset_items",
   {

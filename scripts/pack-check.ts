@@ -16,6 +16,10 @@ for (const path of [
   "dist/drizzle/0001_images.sql",
   "dist/drizzle/0002_documents.sql",
   "dist/drizzle/0003_assets.sql",
+  "dist/drizzle/0004_playbooks.sql",
+  "dist/plugin/open-tool.js",
+  "dist/plugin/playbook-tools.js",
+  "dist/shared/playbooks/fallback.js",
   "cordis.patch.yml",
   "LICENSE",
 ]) {

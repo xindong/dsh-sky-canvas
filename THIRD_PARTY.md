@@ -10,3 +10,5 @@ https://github.com/shadcn-ui/ui/blob/main/LICENSE.md
 画布数据节点定义和 SDK 选区/手柄动画样式迁自 ../sky-canvas（MIT），来源见各文件头。PixiBoardJS 使用其 MIT npm 包，不复制或修改 SDK 源码。
 
 素材身份/原件分离、使用统计、sky-canvas-archive v1 格式以及状态卡/顶部提示的行为参考 sky-canvas（MIT）的 assets.ts、canvasArchive.ts、StatusCard 和 Toast；通过本项目的 Drizzle/Hono/React 结构实现。ZIP 使用 fflate npm 包（MIT），保留其依赖许可，不修改第三方源码。
+
+整理算法 tidy/tidyGraph/tidyPack、秘籍类型/排序/云包校验与 10 条随包精选迁自 sky-canvas/packages/protocol/src（MIT），按本仓库 200 行上限拆分并保留各文件来源。图片原始尺寸使用 image-size（MIT）。

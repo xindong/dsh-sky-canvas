@@ -3,31 +3,64 @@ import { createBoardCapabilities } from "pixiboardjs/capabilities";
 import { createBoardCore } from "pixiboardjs/core";
 import { createNodeTypeRegistry, NODE_TYPES } from "../../../shared/board/node-types.js";
 import type { CanvasDatabase } from "../../db/index.js";
+import { agentAssetServices, prepareImports } from "../assets/agent-import.js";
+import { resolveDeletePairs, tidyCanvas } from "./agent-operations.js";
 import { loadDocument, persistDocument } from "./documents.js";
 
-/** All SDK work here is local and synchronous/CPU-only; no I/O services enter the write transaction. */
-export function callCanvasAgent(
+export async function callCanvasAgent(
   database: CanvasDatabase,
   canvasId: string,
   operation: "canvas.read" | "canvas.write",
   input: unknown,
   signal?: AbortSignal,
+  cwd?: string,
 ) {
-  return database.write(async (tx) => {
-    signal?.throwIfAborted();
-    const document = await loadDocument(tx, canvasId);
-    if (!document) throw new Error("canvas_not_found");
-    const core = createBoardCore({ document, nodeTypes: createNodeTypeRegistry() });
-    const tools = createPixiBoardAgentTools(createBoardCapabilities(core), {
-      nodeTypes: NODE_TYPES.filter((type) => type !== "processing"),
-      reads: ["map", "nodes", "assets"],
-      sources: { content: false, url: false, file: false },
-      locale: "zh-CN",
+  const prepared =
+    operation === "canvas.write" ? await prepareImports(input, cwd, signal) : new Map();
+  return database
+    .write(async (tx) => {
+      signal?.throwIfAborted();
+      const document = await loadDocument(tx, canvasId);
+      if (!document) throw new Error("canvas_not_found");
+      const core = createBoardCore({ document, nodeTypes: createNodeTypeRegistry() });
+      const tools = createPixiBoardAgentTools(
+        createBoardCapabilities(core, agentAssetServices(tx, document, prepared)),
+        {
+          nodeTypes: NODE_TYPES.filter((type) => type !== "processing"),
+          reads: ["map", "nodes", "assets"],
+          sources: { content: true, url: true, file: true },
+          locale: "zh-CN",
+        },
+      );
+      const payload = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
+      const resolved = resolveDeletePairs(core, payload);
+      const noop =
+        operation === "canvas.write" &&
+        payload.type === "delete" &&
+        Array.isArray(payload.connections) &&
+        !(resolved.input.connectionIds as unknown[] | undefined)?.length &&
+        !(resolved.input.nodeIds as unknown[] | undefined)?.length;
+      const result = noop
+        ? {
+            ok: true as const,
+            data: { type: "delete", deletedNodeIds: [], deletedConnectionIds: [] },
+          }
+        : operation === "canvas.write" && payload.type === "tidy"
+          ? tidyCanvas(core, payload)
+          : await tools.call(operation, resolved.input, { origin: "agent", signal });
+      signal?.throwIfAborted();
+      // Throwing rolls back assets imported by a batch that later fails validation.
+      if (!result.ok) throw new AgentBatchError(result);
+      if (operation === "canvas.write") await persistDocument(tx, canvasId, core.document.toJSON());
+      return { ...result, ...(resolved.warnings.length ? { warnings: resolved.warnings } : {}) };
+    })
+    .catch((error: unknown) => {
+      if (error instanceof AgentBatchError) return error.result;
+      throw error;
     });
-    const result = await tools.call(operation, input, { origin: "agent", signal });
-    signal?.throwIfAborted();
-    if (operation === "canvas.write" && result.ok)
-      await persistDocument(tx, canvasId, core.document.toJSON());
-    return result;
-  });
+}
+class AgentBatchError extends Error {
+  constructor(readonly result: { ok: false; error: unknown }) {
+    super("Canvas batch rejected");
+  }
 }

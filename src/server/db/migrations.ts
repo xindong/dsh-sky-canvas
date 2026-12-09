@@ -2,7 +2,13 @@ import { readFile } from "node:fs/promises";
 import { sql } from "drizzle-orm";
 import type { CanvasDatabase } from "./index.js";
 
-const migrations = ["0000_canvas.sql", "0001_images.sql", "0002_documents.sql", "0003_assets.sql"];
+const migrations = [
+  "0000_canvas.sql",
+  "0001_images.sql",
+  "0002_documents.sql",
+  "0003_assets.sql",
+  "0004_playbooks.sql",
+];
 
 /** Adopt old installations by replaying only the idempotent bootstrap scripts. */
 export async function migrateDatabase(db: CanvasDatabase["db"]) {

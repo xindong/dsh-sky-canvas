@@ -9,6 +9,7 @@ import { PanelsTopLeft } from "lucide-react";
 import css from "../client/app.css?inline";
 import { WorkbenchConversation } from "../client/features/conversations/Conversation.tsx";
 import { SidebarSelection } from "../client/features/conversations/SidebarSelection.tsx";
+import { HostCommands } from "../client/features/workbench/HostCommands.tsx";
 import hostCss from "../client/features/workbench/host.css?inline";
 import type { HostServices } from "../client/features/workbench/host.ts";
 import {
@@ -29,6 +30,16 @@ export const inject = [
   "uiWorkspace",
 ];
 export function apply(ctx: Context) {
+  const openCanvas = () => ctx.layout.selectPanel(WORKBENCH_PANEL);
+  ctx.effect(
+    () =>
+      ctx.slots.inject("shell.overlay", () =>
+        ctx.slots.register({ name: "shell.overlay", id: "sky-canvas: tool commands" }, (props) => (
+          <HostCommands {...props} open={openCanvas} />
+        )),
+      ),
+    "sky-canvas: tool commands",
+  );
   ctx.effect(
     () =>
       ctx.slots.inject("shell.overlay", () =>

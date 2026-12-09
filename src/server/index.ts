@@ -9,16 +9,21 @@ import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
 
+import { WorkbenchCommands } from "./features/workbench/commands.js";
+import { createWorkbenchRoutes } from "./features/workbench/workbench.routes.js";
+
 const VERSION = "0.1.0";
 
 export function createApp({
   database,
   selections = new SelectionRegistry(),
   buildInfo,
+  commands = new WorkbenchCommands(),
 }: {
   database: CanvasDatabase;
   selections?: SelectionRegistry;
   buildInfo?: BuildInfo;
+  commands?: WorkbenchCommands;
 }) {
   return new Hono()
     .basePath("/sky-canvas/api")
@@ -35,7 +40,8 @@ export function createApp({
     .route("/", createAssetRoutes(database))
     .route("/", createArchiveRoutes(database))
     .route("/", createDocumentRoutes(database))
-    .route("/", createSelectionRoutes(selections));
+    .route("/", createSelectionRoutes(selections))
+    .route("/", createWorkbenchRoutes(commands));
 }
 
 export type AppType = ReturnType<typeof createApp>;

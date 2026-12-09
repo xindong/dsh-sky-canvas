@@ -63,13 +63,13 @@ dsh-sky-canvas/
     └── shared/schemas/       # 无宿主依赖的纯 Zod 契约
 ```
 
-持久化业务 canvases/images/archives 前后端镜像命名；assets 本阶段先提供后端接口，素材面板迁移时建立同名前端目录。workbench/conversations 是客户端对宿主的组合，不创建没有业务的后端同名目录。测试紧贴被测功能，不另设横向 controllers/services/repositories 层。单个 TS/TSX ≤200 行；业务目录层级 ≤3（从 features 起计）。复杂复用逻辑才在同一功能目录拆文件，不能为凑小文件增加跳转。
+持久化业务 canvases/images/archives 前后端镜像命名；assets 本阶段先提供后端接口，素材面板迁移时建立同名前端目录。workbench 后端仅保存临时打开命令及页面确认，conversations 后端保存临时选区；不建立额外会话数据模型。playbooks 后端承载秘籍及官方缓存，面板迁移时补同名前端目录。测试紧贴被测功能，不另设横向 controllers/services/repositories 层。单个 TS/TSX ≤200 行；业务目录层级 ≤3（从 features 起计）。复杂复用逻辑才在同一功能目录拆文件，不能为凑小文件增加跳转。
 
 ## 数据与权限链路
 
 React → hc<AppType> 同源 HTTP → DSH webServer required 认证/owner 检查 → Hono → Drizzle → SQLite。
 
-HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着有一个独立部署的后端服务。插件工具 sky_canvas_list、inspect_canvas、draw_canvas 复用同一数据库和 SDK 文档；不绕过 Host 工具权限或创建第二份数据。
+HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着有一个独立部署的后端服务。插件工具 sky_canvas_list 及五个 Cindy 同名 Agent 工具 复用同一数据库和 SDK 文档；不绕过 Host 工具权限或创建第二份数据。
 
 后端是画布、素材及原件的唯一权威数据源。素材独立于画布存储，asset_objects 以 SHA-256 去重字节，asset_items 保留业务身份；详情见 docs/assets-archives.md。SQLite 连接开启 WAL（文件库）、foreign_keys、busy_timeout=5000、synchronous=NORMAL、cache_size=-64000。没有 Litestream，不能禁用自动 checkpoint。同一连接的读写进入串行队列，写事务 BEGIN IMMEDIATE；事务内不访问外部网络。名称唯一索引是最终约束。
 
@@ -89,7 +89,7 @@ main 工作台为 root scope，不绑定 Session；sky-canvas.conversation 为 s
 
 已接入：主工作台、原生会话组合、会话切换保留画布、退出模式、侧栏选中底色、画布创建/改名/删除及重名顺延。PixiBoard SDK 承担基础选择/移动/变换/连线/便签编辑；SQLite 保存 SDK 文档，revision 乐观锁避免静默覆盖，冲突在浏览器保留恢复副本。图片导入保留原件，PNG/JPEG/WebP/GIF 每张 ≤20MiB，BLOB 不随元数据列表返回。图片尺寸和贴图使用 createImageBitmap 解码，并在释放时关闭位图。
 
-素材库后端与 .skycanvas.zip 备份导入导出已接通；素材面板、PNG 导出、多格式卡片、秘籍、润色、完整快捷键/右键/整理和溶解动画仍按 docs/cindy-migration.md 逐项迁移。不得将灰色入口或基础 SDK 接入标为 Cindy 全功能对齐。当前只验证本地同源 Web profile，Electron file:// 与远程 Host 不宣称支持。prototype 只保留历史视觉参考。
+素材库后端与 .skycanvas.zip 备份导入导出已接通；素材面板、PNG 导出、多格式卡片、秘籍面板、润色、完整快捷键/右键/整理动画和溶解动画仍按 docs/cindy-migration.md 逐项迁移。五工具后端与秘籍缓存已接通，范围见 docs/backend-tools.md。不得将灰色入口或基础 SDK 接入标为 Cindy 全功能对齐。当前只验证本地同源 Web profile，Electron file:// 与远程 Host 不宣称支持。prototype 只保留历史视觉参考。
 
 ## 修改后的反馈闭环
 

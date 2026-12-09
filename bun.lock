@@ -15,6 +15,7 @@
         "drizzle-orm": "^0.45.4",
         "fflate": "^0.8.4",
         "hono": "^4",
+        "image-size": "2.0.2",
         "lucide-react": "^1.89.0",
         "motion": "^15.0.2",
         "pixiboardjs": "0.1.0-alpha.13",
@@ -39,6 +40,7 @@
         "@deepseek-ai/dsh-client-ui-workspace": "0.2.3-alpha.4",
         "@deepseek-ai/dsh-llm": "0.2.3-alpha.4",
         "@deepseek-ai/dsh-session": "0.2.3-alpha.4",
+        "@deepseek-ai/dsh-working-directory": "0.2.3-alpha.4",
         "@hono/vite-dev-server": "^0.26.1",
         "@tailwindcss/vite": "4",
         "@types/bun": "^1.4.5",
@@ -516,6 +518,8 @@
     "graceful-fs": ["graceful-fs@4.2.12", "", {}, "sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw=="],
 
     "hono": ["hono@4.13.24", "", {}, "sha512-p981GJXImXdtToFBi2P9SiopUeDDqGiFYj/J29F0bNw9QiiTS/pyU5MwA2VhJCOdg0BD9rCamVrxVSv23PxPeg=="],
+
+    "image-size": ["image-size@2.0.2", "", { "bin": { "image-size": "bin/image-size.js" } }, "sha512-IRqXKlaXwgSMAMtpNzZa1ZAe8m+Sa1770Dhk8VkSsP9LS+iHD62Zd8FQKs8fbPiagBE7BzoFX23cxFnwshpV6w=="],
 
     "ipaddr.js": ["ipaddr.js@2.5.0", "", {}, "sha512-aq+t5NAc+cS6rZQQVWC2x98CPqGtKKTMDd4Gaodv0wShnItdKg/51djkGJ1hqH+Oy0ivDftCbSLCQob8zso01w=="],
 

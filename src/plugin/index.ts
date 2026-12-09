@@ -7,12 +7,17 @@ import z from "@deepseek-ai/schemastery";
 import { getRequestListener } from "@hono/node-server";
 import { createDatabase } from "../server/db/index.ts";
 import { SelectionRegistry } from "../server/features/conversations/selection.js";
+import { PlaybookSync } from "../server/features/playbooks/cloud.js";
+import { PlaybookStore } from "../server/features/playbooks/store.js";
+import { WorkbenchCommands } from "../server/features/workbench/commands.js";
 import { createApp } from "../server/index.ts";
 import { readBuildInfo } from "./build-info.js";
 import { installCanvasContext } from "./context.js";
+import { installOpenTool } from "./open-tool.js";
+import { installPlaybookTools } from "./playbook-tools.js";
 import { installCanvasTools } from "./tools.js";
 export const name = "dsh-sky-canvas";
-export const inject = ["webServer", "tools", "agents"];
+export const inject = ["webServer", "tools", "agents", "workingDirectory"];
 export const Config = z.object({
   dataDir: z.string().default(join(homedir(), ".local/share/dsh-sky-canvas")),
 });
@@ -24,9 +29,17 @@ export function apply(ctx: Context, config: Config) {
     const database = await createDatabase(join(config.dataDir, "canvas.db"));
     yield () => database.close();
     const selections = new SelectionRegistry();
-    const app = createApp({ database, selections, buildInfo: await readBuildInfo() });
+    const commands = new WorkbenchCommands();
+    const playbooks = new PlaybookStore(database);
+    const sync = new PlaybookSync(database);
+    const app = createApp({ database, selections, commands, buildInfo: await readBuildInfo() });
+    void sync.sync();
+    yield () => sync.dispose();
+    yield () => commands.dispose();
     yield installCanvasContext(ctx, database, selections);
-    yield installCanvasTools(ctx, database);
+    yield installCanvasTools(ctx, database, selections, join(config.dataDir, "exports"));
+    yield installOpenTool(ctx, database, commands);
+    yield installPlaybookTools(ctx, playbooks, sync);
     const listener = getRequestListener(app.fetch);
     const disposeRoute = ctx.webServer.register({
       kind: "prefix",

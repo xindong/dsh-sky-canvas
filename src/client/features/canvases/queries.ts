@@ -5,6 +5,7 @@ import { useCanvasState } from "./state.ts";
 export function useCanvases() {
   return useQuery({
     queryKey: ["sky-canvas", "canvases"],
+    refetchInterval: 2000,
     queryFn: async () => {
       const res = await api["sky-canvas"].api.canvases.$get();
       if (!res.ok) throw new Error(`无法读取画布（${res.status}）`);

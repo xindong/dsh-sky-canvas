@@ -17,9 +17,10 @@ export function CanvasWorkspace() {
   const onReady = useCallback((engine: ReadyBoard | undefined) => setEngine(engine), []);
   const input = useRef<HTMLInputElement>(null);
   const items = canvases.data?.items ?? [];
-  const current = items.find((item) => item.id === selectedId) ?? items[0];
+  const current =
+    items.find((item) => item.id === selectedId) ?? (selectedId ? undefined : items[0]);
   useEffect(() => {
-    if (current && selectedId !== current.id) select(current.id);
+    if (current && !selectedId) select(current.id);
   }, [current, selectedId, select]);
   return (
     <MotionConfig reducedMotion="user">
