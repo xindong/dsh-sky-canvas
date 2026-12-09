@@ -1,68 +1,20 @@
-@layer theme, base, utilities;
+/* Host supplies fonts, color tokens and the active theme. No independent theme state. */
+/* Prefix utilities; never inject Tailwind Preflight into the DSH document. */
+@layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme) prefix(sky);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(sky);
-@source "./";
+
+/* Every semantic color follows the host, including light/dark changes. */
 @theme inline {
-  --color-background: var(--sky-background);
-  --color-surface: var(--sky-surface);
-  --color-foreground: var(--sky-foreground);
-  --color-muted: var(--sky-muted);
-  --color-muted-foreground: var(--sky-muted-foreground);
-  --color-border: var(--sky-border);
-  --color-primary: var(--sky-primary);
-  --color-primary-foreground: var(--sky-primary-foreground);
-}
-/* No global preflight: mounting a DSH tab must not reset the host UI. */
-.sky-canvas {
-  --sky-background: #f6f7f4;
-  --sky-surface: #ffffff;
-  --sky-foreground: #242a27;
-  --sky-muted: #ebeee8;
-  --sky-muted-foreground: #707970;
-  --sky-border: #dfe4dc;
-  --sky-primary: #285747;
-  --sky-primary-foreground: #ffffff;
-  color: var(--sky-foreground);
-  background: var(--sky-background);
-  font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
-  height: 100%;
-  min-height: 420px;
-  width: 100%;
-  isolation: isolate;
-  container-type: inline-size;
-}
-.sky-canvas *,
-.sky-canvas *::before,
-.sky-canvas *::after {
-  box-sizing: border-box;
-}
-.sky-canvas button {
-  font-family: inherit;
-}
-@layer base {
-  .sky-canvas :is(h1, h2, p) {
-    margin: 0;
-  }
-  .sky-canvas button {
-    border-width: 0;
-    border-style: solid;
-  }
-}
-.sky-canvas .sky-grid {
-  background-image: radial-gradient(var(--sky-border) 1px, transparent 1px);
-  background-size: 24px 24px;
-}
-@media (prefers-color-scheme: dark) {
-  .sky-canvas {
-    --sky-background: #191e1b;
-    --sky-surface: #222925;
-    --sky-foreground: #e3e9e1;
-    --sky-muted: #2c352f;
-    --sky-muted-foreground: #9da99f;
-    --sky-border: #354239;
-    --sky-primary: #a2c7b3;
-    --sky-primary-foreground: #172b20;
-  }
+  --color-foreground: var(--dsw-alias-label-primary);
+  --color-secondary: var(--dsw-alias-label-secondary);
+  --color-tertiary: var(--dsw-alias-label-tertiary);
+  --color-background: var(--dsw-alias-bg-base);
+  --color-platform: var(--dsw-alias-bg-module-platform);
+  --color-surface: var(--dsw-alias-bg-layer-1);
+  --color-muted: var(--dsw-alias-interactive-bg-hover);
+  --color-muted-foreground: var(--dsw-alias-label-secondary);
+  --color-primary: var(--dsw-alias-button-info-fill);
+  --color-primary-foreground: var(--dsw-alias-label-on-color);
+  --color-border: var(--dsw-alias-border-l2);
 }

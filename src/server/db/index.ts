@@ -114,14 +114,16 @@ export async function createDatabase(path: string): Promise<CanvasDatabase> {
     driver.close();
     throw error;
   }
-  const migrationUrl = new URL("../../../drizzle/0000_canvas.sql", import.meta.url);
   try {
-    const migration = await readFile(fileURLToPath(migrationUrl), "utf8");
-    for (const statement of migration
-      .split("--> statement-breakpoint")
-      .map((part) => part.trim())
-      .filter(Boolean)) {
-      await db.run(sql.raw(statement));
+    for (const name of ["0000_canvas.sql", "0001_images.sql"]) {
+      const migrationUrl = new URL(`../../../drizzle/${name}`, import.meta.url);
+      const migration = await readFile(fileURLToPath(migrationUrl), "utf8");
+      for (const statement of migration
+        .split("--> statement-breakpoint")
+        .map((part) => part.trim())
+        .filter(Boolean)) {
+        await db.run(sql.raw(statement));
+      }
     }
   } catch (error) {
     driver.close();

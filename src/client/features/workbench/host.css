@@ -1,0 +1,32 @@
+/* Only the host owns these descendants; keep its positioning bridge scoped here. */
+[data-sky-workbench] [data-sky-conversation] [data-conversation-content] {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+  background: transparent;
+}
+[data-sky-workbench] [data-sky-conversation] [data-conversation-scroll] {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 0;
+  pointer-events: none;
+}
+[data-sky-workbench]
+  [data-sky-conversation]
+  [data-conversation-content]
+  [data-conversation-scroll]
+  [data-composer-seat] {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  right: calc(var(--chat-width) + 16px);
+  width: auto;
+  margin: 0;
+  padding: 0;
+  pointer-events: auto;
+  max-height: 55%;
+  overflow: auto;
+  background: transparent;
+}

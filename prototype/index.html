@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark"><title>无界画布 · DeepSeek Harness</title>
+  <link rel="icon" href="./icons/LayoutGrid.svg">
+  <link rel="stylesheet" href="./vendor/dsh/base.css"><link rel="stylesheet" href="./vendor/dsh/design-platform.css">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./theme.js"></script>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="DSH 导航">
+    <button type="button" class="brand" data-action="about" aria-label="DeepSeek Harness">D<span></span></button>
+    <div class="rail-main">
+      <button type="button" class="rail-btn" data-action="sessions" aria-label="对话列表" title="对话列表" data-icon="MessagesSquare"></button>
+      <button type="button" class="rail-btn active" data-action="workspace" aria-label="无界画布" title="无界画布" data-icon="LayoutGrid"></button>
+    </div>
+  </nav>
+  <section class="workspace">
+    <div class="work-area">
+      <main id="viewport" class="viewport" tabindex="-1" aria-label="无限画布">
+        <div id="world" class="world"><div id="nodes"></div></div>
+        <div id="marquee" class="marquee" hidden></div>
+        <div class="toolbar-shell">
+          <div class="topbar surface" role="toolbar" aria-label="画布工具栏">
+            <button type="button" id="canvas-trigger" class="canvas-trigger" data-action="canvas-menu" aria-haspopup="true" aria-expanded="false"><span id="canvas-title"></span><i data-icon="ChevronDown"></i></button>
+            <span class="toolbar-divider"></span>
+            <button type="button" class="toolbar-button" data-action="upload"><i data-icon="Plus"></i><span>添加</span></button>
+            <button type="button" class="toolbar-button" data-action="assets"><i data-icon="Library"></i><span>素材</span></button>
+            <button type="button" class="toolbar-button" data-action="playbooks"><i data-icon="ScrollText"></i><span>秘籍</span></button>
+            <button type="button" class="icon-btn small" data-action="settings" aria-label="画布设置" title="设置" data-icon="Settings2"></button>
+          </div>
+        </div>
+        <button type="button" id="chat-toggle" class="icon-btn surface chat-toggle" data-action="chat" aria-label="切换聊天记录" title="聊天记录" data-icon="PanelRightClose"></button>
+        <aside id="sessions-panel" class="sessions-panel surface" aria-label="悬浮对话列表">
+          <div class="panel-heading"><h2>对话<span id="session-count"></span></h2><button type="button" class="icon-btn small" data-action="new-session" aria-label="新建对话" title="新建对话" data-icon="Plus"></button></div>
+          <label class="session-search"><i data-icon="Search"></i><input id="session-search" placeholder="搜索对话" aria-label="搜索对话"></label>
+          <div id="sessions-list" class="sessions-list"></div>
+          <button type="button" class="session-fold" data-action="sessions"><i data-icon="PanelLeftClose"></i><span>收起列表</span></button>
+        </aside>
+        <button type="button" id="sessions-reopen" class="surface icon-btn sessions-reopen" data-action="sessions" aria-label="展开对话列表" title="展开对话列表" data-icon="MessagesSquare" hidden></button>
+        <div id="selection-toolbar" class="selection-toolbar surface" hidden></div>
+        <div class="composer-dock">
+          <div class="canvas-actions"><div><button type="button" class="canvas-action" data-action="tidy"><i data-icon="LayoutGrid"></i><span>整理节点</span></button><button type="button" class="canvas-action" data-action="fit"><i data-icon="Maximize"></i><span>回到中心</span></button></div><span class="composer-session"><i data-icon="MessageSquare"></i><span id="composer-session"></span></span></div>
+          <button type="button" id="undo-polish" class="canvas-action undo-polish" data-action="undo-polish" hidden>撤销润色 · 恢复原文</button>
+          <section id="composer" class="composer" aria-label="当前对话输入框">
+            <div id="composer-refs" class="composer-refs" hidden></div>
+            <textarea id="prompt" rows="2" placeholder="描述你的想法，选中的节点会一起发送…" aria-label="输入消息"></textarea>
+            <div class="composer-footer">
+              <div class="composer-left"><div class="polish-select"><button type="button" class="icon-btn small" data-action="polish-manage" aria-label="管理润色提示词" title="管理润色提示词" data-icon="Settings2"></button><span class="toolbar-divider"></span><button type="button" class="model-picker" data-action="polish-menu"><span id="polish-name">通用润色</span><i data-icon="ChevronDown"></i></button></div><button type="button" id="polish-run" class="icon-btn small" data-action="polish-run" aria-label="润色提示词" title="润色提示词" data-icon="Sparkles"></button></div>
+              <div class="composer-right"><button type="button" id="send" class="send-button" data-action="send" aria-label="发送消息" title="发送 Enter" data-icon="ArrowUp"></button></div>
+            </div>
+            <input type="file" id="file-input" accept="image/*" multiple hidden>
+          </section>
+        </div>
+        <div hidden><span id="zoom-value"></span><span id="node-total"></span><span id="save-status"></span></div>
+      </main>
+      <hr id="chat-resizer" class="chat-resizer" tabindex="0" aria-label="调整聊天栏宽度" aria-orientation="vertical" aria-valuenow="348" aria-valuemin="290" aria-valuemax="520">
+      <aside id="chat-panel" class="chat-panel" aria-label="当前对话聊天记录">
+        <header class="chat-header"><h2 id="chat-title">当前对话</h2><button type="button" class="icon-btn small" data-action="chat" aria-label="收起聊天记录" data-icon="PanelRightClose"></button></header>
+        <div id="messages" class="messages" aria-live="polite"></div>
+        <footer class="chat-footer"><span id="message-count"></span><span>本地交互演示</span></footer>
+      </aside>
+    </div>
+  </section>
+</div>
+<div id="popover" class="popover" hidden></div>
+<dialog id="dialog"><form id="dialog-form"><header><div><span class="eyebrow" id="dialog-eyebrow">无界画布</span><h2 id="dialog-title">工作台</h2></div><button type="button" class="icon-btn" data-action="close-dialog" aria-label="关闭" data-icon="X"></button></header><div id="dialog-body"></div><footer id="dialog-footer"></footer></form></dialog>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="./app.js"></script>
+</body>
+</html>

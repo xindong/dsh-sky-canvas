@@ -12,6 +12,7 @@ for (const path of [
   "dist/client/client.js",
   "dist/server/db/index.js",
   "dist/drizzle/0000_canvas.sql",
+  "dist/drizzle/0001_images.sql",
   "cordis.patch.yml",
   "LICENSE",
 ]) {

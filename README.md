@@ -1,34 +1,56 @@
 # DSH Sky Canvas
 
-DeepSeek Harness 的全新画布插件骨架，MIT 开源。单仓库、单 npm 包，前端与后端共享依赖和 Hono RPC 类型。
+DeepSeek Harness 的无界画布工作台，MIT 开源。一个仓库、一个 npm 包，前端与进程内插件后端共享 TypeScript/Hono RPC 契约。
 
-当前具备真实的画布元数据创建、重名顺延、列表、详情和 SQLite 持久化；DSH 原生右侧页签和只读 sky_canvas_list 工具已经编写。无限画布编辑器、素材与 AI 写入尚未接入；还没有完成真实 DSH 安装联调。仅面向同源 Web profile，不宣称支持 Electron file:// 和远程宿主。
+左侧只使用 DSH 原生会话列表，中间画布、底部原生输入框、右侧原生聊天记录。进入后入口变为“退出「无界画布」”。点会话只切换记录与输入框，当前会话显示选中底色；查看插件/自动化任务保留工作台模式，再点会话返回画布。显式退出恢复普通聊天。
 
-## 本地开发
+画布与 Session 独立。支持画布创建、重名顺延、PNG/JPEG/WebP/GIF 导入（每张 ≤20MiB）、选择、平移和 SQLite 持久化。DSH 颜色 token 随宿主明暗切换。
 
-需要 Bun 1.3.13+；DSH 运行时需要其支持的 Node 24.22.3+。当前适配基线为 DSH 0.2.3-alpha.4。
+## 开发导航
+
+先读 [AGENTS.md](./AGENTS.md) 和 [ARCHITECTURE.md](./ARCHITECTURE.md)。
+
+- src/plugin：Host/客户端装配入口，不堆业务。
+- src/client/features：workbench、conversations、canvases、images；功能、适配器和测试就近放置。
+- src/server：进程内 Hono/Drizzle 后端，持久化业务与前端目录镜像命名。
+- src/shared/schemas：共享 Zod 契约；server/db/schema.ts 集中表结构。
+- prototype：历史 HTML 参考，不是正式行为依据，不随 npm 包分发。
+
+React 19、Vite SWC、Tailwind v4、本地 shadcn 风格组件、Lucide、Zustand、TanStack Query、Hono RPC、Drizzle、SQLite、Bun、Biome。宿主运行 Node，开发测试用 Bun，不另建账号或网络后端服务。
+
+## 每次修改后的自检与运行实例更新
+
+需要 Bun 1.3.13+。Host Node 要满足 DSH 要求，本项目 engines 为 ^24.22.3 或 >=26.13.1；当前适配 DSH 0.2.3-alpha.4。
 
 ```sh
 bun install
-bun run dev
+bun run check          # TypeScript + Biome + bun test
+bun run host:refresh   # 构建 + 客户端 smoke + 重启本机 sky-canvas profile
+bun run check:node     # 真实 Node 检查已构建 SQLite/Hono/Host 路径
+bun run pack:check     # npm pack dry-run 检查，不发布
 ```
 
-按终端地址打开 SPA。开发服务器只绑定本机，使用 data/app.db，不能直接部署为公网服务。表结构与初始迁移在创建连接时初始化。
+每次修改必须更新运行实例并验证实际页面，不能仅改源码。完整检查的一秒耗时是优化目标，不是保证。host:refresh 是本机联调命令，其他开发者需先配置自己的 DSH 本地构建和 sky-canvas profile。
+
+## 本机联调入口
+
+本机独立 sky-canvas profile 本地链接本仓库，不加载旧插件。使用 ~/Documents/deepseek-harness 已构建的 CLI、真实 Node、127.0.0.1:5188。修改源码后运行 bun run host:refresh；只需重启时可执行：
 
 ```sh
-bun run check
-bun run build
-bun run check:node # 必须用真实 Node 24 运行
-bun run check:client
-bun run pack:check
+dsh-canvas
+dsh-canvas --no-open # 不打开浏览器
 ```
 
-check 包括类型检查、Biome 和 bun test；check:node 检查构建后的 Node SQLite/Hono 路径。pack:check 只检查包，不发布。
+命令链接到 scripts/dsh-local.py，仅关闭该 profile 的旧实例，等待退出再重启，不影响其他 profile。日志在 ~/Library/Logs/dsh-sky-canvas/dsh.log，登录链接由 DSH 生成，不提交 Git。
 
-## 单包分发
+可选 bun run dev：单进程 Vite/Hono 本机预览图片 API，数据库 data/app.db。预览没有真实 DSH 会话、鉴权与主题环境；交互验收须在宿主中进行，不能将开发服务器部署公网。
 
-根包包含 dist/plugin、dist/client、dist/web、SQL 迁移与源码。cordis.patch.yml 声明 Host 插件，dsh.client 声明 Web 客户端，客户端以 DSH ModuleLoader 加载，React 由宿主提供。构建后可在 DSH 插件管理中选择本地仓库安装；本阶段未执行安装，待宿主集成验收后再发布。
+## 分发、数据与能力边界
 
-Host 必须提供 webServer、tools 与 sidebar-right/renderer 客户端服务。API 位于 /sky-canvas/api，要求宿主已登录 owner。dataDir 默认为 ~/.local/share/dsh-sky-canvas；多个宿主实例必须配置不同 dataDir。独立开发数据库与宿主数据库分离。
+cordis.patch.yml 声明 Host 插件，dsh.client 声明 ModuleLoader 客户端。一个包包含 dist/plugin、dist/client、dist/server、SQL、源码和开发预览。React 使用宿主实例，不重复打包；不需要额外后端进程。
 
-目录与决策详见 [ARCHITECTURE.md](./ARCHITECTURE.md)。Better Auth、Litestream 和 Docker 留给未来独立服务部署，不作为本地插件依赖。
+Host 提供 webServer、tools 及原生会话/布局服务。API 为 /sky-canvas/api，复用宿主登录并限制 owner。dataDir 默认 ~/.local/share/dsh-sky-canvas，不同实例使用不同目录，数据不写源码仓库。Node/Bun SQLite 驱动共用 Drizzle 业务。
+
+选中图片通过版本绑定适配器进入原生草稿，只管理插件自己的附件。尚未验收真实模型发送与附件完整端到端行为；缩略图删除暂不反向取消画布选区，重复发送同图需重新选择。便签/文本/导出入口保留禁用，编辑引擎、素材库、AI 写入未接入。仅验证本地同源 Web profile，Electron file:// 与远程 Host 尚未验证。
+
+Better Auth、Litestream、Docker 不属于当前插件技术栈。许可与来源见 [LICENSE](./LICENSE) 和 [THIRD_PARTY.md](./THIRD_PARTY.md)。

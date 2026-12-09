@@ -6,7 +6,9 @@ import { runInNewContext } from "node:vm";
 const require = createRequire(import.meta.url);
 const calls: string[] = [];
 let loaded = false;
-runInNewContext(await readFile("dist/client/client.js", "utf8"), {
+const bundle = await readFile("dist/client/client.js", "utf8");
+assert.ok(!/\bprocess\.env\.NODE_ENV\b/.test(bundle), "Browser bundle must resolve NODE_ENV");
+runInNewContext(bundle, {
   window: {
     __ModuleLoader__: {
       load(module: {
@@ -28,7 +30,11 @@ runInNewContext(await readFile("dist/client/client.js", "utf8"), {
           return require(name);
         });
         assert.equal(typeof plugin.apply, "function");
-        assert.ok(plugin.inject.includes("sidebarRightTabs"));
+        assert.ok(
+          plugin.inject.includes("sessions") &&
+            plugin.inject.includes("conversation") &&
+            plugin.inject.includes("layout"),
+        );
         loaded = true;
       },
     },

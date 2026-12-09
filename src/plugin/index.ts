@@ -39,7 +39,8 @@ export function apply(ctx: Context, config: Config) {
       defineTool({
         name: "sky_canvas_list",
         environment: "independent",
-        description: "List local canvas metadata. This skeleton does not edit canvas contents.",
+        description:
+          "List local canvases independently of conversation sessions. This tool is read-only.",
         parameters: {},
         output: {
           schema: {

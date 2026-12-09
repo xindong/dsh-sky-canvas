@@ -1,133 +1,89 @@
-import {
-  ArrowUpRight,
-  Check,
-  LayoutGrid,
-  LoaderCircle,
-  Plus,
-  RefreshCw,
-  Sparkles,
-  SquareDashed,
-} from "lucide-react";
-import { Button } from "../../components/ui/button.tsx";
+import { ChevronDown, ImagePlus, Plus, StickyNote, Type, Upload } from "lucide-react";
+import { useRef, useState } from "react";
+import { ImageBoard } from "../images/ImageBoard.tsx";
 import { useCanvases, useCreateCanvas } from "./queries.ts";
 import { useCanvasState } from "./state.ts";
+
 export function CanvasWorkspace() {
   const canvases = useCanvases();
   const create = useCreateCanvas();
   const { selectedId, select } = useCanvasState();
+  const [menu, setMenu] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const items = canvases.data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? items[0];
   return (
-    <section className="sky-canvas sky:flex sky:flex-col sky:overflow-hidden" aria-label="无界画布">
-      <header className="sky:flex sky:items-center sky:justify-between sky:gap-3 sky:border-b sky:border-border sky:bg-surface sky:px-5 sky:py-4">
-        <div className="sky:flex sky:items-center sky:gap-3">
-          <span className="sky:flex sky:size-9 sky:items-center sky:justify-center sky:rounded-xl sky:bg-muted sky:text-primary">
-            <LayoutGrid size={18} />
-          </span>
-          <div>
-            <h1 className="sky:text-base sky:font-semibold sky:tracking-tight">Sky canvas</h1>
-            <p className="sky:text-[10px] sky:uppercase sky:tracking-[.18em] sky:text-muted-foreground">
-              A place for your next idea
-            </p>
-          </div>
-        </div>
-        <span className="sky:rounded-md sky:border sky:border-border sky:px-2 sky:py-1 sky:text-[10px] sky:text-muted-foreground">
-          DSH · 基础骨架
-        </span>
-      </header>
-      <div className="sky:flex sky:min-h-0 sky:flex-1">
-        <aside
-          className="sky:flex sky:w-48 sky:shrink-0 sky:flex-col sky:gap-4 sky:border-r sky:border-border sky:bg-surface sky:p-3 sky:max-[600px]:w-32"
-          aria-label="画布列表"
+    <div className="sky:absolute sky:inset-y-0 sky:left-0 sky:right-[var(--chat-width)] sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button]:text-inherit sky:[&_button:disabled]:opacity-30 sky:[&_button:disabled]:cursor-default sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]">
+      <ImageBoard key={current?.id ?? "empty"} canvasId={current?.id} inputRef={input} />
+      <div className="sky:pointer-events-none sky:absolute sky:inset-x-3 sky:top-3 sky:z-4">
+        <nav
+          className="sky:pointer-events-auto sky:absolute sky:p-0 sky:border-0 sky:bg-transparent sky:cursor-pointer sky:outline-none sky:rounded-none sky:max-[750px]:[&_button]:px-[5px] sky:max-[750px]:[&_button]:text-[11px] sky:max-[750px]:[&_button:disabled]:hidden"
+          aria-label="画布工具栏"
         >
-          <Button
-            size="sm"
-            onClick={() => create.mutate()}
-            disabled={create.isPending || canvases.isPending || canvases.isError}
+          <button
+            type="button"
+            onClick={() => setMenu(!menu)}
+            aria-expanded={menu}
+            aria-label="切换画布"
           >
-            {create.isPending ? <LoaderCircle className="sky:animate-spin" /> : <Plus />}新建画布
-          </Button>
-          <div className="sky:flex sky:items-center sky:justify-between sky:px-1 sky:text-xs sky:text-muted-foreground">
-            <span>我的画布</span>
-            <span>{items.length.toString().padStart(2, "0")}</span>
-          </div>
-          <nav className="sky:flex sky:min-h-0 sky:flex-1 sky:flex-col sky:gap-1 sky:overflow-auto">
+            <span>{current?.name ?? "无界画布"}</span>
+            <ChevronDown size={12} />
+          </button>
+          <span className="" />
+          <button type="button" disabled={!current} onClick={() => input.current?.click()}>
+            <ImagePlus size={14} />
+            导入
+          </button>
+          <button type="button" disabled title="本轮暂未接入">
+            <StickyNote size={14} />
+            便签
+          </button>
+          <button type="button" disabled title="本轮暂未接入">
+            <Type size={14} />
+            文本
+          </button>
+          <button type="button" disabled title="本轮暂未接入">
+            <Upload size={14} />
+            导出
+          </button>
+        </nav>
+        {menu && (
+          <div className="sky:pointer-events-auto sky:absolute sky:p-0 sky:border-0 sky:bg-transparent sky:cursor-pointer sky:outline-none sky:rounded-none">
             {items.map((item) => (
               <button
-                key={item.id}
                 type="button"
-                onClick={() => select(item.id)}
-                aria-current={current?.id === item.id ? "page" : undefined}
-                className="sky:flex sky:cursor-pointer sky:items-center sky:gap-2 sky:rounded-lg sky:border-0 sky:bg-transparent sky:px-2 sky:py-2.5 sky:text-left sky:text-xs sky:text-muted-foreground sky:hover:bg-muted sky:aria-[current=page]:bg-muted sky:aria-[current=page]:text-foreground"
+                key={item.id}
+                aria-current={item.id === current?.id ? "page" : undefined}
+                onClick={() => {
+                  select(item.id);
+                  setMenu(false);
+                }}
               >
-                <SquareDashed size={14} className="sky:shrink-0" />
-                <span className="sky:truncate">{item.name}</span>
+                {item.name}
               </button>
             ))}
-            {canvases.isPending && (
-              <p className="sky:px-2 sky:text-xs sky:text-muted-foreground">正在读取…</p>
-            )}
-          </nav>
-          <p className="sky:flex sky:items-center sky:gap-1.5 sky:px-1 sky:text-[10px] sky:text-muted-foreground">
-            <Check size={12} />
-            本地 SQLite 存储
-          </p>
-        </aside>
-        <main className="sky:relative sky:flex sky:min-w-0 sky:flex-1 sky:flex-col">
-          <div className="sky:flex sky:h-12 sky:shrink-0 sky:items-center sky:justify-between sky:border-b sky:border-border sky:px-4 sky:text-xs">
-            <span>{current?.name ?? "创作空间"}</span>
-            <span className="sky:text-muted-foreground">01 / 基础搭建</span>
+            <button
+              type="button"
+              disabled={create.isPending || canvases.isPending || canvases.isError}
+              onClick={() => {
+                create.mutate();
+                setMenu(false);
+              }}
+            >
+              <Plus size={14} />
+              新建画布
+            </button>
           </div>
-          <div className="sky-grid sky:flex sky:min-h-72 sky:flex-1 sky:items-center sky:justify-center sky:p-6">
-            <div className="sky:w-full sky:max-w-sm sky:rounded-2xl sky:border sky:border-border sky:bg-surface sky:p-6 sky:shadow-sm">
-              <span className="sky:mb-5 sky:inline-flex sky:rounded-lg sky:bg-muted sky:p-2.5 sky:text-primary">
-                <Sparkles size={20} />
-              </span>
-              <p className="sky:mb-2 sky:text-[10px] sky:tracking-[.18em] sky:text-muted-foreground">
-                START WITH A LITTLE SPACE
-              </p>
-              <h2 className="sky:mb-3 sky:text-xl sky:font-medium sky:tracking-tight">
-                给下一个想法，留块空白。
-              </h2>
-              <p className="sky:text-xs sky:leading-6 sky:text-muted-foreground">
-                {current
-                  ? "画布已建立并保存在本机。接下来将在这里接入无限画布引擎、素材与 AI 协作。"
-                  : "先创建一块画布。名称、列表与持久化已接通真实后端，编辑引擎将在下一阶段接入。"}
-              </p>
-              {canvases.error || create.error ? (
-                <div role="alert" className="sky:mt-4 sky:text-xs sky:text-red-600">
-                  <p>{(canvases.error ?? create.error)?.message}</p>
-                  <Button
-                    className="sky:mt-2"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void canvases.refetch()}
-                  >
-                    <RefreshCw />
-                    重新连接
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  className="sky:mt-6"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => create.mutate()}
-                  disabled={create.isPending || canvases.isPending}
-                >
-                  {create.isPending ? <LoaderCircle className="sky:animate-spin" /> : <Plus />}
-                  创建空白画布
-                  <ArrowUpRight />
-                </Button>
-              )}
-            </div>
-          </div>
-          <footer className="sky:flex sky:items-center sky:justify-between sky:gap-2 sky:border-t sky:border-border sky:px-4 sky:py-2.5 sky:text-[10px] sky:text-muted-foreground">
-            <span>单仓库 · 单 npm 包</span>
-            <span>React 19 / Hono RPC</span>
-          </footer>
-        </main>
+        )}
       </div>
-    </section>
+      {(canvases.error || create.error) && (
+        <p
+          className="sky:absolute sky:top-[58px] sky:left-[18px] sky:right-4 sky:z-5 sky:p-2 sky:text-xs sky:bg-surface sky:rounded-[6px]"
+          role="alert"
+        >
+          {(canvases.error ?? create.error)?.message}
+        </p>
+      )}
+    </div>
   );
 }

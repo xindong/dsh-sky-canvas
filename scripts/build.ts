@@ -7,6 +7,7 @@ await rm("dist", { recursive: true, force: true });
 await build();
 await build({
   configFile: false,
+  define: { "process.env.NODE_ENV": JSON.stringify("production") },
   plugins: [react(), tailwindcss()],
   build: {
     outDir: "dist/client",
