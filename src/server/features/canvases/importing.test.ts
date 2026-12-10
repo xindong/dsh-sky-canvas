@@ -2,22 +2,24 @@ import { afterEach, expect, test } from "bun:test";
 import { type CanvasDatabase, createDatabase } from "../../db/index.js";
 import { canvases } from "../../db/schema.js";
 import { callCanvasAgent } from "./agent.js";
-import { createImportingRoutes, hasImportSources, ImportTracker } from "./importing.js";
+import { hasImportSources, ImportTracker } from "./importing.js";
 
 let database: CanvasDatabase;
 afterEach(() => database?.close());
 
-test("tracker counts overlapping imports per canvas and release is idempotent", () => {
+test("tracker counts overlapping imports per canvas, notifies, and release is idempotent", () => {
   const tracker = new ImportTracker();
+  const seen: string[] = [];
+  tracker.subscribe((id, count) => seen.push(`${id}:${count}`));
   const a = tracker.begin("c1");
   const b = tracker.begin("c1");
   tracker.begin("c2");
-  expect([tracker.count("c1"), tracker.count("c2"), tracker.count("zz")]).toEqual([2, 1, 0]);
+  expect(tracker.snapshot()).toEqual({ c1: 2, c2: 1 });
   a();
   a();
-  expect(tracker.count("c1")).toBe(1);
   b();
-  expect(tracker.count("c1")).toBe(0);
+  expect(tracker.snapshot()).toEqual({ c2: 1 });
+  expect(seen).toEqual(["c1:1", "c1:2", "c2:1", "c1:1", "c1:0"]);
 });
 
 test("only batches that read outside bytes count as imports", () => {
@@ -38,30 +40,20 @@ test("an Agent import holds the lock until the batch is committed, even when it 
       .values({ id: "c1", name: "c1", nameKey: "c1", createdAt: "now", updatedAt: "now" });
   });
   const imports = new ImportTracker();
-  const routes = createImportingRoutes(imports);
-  const count = async () => (await (await routes.request("/canvases/c1/importing")).json()).count;
-  const ok = callCanvasAgent(
-    database,
-    "c1",
-    "canvas.write",
-    { type: "create", nodes: [{ type: "markdown", content: "# 文档" }] },
-    undefined,
-    undefined,
-    imports,
-  );
-  expect(await count()).toBe(1);
-  expect(await ok).toMatchObject({ ok: true });
-  expect(await count()).toBe(0);
-  await expect(
+  const run = (nodes: unknown[]) =>
     callCanvasAgent(
       database,
       "c1",
       "canvas.write",
-      { type: "create", nodes: [{ type: "image", source: { type: "bogus" } }] },
+      { type: "create", nodes },
       undefined,
       undefined,
       imports,
-    ),
-  ).rejects.toThrow();
-  expect(await count()).toBe(0);
+    );
+  const ok = run([{ type: "markdown", content: "# 文档" }]);
+  expect(imports.count("c1")).toBe(1);
+  expect(await ok).toMatchObject({ ok: true });
+  expect(imports.count("c1")).toBe(0);
+  await expect(run([{ type: "image", source: { type: "bogus" } }])).rejects.toThrow();
+  expect(imports.count("c1")).toBe(0);
 });

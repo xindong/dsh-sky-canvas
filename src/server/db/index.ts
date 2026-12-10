@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
 import { adoptImageAssets } from "./adopt-assets.js";
+import { ChangeBus } from "./changes.js";
 import { migrateDatabase } from "./migrations.js";
 import * as schema from "./schema.js";
 
@@ -15,6 +16,9 @@ type QueryCallback = (
 ) => Promise<QueryResult>;
 type ProxyDatabase = ReturnType<typeof drizzle<typeof schema>>;
 type WriteQueue = { tail: Promise<void> };
+/** The table a mutating statement writes to; null for reads and transaction control. */
+const MUTATION =
+  /^\s*(?:insert(?:\s+or\s+\w+)?\s+into|replace\s+into|update(?:\s+or\s+\w+)?|delete\s+from)\s+["`]?(\w+)/i;
 
 function normalizeParams(params: unknown[]): SqliteParam[] {
   return params.map((value) => {
@@ -96,6 +100,8 @@ async function createQueryCallback(
 export interface CanvasDatabase {
   db: ProxyDatabase;
   runtime: "bun" | "node";
+  /** Tables written by each committed transaction; reads and rollbacks stay silent. */
+  changes: ChangeBus;
   close: () => void;
   read<T>(operation: (db: ProxyDatabase) => Promise<T>): Promise<T>;
   write<T>(
@@ -106,10 +112,16 @@ export interface CanvasDatabase {
 export async function createDatabase(path: string): Promise<CanvasDatabase> {
   if (path !== ":memory:") await mkdir(dirname(path), { recursive: true });
   const driver = await createQueryCallback(path);
+  let touched = new Set<string>();
+  const callback: QueryCallback = (query, params, method) => {
+    const table = MUTATION.exec(query)?.[1];
+    if (table) touched.add(table);
+    return driver.callback(query, params, method);
+  };
   let db: ProxyDatabase;
   try {
     // Drizzle 0.45 get() consumes a row or undefined, unlike its declared array-only type.
-    db = drizzle(driver.callback as RemoteCallback, { schema });
+    db = drizzle(callback as RemoteCallback, { schema });
   } catch (error) {
     driver.close();
     throw error;
@@ -135,11 +147,26 @@ export async function createDatabase(path: string): Promise<CanvasDatabase> {
       release();
     }
   };
+  const changes = new ChangeBus();
+  // Statements run only inside the queue, so `touched` belongs to exactly one operation.
+  const run = async <T>(operation: () => Promise<T>): Promise<T> => {
+    const { result, tables } = await exclusive(async () => {
+      touched = new Set();
+      const result = await operation();
+      return { result, tables: touched };
+    });
+    if (tables.size) changes.emit(tables);
+    return result;
+  };
   return {
     db,
     runtime: driver.runtime,
-    close: driver.close,
-    read: (operation) => exclusive(() => operation(db)),
-    write: (operation) => exclusive(() => db.transaction(operation, { behavior: "immediate" })),
+    changes,
+    close: () => {
+      changes.close();
+      driver.close();
+    },
+    read: (operation) => run(() => operation(db)),
+    write: (operation) => run(() => db.transaction(operation, { behavior: "immediate" })),
   };
 }

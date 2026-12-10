@@ -1,21 +1,31 @@
-import { Hono } from "hono";
-
-/** Per-canvas count of Agent writes that are still reading sources, so panels can lock the board. */
+/** Per-canvas count of Agent writes still reading sources, so panels can lock the board. */
 export class ImportTracker {
   private readonly counts = new Map<string, number>();
+  private readonly listeners = new Set<(canvasId: string, count: number) => void>();
   begin(canvasId: string) {
-    this.counts.set(canvasId, this.count(canvasId) + 1);
+    this.set(canvasId, this.count(canvasId) + 1);
     let released = false;
     return () => {
       if (released) return;
       released = true;
-      const next = this.count(canvasId) - 1;
-      if (next > 0) this.counts.set(canvasId, next);
-      else this.counts.delete(canvasId);
+      this.set(canvasId, this.count(canvasId) - 1);
     };
   }
   count(canvasId: string) {
     return this.counts.get(canvasId) ?? 0;
+  }
+  /** Canvases with imports in flight; sent to a panel when it connects. */
+  snapshot() {
+    return Object.fromEntries(this.counts);
+  }
+  subscribe(listener: (canvasId: string, count: number) => void) {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+  private set(canvasId: string, count: number) {
+    if (count > 0) this.counts.set(canvasId, count);
+    else this.counts.delete(canvasId);
+    for (const listener of [...this.listeners]) listener(canvasId, Math.max(count, 0));
   }
 }
 
@@ -33,11 +43,5 @@ export function hasImportSources(input: unknown) {
         (typeof item.content === "string" && item.type !== "text")
       );
     })
-  );
-}
-
-export function createImportingRoutes(imports: ImportTracker) {
-  return new Hono().get("/canvases/:id/importing", (c) =>
-    c.json({ count: imports.count(c.req.param("id")) }),
   );
 }

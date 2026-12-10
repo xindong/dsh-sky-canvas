@@ -1,54 +1,25 @@
 import { useEffect, useRef } from "react";
 import { translate } from "../../i18n/index.ts";
-import { api } from "../../lib/api.ts";
+import { events } from "../../lib/events.ts";
 import { holdOperation } from "./feedback.ts";
+import { watchImportLock } from "./importLock.ts";
 
-const KEY = "agent-import";
-const INTERVAL = 600;
-
-/**
- * Cindy's importLock: while the backend is reading an Agent batch, cover and lock the canvas
- * (same status card as local operations). On release `onUnlocked` reconciles once, so the whole
- * batch appears together. Fails open: a failed poll drops the lock rather than trapping the user.
- */
+/** Covers and locks the canvas while the backend reads an Agent batch; unlock reconciles once. */
 export function useAgentImportLock(canvasId: string | undefined, onUnlocked: () => void) {
   const unlocked = useRef(onUnlocked);
   unlocked.current = onUnlocked;
   useEffect(() => {
     if (!canvasId) return;
-    let stopped = false;
-    let release: (() => void) | undefined;
-    const drop = () => {
-      if (!release) return;
-      release();
-      release = undefined;
-      unlocked.current();
-    };
-    const tick = async () => {
-      if (stopped || document.hidden) return;
-      try {
-        const response = await api["sky-canvas"].api.canvases[":id"].importing.$get({
-          param: { id: canvasId },
-        });
-        if (stopped) return;
-        const { count } = await response.json();
-        if (count > 0)
-          release = holdOperation(
-            KEY,
-            translate("import.agentTitle"),
-            translate("import.agentSubtitle", { count }),
-          );
-        else drop();
-      } catch {
-        if (!stopped) drop();
-      }
-    };
-    const timer = setInterval(() => void tick(), INTERVAL);
-    void tick();
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-      release?.();
-    };
+    return watchImportLock({
+      canvasId,
+      events,
+      hold: (count) =>
+        holdOperation(
+          "agent-import",
+          translate("import.agentTitle"),
+          translate("import.agentSubtitle", { count }),
+        ),
+      onUnlocked: () => unlocked.current(),
+    });
   }, [canvasId]);
 }

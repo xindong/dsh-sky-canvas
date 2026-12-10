@@ -1,14 +1,16 @@
 import { Hono } from "hono";
 import type { BuildInfo } from "../plugin/build-info.js";
 import type { CanvasDatabase } from "./db/index.js";
+import { EventHub } from "./events/hub.js";
 import { createArchiveRoutes } from "./features/archives/archives.routes.js";
 import { createAssetRoutes } from "./features/assets/assets.routes.js";
 import { createImportRoutes } from "./features/assets/import.routes.js";
 import { createCanvasRoutes } from "./features/canvases/canvases.routes.js";
 import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
-import { createImportingRoutes, ImportTracker } from "./features/canvases/importing.js";
+import { ImportTracker } from "./features/canvases/importing.js";
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
+import { createEventRoutes } from "./features/events/events.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
 import type { PlaybookSync } from "./features/playbooks/cloud.js";
 import { createPlaybookRoutes } from "./features/playbooks/playbooks.routes.js";
@@ -36,6 +38,7 @@ export function createApp({
   imports?: ImportTracker;
   playbooks?: { store: PlaybookStore; sync?: PlaybookSync };
 }) {
+  const hub = new EventHub(database, imports);
   return new Hono()
     .basePath("/sky-canvas/api")
     .get("/health", (c) =>
@@ -44,6 +47,7 @@ export function createApp({
         runtime: database.runtime,
         version: VERSION,
         build: buildInfo,
+        events: { streams: hub.streams },
       }),
     )
     .route("/", createCanvasRoutes(database))
@@ -58,7 +62,7 @@ export function createApp({
       createPlaybookRoutes(playbooks?.store ?? new PlaybookStore(database), playbooks?.sync),
     )
     .route("/", createDocumentRoutes(database))
-    .route("/", createImportingRoutes(imports))
+    .route("/", createEventRoutes(hub))
     .route("/", createSelectionRoutes(selections))
     .route("/", createWorkbenchRoutes(commands));
 }

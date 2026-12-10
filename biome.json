@@ -54,7 +54,7 @@
       }
     },
     {
-      "includes": ["src/client/**/*.test.ts", "src/dev/**/*.test.ts"],
+      "includes": ["src/client/**/*.test.ts", "src/client/**/*.fixture.ts", "src/dev/**/*.test.ts"],
       "linter": {
         "rules": {
           "style": {

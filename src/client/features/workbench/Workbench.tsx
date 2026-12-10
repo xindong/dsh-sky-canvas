@@ -3,6 +3,7 @@ import { useState } from "react";
 import { type Translate, TranslateProvider } from "../../i18n/index.ts";
 import { CanvasWorkspace } from "../canvases/CanvasWorkspace.tsx";
 import { ChatOutlet } from "../conversations/outlet.ts";
+import { ServerEvents } from "../events/ServerEvents.tsx";
 import type { WorkbenchProps } from "./host.ts";
 
 /** This root never binds to a Session: only its native conversation child does. */
@@ -13,6 +14,7 @@ export function Workbench({ renderSlot, t }: WorkbenchProps) {
   const [outlet, setOutlet] = useState<HTMLElement | null>(null);
   return (
     <QueryClientProvider client={client}>
+      <ServerEvents />
       <TranslateProvider value={t as Translate}>
         <ChatOutlet.Provider value={outlet}>
           <section

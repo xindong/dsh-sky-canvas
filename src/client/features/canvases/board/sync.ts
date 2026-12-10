@@ -1,8 +1,10 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
+import { events as defaultEvents, type EventsClient } from "../../../lib/events.ts";
 import { useFeedback } from "../feedback.ts";
 import { applyRemote } from "./remote.ts";
+import { coalesced, remoteReader } from "./remoteRead.ts";
 import { motion } from "./tidyMotion.ts";
 
 /** Serialize local edits. A conflicting writer never silently overwrites the local board. */
@@ -10,14 +12,12 @@ export async function syncBoard(
   board: PixiBoard,
   canvasId: string,
   onError: (text: string) => void,
+  events: Pick<EventsClient, "subscribe" | "status"> = defaultEvents,
 ) {
-  const url = `/sky-canvas/api/canvases/${encodeURIComponent(canvasId)}/document`;
   const controller = new AbortController();
-  const read = async () => {
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(translate("sync.loadFailed", { status: response.status }));
-    return (await response.json()).document as BoardDocument;
-  };
+  const remoteDoc = remoteReader(canvasId, controller.signal);
+  const url = remoteDoc.url;
+  const read = remoteDoc.document;
   let base = await read();
   await board.document.load(base);
   // No saved view (first open, Agent-made canvas): show everything, like Cindy's fitNodes.
@@ -93,6 +93,9 @@ export async function syncBoard(
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), 120);
   });
+  // Set when a refresh was due but the board was busy (editing, saving, locked, animating):
+  // the next tick picks it up, so a push that arrives mid-save is never lost.
+  let stale = false;
   const refresh = async () => {
     // A locked board (Agent import) takes no remote changes; unlocking reconciles once, so the
     // whole batch lands together and animates together.
@@ -104,18 +107,19 @@ export async function syncBoard(
       motion.nodes ||
       useFeedback.getState().operation ||
       controller.signal.aborted
-    )
+    ) {
+      stale = true;
       return;
+    }
+    stale = false;
     try {
+      if ((await remoteDoc.revision()) === base.revision) return;
       const remote = await read();
-      if (
-        dirty ||
-        saving ||
-        conflicted ||
-        controller.signal.aborted ||
-        remote.revision === base.revision
-      )
+      if (dirty || saving || conflicted || controller.signal.aborted) {
+        stale = true;
         return;
+      }
+      if (remote.revision === base.revision) return;
       applying = true;
       if (!applyRemote(board, remote)) {
         const viewport = board.viewport.get();
@@ -132,9 +136,17 @@ export async function syncBoard(
       applying = false;
     }
   };
+  // Server push says "something changed, pull it"; polling is only the safety net. While the
+  // stream is live the net is slow; the moment it is down we poll fast, as before push existed.
+  const kick = coalesced(refresh);
+  const offPush = events.subscribe((event) => {
+    if (event.type === "ready" || (event.type === "changed" && event.topics.includes("document")))
+      kick();
+  });
+  let ticks = 0;
   const poll = setInterval(async () => {
     await flush();
-    await refresh();
+    if (events.status !== "live" || stale || ++ticks % 8 === 0) kick();
   }, 2000);
   const viewportOff = board.on("viewport:change", () => {
     if (!applying) {
@@ -161,6 +173,7 @@ export async function syncBoard(
     },
     dispose: async () => {
       off();
+      offPush();
       viewportOff();
       clearTimeout(timer);
       clearInterval(poll);

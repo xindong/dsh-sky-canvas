@@ -73,6 +73,36 @@ try {
   const found = await store.search({ ids: [saved.id] });
   assert.equal(found.items[0].body, "Node steps");
   await store.edit({ op: "delete", id: saved.id });
+  // Real HTTP through the same adapter the plugin uses: SSE must stream incrementally in Node.
+  const { getRequestListener } = await import("@hono/node-server");
+  const { createServer } = await import("node:http");
+  const server = createServer(getRequestListener(app.fetch));
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as { port: number };
+  const stream = await fetch(`http://127.0.0.1:${port}/sky-canvas/api/events`);
+  assert.match(stream.headers.get("content-type") ?? "", /text\/event-stream/);
+  const reader = (stream.body as ReadableStream<Uint8Array>).getReader();
+  let received = "";
+  const until = async (needle: string) => {
+    const deadline = Date.now() + 3000;
+    while (!received.includes(needle)) {
+      assert.ok(Date.now() < deadline, `SSE never delivered ${needle}: ${received}`);
+      const { value, done } = await reader.read();
+      assert.ok(!done, `SSE ended before ${needle}`);
+      received += new TextDecoder().decode(value);
+    }
+  };
+  await until("event: ready");
+  await app.request("/sky-canvas/api/canvases", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Node SSE" }),
+  });
+  await until("event: changed");
+  assert.match(received, /"topics":\["canvases"/);
+  await reader.cancel();
+  await new Promise<void>((resolve) => server.close(() => resolve()));
+  console.log("Node SSE events passed");
   console.log("Node canvas import + tidy + playbook tools passed");
   console.log("Node 24 SQLite + Hono smoke passed");
   console.log("Node asset storage + ZIP roundtrip passed");
