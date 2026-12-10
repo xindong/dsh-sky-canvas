@@ -4,6 +4,7 @@ import { playbookFromMarkdown, playbookToMarkdown } from "../../../shared/playbo
 import { notify } from "../canvases/feedback.ts";
 import { pop, quick } from "../canvases/motion.ts";
 import { download } from "./download.ts";
+import { collectPlaybookSources } from "./files.ts";
 import { PlaybookDetail } from "./PlaybookDetail.tsx";
 import { PlaybookEditor } from "./PlaybookEditor.tsx";
 import { PlaybookHeader } from "./PlaybookHeader.tsx";
@@ -97,12 +98,13 @@ function Panel({ onClose }: { onClose: () => void }) {
   const importFiles = (files: File[]) =>
     run(async () => {
       let last: string | undefined;
-      for (const file of files) {
-        const parsed = playbookFromMarkdown(await file.text(), file.name);
+      const sources = await collectPlaybookSources(files);
+      for (const source of sources) {
+        const parsed = playbookFromMarkdown(source.text, source.name);
         last = (await actions.create({ ...parsed, keywords: parsed.keywords.join(", ") })).id;
       }
       if (last) setPicked(last);
-      notify(`已导入 ${files.length} 条秘籍`);
+      notify(`已导入 ${sources.length} 条秘籍`);
     });
   const item = detail.data;
   return (
@@ -181,7 +183,7 @@ function Panel({ onClose }: { onClose: () => void }) {
       <input
         ref={input}
         type="file"
-        accept=".md,.markdown,text/markdown"
+        accept=".md,.markdown,.zip,text/markdown,application/zip"
         multiple
         hidden
         onChange={(event) => {
