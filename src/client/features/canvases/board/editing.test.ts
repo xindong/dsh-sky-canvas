@@ -23,6 +23,7 @@ function fake(nodes: N[], selection: string[] = []) {
     selection: { get: () => selection },
     connections: { list: () => [] },
     viewport: { fitNodes: () => {} },
+    motion: { reduced: () => true },
     transaction: (_name: string, run: () => void) => run(),
   };
   return { board: board as unknown as PixiBoard, nodes };
@@ -54,4 +55,39 @@ test("tidy needs two nodes and moves the rest onto a grid", () => {
   expect(tidyBoard(fake([node("a", 3, 7)]).board, host)).toBe(0);
   const { board } = fake([node("a", 3, 7), node("b", 410, 91), node("c", 12, 300)]);
   expect(tidyBoard(board, host)).toBe(3);
+});
+test("animated tidy pauses saving, restores origin and commits once", async () => {
+  const { animateMoves, motion } = await import("./tidyMotion.ts");
+  const a = node("a", 0, 0);
+  const frames: Array<() => void> = [];
+  let now = 0;
+  (globalThis as { requestAnimationFrame?: unknown }).requestAnimationFrame = (
+    cb: (t: number) => void,
+  ) => {
+    frames.push(() => cb(now));
+    return 0;
+  };
+  const real = performance.now;
+  performance.now = () => 0;
+  const { board } = fake([a]);
+  (board as unknown as { motion: { reduced: () => boolean } }).motion.reduced = () => false;
+  let commits = 0;
+  const done = animateMoves(
+    board,
+    [{ id: "a", from: { x: 0, y: 0 }, to: { x: 100, y: 0 } }],
+    () => {
+      commits++;
+      a.x = 100;
+    },
+  );
+  expect(motion.nodes).toBe(true);
+  now = 260;
+  frames.shift()?.();
+  expect(a.x).toBeGreaterThan(0);
+  expect(a.x).toBeLessThan(100);
+  now = 600;
+  frames.shift()?.();
+  await done;
+  performance.now = real;
+  expect([motion.nodes, commits, a.x]).toEqual([false, 1, 100]);
 });

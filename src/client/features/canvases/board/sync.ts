@@ -1,5 +1,6 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
+import { motion } from "./tidyMotion.ts";
 
 /** Serialize local edits. A conflicting writer never silently overwrites the local board. */
 export async function syncBoard(
@@ -40,7 +41,7 @@ export async function syncBoard(
   };
   const perform = async () => {
     if (JSON.stringify(snapshot()) !== savedSnapshot) dirty = true;
-    if (!dirty || saving || conflicted || controller.signal.aborted) return;
+    if (!dirty || saving || conflicted || motion.nodes || controller.signal.aborted) return;
     saving = true;
     dirty = false;
     const document = snapshot();
@@ -88,7 +89,8 @@ export async function syncBoard(
     timer = setTimeout(() => void flush(), 120);
   });
   const refresh = async () => {
-    if (dirty || saving || applying || conflicted || controller.signal.aborted) return;
+    if (dirty || saving || applying || conflicted || motion.nodes || controller.signal.aborted)
+      return;
     try {
       const remote = await read();
       if (

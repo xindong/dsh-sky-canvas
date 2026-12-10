@@ -1,6 +1,7 @@
 // Source: Cindy sky-canvas board/editing.ts + tidy.ts (MIT), adapted to DSH chrome.
 import type { PixiBoard } from "pixiboardjs";
 import { planTidyMoves } from "../../../../shared/board/tidy.ts";
+import { animateMoves } from "./tidyMotion.ts";
 
 const fitArea = (host: HTMLElement) => {
   const pad = 40;
@@ -32,7 +33,7 @@ export function zoomAtCenter(board: PixiBoard, host: HTMLElement, factor: number
 export function resetZoom(board: PixiBoard, host: HTMLElement) {
   zoomAtCenter(board, host, 1 / board.viewport.get().scale);
 }
-/** 整理画布（选中 ≥2 个时只整理选中的）；返回移动了几个节点 */
+/** 整理画布（选中 ≥2 个时只整理选中的）；返回移动了几个节点，动画结束后回到内容中心 */
 export function tidyBoard(board: PixiBoard, host: HTMLElement): number {
   const selected = board.selection.get();
   const moves = planTidyMoves(board.nodes.list(), {
@@ -41,14 +42,17 @@ export function tidyBoard(board: PixiBoard, host: HTMLElement): number {
     area: fitArea(host),
   });
   if (!moves.length) return 0;
-  board.transaction(
-    "Tidy",
-    () => {
-      for (const move of moves) board.nodes.update(move.id, { x: move.to.x, y: move.to.y });
-    },
-    { origin: "ui" },
+  const commit = () =>
+    board.transaction(
+      "Tidy",
+      () => {
+        for (const move of moves) board.nodes.update(move.id, { x: move.to.x, y: move.to.y });
+      },
+      { origin: "ui" },
+    );
+  void animateMoves(board, moves, commit).then(() =>
+    board.viewport.fitNodes(board.nodes.list().map((node) => node.id)),
   );
-  board.viewport.fitNodes(board.nodes.list().map((node) => node.id));
   return moves.length;
 }
 /** 保持宽度、按导入时的固有比例恢复高度；绕视觉中心修正位置 */
