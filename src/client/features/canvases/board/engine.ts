@@ -6,6 +6,7 @@ import {
   attachSelectionOverlay,
   attachSnapGuides,
   attachTextEditor,
+  type ConnectionDropInfo,
   createPixiApplicationFactory,
   createPixiBoard,
   PixiBoardRenderer,
@@ -139,6 +140,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     scope.defer(() => guides.destroy());
     const editor = attachTextEditor(board, { container: text, ariaLabel: "编辑文字" });
     scope.defer(() => editor.destroy());
+    const linkDrops = new Set<(info: ConnectionDropInfo) => void>();
     const connections = await attachConnections(board, {
       surface: host,
       overlay,
@@ -146,6 +148,9 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       persistSettings: false,
       exitDuration: 160,
       animation: { reveal: 0, retract: 0 },
+      onDropOnEmpty: (info) => {
+        for (const listener of linkDrops) listener(info);
+      },
     });
     scope.defer(() => connections.destroy());
     const labelHost = document.createElement("div");
@@ -162,7 +167,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     const playback = new InlinePlayback(board, overlay, forwardWheel(host), service);
     scope.defer(() => playback.destroy());
     const rename = (id: string) => beginNodeRename(board, overlay, labelHost, id, () => {});
-    const commands = createCommands(board, editor, host, rename);
+    const commands = createCommands(board, editor, host, rename, connections);
     scope.defer(() => commands.destroy());
     const offPointer = wirePointer(board, host, (at) => void commands.addNote(at), editor);
     scope.defer(offPointer);
@@ -173,6 +178,11 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       playback,
       commands,
       editor,
+      connections,
+      onLinkDrop: (listener: (info: ConnectionDropInfo) => void) => {
+        linkDrops.add(listener);
+        return () => linkDrops.delete(listener);
+      },
       rename,
       exportPng: (name: string) => exportCanvasPng(app as ExportApp | undefined, board, host, name),
       destroy: () => scope.destroy(),

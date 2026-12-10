@@ -1,13 +1,17 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { useImportFiles } from "../previews/import.ts";
 import { type BoardEngine, createEngine } from "./board/engine.ts";
+import { listenPaste } from "./board/paste.ts";
 import { syncBoard } from "./board/sync.ts";
+import { DropHint } from "./DropHint.tsx";
 import { useFeedback } from "./feedback.ts";
 import { useCanvasState } from "./state.ts";
 
+export type ImportFiles = (files: File[], at?: { x: number; y: number }) => Promise<string[]>;
 export type ReadyBoard = BoardEngine & {
   save: () => Promise<void>;
   refresh: () => Promise<void>;
+  importFiles: ImportFiles;
 };
 
 export function BoardSurface({
@@ -55,24 +59,7 @@ export function BoardSurface({
         sync?.assertSaved();
       };
       const commands = engine.commands;
-      const onPaste = (event: ClipboardEvent) => {
-        const target = event.target;
-        if (
-          target instanceof HTMLElement &&
-          (target.closest("input,textarea") || target.isContentEditable)
-        )
-          return;
-        const files = Array.from(event.clipboardData?.files ?? []);
-        const text = event.clipboardData?.getData("text/plain")?.trim();
-        if (files.length) void importRef.current(files);
-        else if (commands.canPaste()) void commands.paste();
-        else if (text)
-          void importRef.current([new File([text], "pasted.md", { type: "text/markdown" })]);
-        else return;
-        event.preventDefault();
-      };
-      window.addEventListener("paste", onPaste);
-      offPaste = () => window.removeEventListener("paste", onPaste);
+      offPaste = listenPaste(commands, (files) => importRef.current(files));
       const board = engine.board;
       const selected = () => {
         const nodes = board.document.toJSON().nodes;
@@ -92,7 +79,12 @@ export function BoardSurface({
       );
       selected();
       host.dataset.phase = "ready";
-      onReady({ ...engine, save: prepare.current, refresh: sync.refresh });
+      onReady({
+        ...engine,
+        save: prepare.current,
+        refresh: sync.refresh,
+        importFiles: (files, at) => importRef.current(files, at),
+      });
     })().catch(async (cause) => {
       if (!disposed) {
         host.dataset.phase = "failed";
@@ -118,17 +110,18 @@ export function BoardSurface({
       })();
     };
   }, [canvasId, onReady]);
-  const importRef = useRef<(files: File[]) => Promise<void>>(async () => {});
+  const importRef = useRef<ImportFiles>(async () => []);
   const [dropHint, setDropHint] = useState(false);
-  const importFiles = async (files: File[]) => {
-    if (!files.length || importingRef.current || !prepare.current) return;
+  const importFiles: ImportFiles = async (files, at) => {
+    if (!files.length || importingRef.current || !prepare.current) return [];
     importingRef.current = true;
     setImporting(true);
     try {
       await prepare.current();
-      await upload.mutateAsync(files);
+      return await upload.mutateAsync({ files, at });
     } catch (cause) {
       setError(String(cause));
+      return [];
     } finally {
       await refresh.current?.();
       importingRef.current = false;
@@ -179,11 +172,7 @@ export function BoardSurface({
           void importFiles(files);
         }}
       />
-      {dropHint && (
-        <div className="sky:pointer-events-none sky:absolute sky:inset-3 sky:z-10 sky:grid sky:place-items-center sky:rounded-lg sky:border-2 sky:border-dashed sky:border-primary sky:bg-primary/5 sky:text-sm sky:text-primary">
-          松开鼠标，导入到画布
-        </div>
-      )}
+      {dropHint && <DropHint />}
       {(error || upload.error) && (
         <div
           role="alert"

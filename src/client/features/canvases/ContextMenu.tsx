@@ -17,21 +17,20 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import type { BoardEngine } from "./board/engine.ts";
+import type { ReadyBoard } from "./BoardSurface.tsx";
 import { hitNode } from "./board/pointer.ts";
+import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
 import { pop } from "./motion.ts";
 
-export function ContextMenu({
-  engine,
-}: {
-  engine?: BoardEngine & { refresh?: () => Promise<void> };
-}) {
+export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
     nodeId?: string;
     at: { x: number; y: number };
+    linkFrom?: string;
   }>();
+  useLinkDrop(engine, setMenu as (menu: LinkMenu) => void);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!engine) return;
@@ -76,76 +75,78 @@ export function ContextMenu({
   const actions =
     !engine || !menu
       ? []
-      : node
-        ? [
-            {
-              label: node.type === "text" ? "编辑文字" : "重命名",
-              icon: Pencil,
-              run: () => {
-                if (node.type === "text") engine.editor.open(node.id);
-                else engine.rename(node.id);
+      : menu.linkFrom
+        ? linkActions(engine, menu as LinkMenu)
+        : node
+          ? [
+              {
+                label: node.type === "text" ? "编辑文字" : "重命名",
+                icon: Pencil,
+                run: () => {
+                  if (node.type === "text") engine.editor.open(node.id);
+                  else engine.rename(node.id);
+                },
               },
-            },
-            { label: "复制", icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
-            { label: "剪切", icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
-            { label: "复制一份", icon: CopyPlus, shortcut: "⌘D", run: engine.commands.duplicate },
-            {
-              label: "复制名称",
-              icon: Type,
-              run: () => navigator.clipboard.writeText(node.name ?? node.id),
-            },
-            ...(node.assetRefs?.primary
-              ? [
-                  {
-                    label: "下载原件",
-                    icon: Download,
-                    run: () => {
-                      const assetId = node.assetRefs?.primary?.assetId;
-                      if (!assetId) return;
-                      const link = document.createElement("a");
-                      link.href = `/sky-canvas/api/assets/${encodeURIComponent(assetId)}/content`;
-                      link.download = node.name ?? "image";
-                      link.click();
+              { label: "复制", icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
+              { label: "剪切", icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
+              { label: "复制一份", icon: CopyPlus, shortcut: "⌘D", run: engine.commands.duplicate },
+              {
+                label: "复制名称",
+                icon: Type,
+                run: () => navigator.clipboard.writeText(node.name ?? node.id),
+              },
+              ...(node.assetRefs?.primary
+                ? [
+                    {
+                      label: "下载原件",
+                      icon: Download,
+                      run: () => {
+                        const assetId = node.assetRefs?.primary?.assetId;
+                        if (!assetId) return;
+                        const link = document.createElement("a");
+                        link.href = `/sky-canvas/api/assets/${encodeURIComponent(assetId)}/content`;
+                        link.download = node.name ?? "image";
+                        link.click();
+                      },
                     },
-                  },
-                ]
-              : []),
-            ...(Number((node.props as Record<string, unknown> | undefined)?.intrinsicWidth) > 0
-              ? [
-                  {
-                    label: "恢复原始比例",
-                    icon: Ratio,
-                    run: () => engine.commands.restoreRatio(node.id),
-                  },
-                ]
-              : []),
-            { label: "删除", icon: Trash2, shortcut: "⌫", run: engine.commands.remove },
-          ]
-        : [
-            {
-              label: "新建便签",
-              icon: StickyNote,
-              shortcut: "N",
-              run: () => engine.commands.addNote(menu.at),
-            },
-            ...(engine.commands.canPaste()
-              ? [
-                  {
-                    label: "粘贴",
-                    icon: ClipboardPaste,
-                    shortcut: "⌘V",
-                    run: engine.commands.paste,
-                  },
-                ]
-              : []),
-            { label: "撤销", icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
-            { label: "重做", icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
-            { label: "整理节点", icon: LayoutGrid, run: engine.commands.tidy },
-            { label: "回到中心", icon: Maximize, shortcut: "Home", run: engine.commands.fit },
-            ...(engine.refresh
-              ? [{ label: "重新加载画布", icon: RefreshCw, run: () => engine.refresh?.() }]
-              : []),
-          ];
+                  ]
+                : []),
+              ...(Number((node.props as Record<string, unknown> | undefined)?.intrinsicWidth) > 0
+                ? [
+                    {
+                      label: "恢复原始比例",
+                      icon: Ratio,
+                      run: () => engine.commands.restoreRatio(node.id),
+                    },
+                  ]
+                : []),
+              { label: "删除", icon: Trash2, shortcut: "⌫", run: engine.commands.remove },
+            ]
+          : [
+              {
+                label: "新建便签",
+                icon: StickyNote,
+                shortcut: "N",
+                run: () => engine.commands.addNote(menu.at),
+              },
+              ...(engine.commands.canPaste()
+                ? [
+                    {
+                      label: "粘贴",
+                      icon: ClipboardPaste,
+                      shortcut: "⌘V",
+                      run: engine.commands.paste,
+                    },
+                  ]
+                : []),
+              { label: "撤销", icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
+              { label: "重做", icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
+              { label: "整理节点", icon: LayoutGrid, run: engine.commands.tidy },
+              { label: "回到中心", icon: Maximize, shortcut: "Home", run: engine.commands.fit },
+              ...(engine.refresh
+                ? [{ label: "重新加载画布", icon: RefreshCw, run: () => engine.refresh?.() }]
+                : []),
+            ];
   return (
     <AnimatePresence>
       {menu && engine && (

@@ -19,6 +19,7 @@ export function createCommands(
   editor: TextEditorController,
   host: HTMLElement,
   rename: (id: string) => void,
+  connections?: { create(source: string, target: string): unknown },
 ) {
   const copy = () => {
     clipboard = board.nodes
@@ -45,7 +46,7 @@ export function createCommands(
     }
     board.selection.set(ids);
   };
-  const addNote = async (at?: { x: number; y: number }) => {
+  const addNote = async (at?: { x: number; y: number }, linkFrom?: string) => {
     const anchor =
       at ?? board.viewport.toWorld({ x: host.clientWidth / 2, y: host.clientHeight / 2 });
     const node = await board.nodes.create({
@@ -56,6 +57,7 @@ export function createCommands(
       height: 160,
       props: { text: "", variant: "note", tone: "yellow", autoFit: true, align: "left" },
     });
+    if (linkFrom && board.nodes.get(linkFrom)) connections?.create(linkFrom, node.id);
     board.selection.set([node.id]);
     editor.open(node.id);
   };

@@ -51,7 +51,13 @@ export function createImportRoutes(database: CanvasDatabase) {
           { name: file.name.slice(0, 255) || "file", mime, kind, ...dimensions },
           bytes,
         );
-        return placeAsset(tx, c.req.param("id"), asset);
+        const coordinate = (name: string) => {
+          const value = Number(form.get(name));
+          return form.has(name) && Number.isFinite(value) && Math.abs(value) <= 10_000_000
+            ? value
+            : undefined;
+        };
+        return placeAsset(tx, c.req.param("id"), asset, { x: coordinate("x"), y: coordinate("y") });
       });
       return node ? c.json({ node }, 201) : c.json({ error: "canvas_not_found" }, 404);
     },

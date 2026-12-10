@@ -64,3 +64,32 @@ test("media content serves correct partial/suffix ranges and rejects unsatisfiab
   expect(assetContent(bytes, "video/mp4", "bytes=3-2").status).toBe(416);
   expect(assetContent(bytes, "video/mp4", "bytes=0-1,4-5").status).toBe(416);
 });
+
+test("import honours a finite release point and ignores a bad one", async () => {
+  database = await createDatabase(":memory:");
+  const app = createApp({ database });
+  const { item } = await (
+    await app.request("/sky-canvas/api/canvases", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    })
+  ).json();
+  const send = async (x: string) => {
+    const body = new FormData();
+    body.set("file", new File(["sample"], "a.md"));
+    body.set("x", x);
+    body.set("y", "-250");
+    const response = await app.request("/sky-canvas/api/canvases/" + item.id + "/import", {
+      method: "POST",
+      body,
+    });
+    return (await response.json()).node;
+  };
+  const near = await send("1200");
+  expect(near.x).toBe(1200);
+  expect(near.y).toBe(-250);
+  const bad = await send("abc");
+  expect(Number.isFinite(bad.x)).toBe(true);
+  expect(bad.x).not.toBe(Number.NaN);
+});
