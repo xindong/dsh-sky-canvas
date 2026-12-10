@@ -31,4 +31,25 @@ export const settings: Record<keyof typeof zh, string> = {
   "settings.wheelHintTrackpad": "Scroll to pan, pinch or ⌘/Ctrl+wheel to zoom",
   "settings.loadFailed": "Could not load settings ({status})",
   "settings.saveFailed": "Could not save settings ({status})",
+  "lang.code": "en",
+  "settings.tabGeneral": "General",
+  "settings.tabSend": "Send",
+  "settings.sendSaved": "Send settings saved",
+  "settings.sendTip":
+    "When you send from the canvas, chat shows only your message; the canvas context is attached automatically for the AI",
+  "settings.stepPrefs": "Your preferences",
+  "settings.stepChat": "Shown in chat",
+  "settings.stepContext": "Attached context",
+  "settings.autoTag": "Auto",
+  "settings.resetDefault": "Reset default",
+  "settings.prefsPlaceholder":
+    "e.g. Reply in English; default generated images to 16:9; preserve existing nodes",
+  "settings.prefsHint": "Appended after the canvas context; leave blank to omit",
+  "settings.chatSummaryHint": "What you type in the composer, plus the selected nodes",
+  "settings.exampleInput": "Brighten this image while keeping the original composition",
+  "settings.contextSummary":
+    "Full data of the selected nodes (position, assets, text) · Your preferences",
+  "settings.contextHint":
+    "Generated from the selected nodes when you send and handed to the AI with your message",
+  "settings.save": "Save",
 };

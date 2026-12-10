@@ -7,6 +7,8 @@ import {
   type SelectionRegistry,
   selectionContext,
 } from "../server/features/conversations/selection.js";
+import { readSend } from "../server/features/settings/settings.routes.js";
+import { resolvePreferences } from "../shared/settings.js";
 
 declare module "@deepseek-ai/dsh-llm" {
   interface MessageSourceMap {
@@ -28,7 +30,14 @@ export function installCanvasContext(
       if (!selection?.nodeIds.length) return decision;
       const doc = await database.write((tx) => loadDocument(tx, selection.canvasId));
       if (!doc || signal.aborted) return decision;
-      const text = selectionContext(selection.canvasId, doc, selection.nodeIds);
+      const preferences = resolvePreferences(selection.locale ?? "zh-CN", await readSend(database));
+      const text = selectionContext(
+        selection.canvasId,
+        doc,
+        selection.nodeIds,
+        undefined,
+        preferences,
+      );
       return {
         ...decision,
         messages: [

@@ -2,11 +2,18 @@ import { zValidator } from "@hono/zod-validator";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { z } from "zod";
-import { cleanGeneral, type GeneralSettings } from "../../../shared/settings.js";
+import {
+  cleanGeneral,
+  cleanSend,
+  type GeneralSettings,
+  MAX_PREFERENCES,
+  type SendSettings,
+} from "../../../shared/settings.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { pluginSettings } from "../../db/schema.js";
 
 const GENERAL_KEY = "general";
+const SEND_KEY = "send";
 const patchSchema = z
   .object({
     general: z
@@ -16,16 +23,29 @@ const patchSchema = z
         wheel: z.enum(["trackpad", "mouse"]).optional(),
         snap: z.enum(["nodes", "grid", "none"]).optional(),
       })
-      .strict(),
+      .strict()
+      .optional(),
+    // null restores the default preferences; an empty string means "attach nothing".
+    send: z
+      .object({ preferences: z.string().max(MAX_PREFERENCES).nullable() })
+      .strict()
+      .optional(),
   })
   .strict();
 
-function parse(raw: string | undefined): GeneralSettings {
+function parseJson(raw: string | undefined): unknown {
   try {
-    return cleanGeneral(raw ? JSON.parse(raw) : {});
+    return raw ? JSON.parse(raw) : {};
   } catch {
     return {};
   }
+}
+type Reader = Pick<CanvasDatabase, "read">;
+export async function readSend(database: Reader): Promise<SendSettings> {
+  const row = await database.read((tx) =>
+    tx.select().from(pluginSettings).where(eq(pluginSettings.key, SEND_KEY)).get(),
+  );
+  return cleanSend(parseJson(row?.value));
 }
 /** Global plugin preferences; absent or corrupt records mean "all defaults". */
 export function createSettingsRoutes(database: CanvasDatabase) {
@@ -34,24 +54,44 @@ export function createSettingsRoutes(database: CanvasDatabase) {
       const row = await database.read((tx) =>
         tx.select().from(pluginSettings).where(eq(pluginSettings.key, GENERAL_KEY)).get(),
       );
-      return c.json({ general: parse(row?.value) });
+      return c.json({
+        general: cleanGeneral(parseJson(row?.value)) as GeneralSettings,
+        send: await readSend(database),
+      });
     })
     .put("/settings", zValidator("json", patchSchema), async (c) => {
-      const { general } = c.req.valid("json");
-      const next = await database.write(async (tx) => {
-        const row = await tx
+      const { general, send } = c.req.valid("json");
+      const result = await database.write(async (tx) => {
+        const save = (key: string, value: string) =>
+          tx
+            .insert(pluginSettings)
+            .values({ key, value })
+            .onConflictDoUpdate({ target: pluginSettings.key, set: { value } });
+        const out: { general: GeneralSettings; send: SendSettings } = { general: {}, send: {} };
+        const general0 = await tx
           .select()
           .from(pluginSettings)
           .where(eq(pluginSettings.key, GENERAL_KEY))
           .get();
-        const merged = cleanGeneral({ ...parse(row?.value), ...general });
-        const value = JSON.stringify(merged);
-        await tx
-          .insert(pluginSettings)
-          .values({ key: GENERAL_KEY, value })
-          .onConflictDoUpdate({ target: pluginSettings.key, set: { value } });
-        return merged;
+        out.general = cleanGeneral({ ...(parseJson(general0?.value) as object), ...general });
+        if (general) await save(GENERAL_KEY, JSON.stringify(out.general));
+        const send0 = await tx
+          .select()
+          .from(pluginSettings)
+          .where(eq(pluginSettings.key, SEND_KEY))
+          .get();
+        out.send = cleanSend(parseJson(send0?.value));
+        if (send) {
+          if (send.preferences === null) {
+            await tx.delete(pluginSettings).where(eq(pluginSettings.key, SEND_KEY));
+            out.send = {};
+          } else {
+            out.send = cleanSend({ preferences: send.preferences });
+            await save(SEND_KEY, JSON.stringify(out.send));
+          }
+        }
+        return out;
       });
-      return c.json({ general: next });
+      return c.json(result);
     });
 }

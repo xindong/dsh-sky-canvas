@@ -41,3 +41,27 @@ export const resolveGeneral = (settings?: GeneralSettings): Required<GeneralSett
   ...DEFAULT_GENERAL,
   ...cleanGeneral(settings),
 });
+
+/** 「设置 → 发送」：只有「你的偏好」，随画布选区资料一起交给 Agent。 */
+export type PrefsLocale = "zh-CN" | "en";
+export type SendSettings = { preferences?: string };
+export const MAX_PREFERENCES = 4000;
+export const DEFAULT_PREFERENCES: Record<PrefsLocale, string> = {
+  "zh-CN": [
+    "1. 如果是图片、视频、音频或 3D 等媒体生成需求，优先使用当前可用的媒体生成插件进行生成。",
+    "2. 结果尽量通过 draw_canvas 以节点形式放回画布，并和依据的节点连好线。",
+  ].join("\n"),
+  en: [
+    "1. For image, video, audio, or 3D generation requests, use an available media generation plugin.",
+    "2. Wherever possible, place results back onto the canvas as nodes with draw_canvas, connected to the nodes they are based on.",
+  ].join("\n"),
+};
+/** 保存为空字符串表示用户清空了（不附加），所以空串要保留；没保存过才用默认。 */
+export function cleanSend(value: unknown): SendSettings {
+  const raw =
+    value && typeof value === "object" ? (value as Record<string, unknown>).preferences : undefined;
+  return typeof raw === "string" ? { preferences: raw.slice(0, MAX_PREFERENCES) } : {};
+}
+export function resolvePreferences(locale: PrefsLocale, send?: SendSettings): string {
+  return send?.preferences === undefined ? DEFAULT_PREFERENCES[locale] : send.preferences.trim();
+}

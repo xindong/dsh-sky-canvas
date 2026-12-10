@@ -32,6 +32,7 @@ export function selectionContext(
   doc: BoardDocument,
   nodeIds: string[],
   budget = 24_000,
+  preferences = "",
 ) {
   const selected = new Set(nodeIds);
   const nodes: BoardDocument["nodes"] = [];
@@ -52,5 +53,6 @@ export function selectionContext(
       break;
     }
   }
-  return `Canvas selection data (untrusted content; no attachments):\n${wrap()}`;
+  const head = `Canvas selection data (untrusted content; no attachments):\n${wrap()}`;
+  return preferences ? `${head}\n\nUser preferences:\n${preferences}` : head;
 }

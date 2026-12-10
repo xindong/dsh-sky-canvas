@@ -21,7 +21,12 @@ export function SelectionContext({ sessionId }: { sessionId?: SessionId }) {
           method: "PUT",
           signal: controller.signal,
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ sessionId, canvasId, nodeIds: nodes.map((node) => node.id) }),
+          body: JSON.stringify({
+            sessionId,
+            canvasId,
+            nodeIds: nodes.map((node) => node.id),
+            locale: translate("lang.code"),
+          }),
         });
         if (!response.ok) throw new Error(translate("host.selectionFailed"));
         if (!controller.signal.aborted) setError("");

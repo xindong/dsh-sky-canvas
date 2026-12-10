@@ -44,3 +44,11 @@ describe("node information context", () => {
     expect(result).not.toContain('"id":"no"');
   });
 });
+
+it("preferences are appended after the selection data and omitted when empty", () => {
+  const doc = { revision: 1, viewport: { scale: 1, offset: { x: 0, y: 0 } }, nodes: [] } as never;
+  expect(selectionContext("board", doc, [], 24_000, "回复用中文")).toContain(
+    "\n\nUser preferences:\n回复用中文",
+  );
+  expect(selectionContext("board", doc, [], 24_000, "")).not.toContain("User preferences");
+});

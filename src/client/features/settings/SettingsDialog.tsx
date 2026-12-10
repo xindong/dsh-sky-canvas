@@ -18,6 +18,7 @@ import { useEffect, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { pop, quick } from "../canvases/motion.ts";
 import { General } from "./GeneralSection.tsx";
+import { SendSection } from "./SendSection.tsx";
 import { useSettings } from "./store.ts";
 
 const closeSettings = () => useSettings.getState().setOpen(false);
@@ -25,6 +26,7 @@ export function SettingsDialog() {
   const t = useT();
   const close = closeSettings;
   const open = useSettings((state) => state.open);
+  const [tab, setTab] = useState<"general" | "send">("general");
   useEffect(() => {
     if (!open) return;
     const key = (event: KeyboardEvent) => event.key === "Escape" && closeSettings();
@@ -64,7 +66,21 @@ export function SettingsDialog() {
                 <X size={15} />
               </button>
             </header>
-            <General />
+            <div role="tablist" className="sky:flex sky:gap-1 sky:px-4 sky:pt-2">
+              {(["general", "send"] as const).map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === id}
+                  onClick={() => setTab(id)}
+                  className="sky:h-7 sky:px-2.5 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-xs sky:text-secondary sky:cursor-pointer sky:hover:bg-muted sky:aria-selected:bg-muted sky:aria-selected:text-foreground sky:aria-selected:font-medium"
+                >
+                  {t(id === "general" ? "settings.tabGeneral" : "settings.tabSend")}
+                </button>
+              ))}
+            </div>
+            {tab === "general" ? <General /> : <SendSection onDone={close} />}
           </motion.div>
         </motion.div>
       )}
