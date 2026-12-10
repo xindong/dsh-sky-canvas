@@ -62,7 +62,7 @@ export function createApp({
       createPlaybookRoutes(playbooks?.store ?? new PlaybookStore(database), playbooks?.sync),
     )
     .route("/", createDocumentRoutes(database))
-    .route("/", createEventRoutes(hub))
+    .route("/", createEventRoutes(hub, commands))
     .route("/", createSelectionRoutes(selections))
     .route("/", createWorkbenchRoutes(commands));
 }

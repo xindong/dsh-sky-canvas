@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { type ClientEvent, EventsClient, type SourceLike, TIMING } from "./events.ts";
+import { type ClientEvent, EventsClient, PAGE_ID, type SourceLike, TIMING } from "./events.ts";
 
 class FakeSource implements SourceLike {
   closed = false;
@@ -20,11 +20,13 @@ class FakeSource implements SourceLike {
 
 function harness() {
   const sources: FakeSource[] = [];
+  const urls: string[] = [];
   let now = 0;
   let timers: Array<{ at: number; run: () => void; id: number }> = [];
   let next = 0;
   const client = new EventsClient({
-    open: () => {
+    open: (url) => {
+      urls.push(url);
       const source = new FakeSource();
       sources.push(source);
       return source;
@@ -49,7 +51,14 @@ function harness() {
     now = until;
   };
   const seen: ClientEvent[] = [];
-  return { client, sources, advance, seen, listen: () => client.subscribe((e) => seen.push(e)) };
+  return {
+    client,
+    sources,
+    urls,
+    advance,
+    seen,
+    listen: () => client.subscribe((e) => seen.push(e)),
+  };
 }
 
 test("ready makes it live; pings are swallowed; garbage and unknown shapes are ignored", () => {
@@ -119,4 +128,14 @@ test("listeners share one connection", () => {
   expect(sources[0]?.closed).toBe(false);
   b();
   expect(sources[0]?.closed).toBe(true);
+});
+
+test("the stream names this page, and addressed commands reach listeners", () => {
+  const { urls, sources, seen, listen } = harness();
+  listen();
+  expect(urls[0]).toBe(`/sky-canvas/api/events?clientId=${PAGE_ID}`);
+  const command = { type: "command", id: crypto.randomUUID(), canvasId: "b" };
+  sources[0]?.send("ready", { type: "ready", importing: {} });
+  sources[0]?.send("command", command);
+  expect(seen.at(-1)).toEqual(command as ClientEvent);
 });

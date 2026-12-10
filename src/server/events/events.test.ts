@@ -5,6 +5,7 @@ import * as schema from "../db/schema.js";
 import { canvases } from "../db/schema.js";
 import { ImportTracker } from "../features/canvases/importing.js";
 import { createEventRoutes, MAX_STREAMS } from "../features/events/events.routes.js";
+import { WorkbenchCommands } from "../features/workbench/commands.js";
 import { EventHub } from "./hub.js";
 import { TABLE_TOPICS, topicsOf } from "./topics.js";
 
@@ -57,7 +58,7 @@ test("stream: ready carries import state, events parse against the schema, close
   const imports = new ImportTracker();
   imports.begin("busy");
   const hub = new EventHub(database, imports);
-  const response = await createEventRoutes(hub).request("/events");
+  const response = await createEventRoutes(hub, new WorkbenchCommands()).request("/events");
   expect(response.headers.get("content-type")).toContain("text/event-stream");
   expect(response.headers.get("x-accel-buffering")).toBe("no");
   const reader = response.body?.getReader();
@@ -88,7 +89,7 @@ test("stream: ready carries import state, events parse against the schema, close
 test("stream: refuses new connections beyond the cap and after close", async () => {
   database = await createDatabase(":memory:");
   const hub = new EventHub(database, new ImportTracker());
-  const routes = createEventRoutes(hub);
+  const routes = createEventRoutes(hub, new WorkbenchCommands());
   const opened = [];
   for (let i = 0; i < MAX_STREAMS; i++) opened.push(await routes.request("/events"));
   await Bun.sleep(20);

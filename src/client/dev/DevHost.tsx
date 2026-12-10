@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { createPortal } from "react-dom";
 import { ChatOutlet } from "../features/conversations/outlet.ts";
 import { SelectionContext } from "../features/conversations/SelectionContext.tsx";
+import { HostCommands } from "../features/workbench/HostCommands.tsx";
 import type { WorkbenchProps } from "../features/workbench/host.ts";
 import { Workbench } from "../features/workbench/Workbench.tsx";
 import { translate } from "../i18n/index.ts";
@@ -25,6 +26,15 @@ const props = {
   t: translate,
 } as unknown as WorkbenchProps;
 
+const useSessions = (() => SESSION_ID) as never;
+// The shell overlay normally supplies the rest of HostCommands' props; the dev host has none.
+const Commands = HostCommands as unknown as (p: { useSessions: never; open(): void }) => null;
+
 export function DevHost() {
-  return <Workbench {...props} />;
+  return (
+    <>
+      <Commands useSessions={useSessions} open={() => {}} />
+      <Workbench {...props} />
+    </>
+  );
 }

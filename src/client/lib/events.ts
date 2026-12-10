@@ -1,4 +1,9 @@
-import { EVENTS_PATH, type ServerEvent, serverEventSchema } from "../../shared/events.ts";
+import {
+  CLIENT_PARAM,
+  EVENTS_PATH,
+  type ServerEvent,
+  serverEventSchema,
+} from "../../shared/events.ts";
 
 /** live = `ready` received and the stream is breathing; down = degrade to polling. */
 export type EventsStatus = "connecting" | "live" | "down";
@@ -15,7 +20,16 @@ export interface EventsDeps {
   clearTimeout(handle: unknown): void;
 }
 export const TIMING = { connect: 8_000, silence: 45_000, retryMin: 1_000, retryMax: 30_000 };
-const NAMES = ["ready", "changed", "importing", "ping"] as const;
+const NAMES = ["ready", "changed", "importing", "command", "ping"] as const;
+/** Names this page to the server for the life of the page: its stream is its presence. */
+export const PAGE_ID = pageId();
+function pageId() {
+  // No Web Crypto in some embedded/test runtimes: any v4-shaped id works for naming a page.
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return "xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx".replace(/x/g, () =>
+    Math.floor(Math.random() * 16).toString(16),
+  );
+}
 
 /**
  * The panel's end of the event stream (contract: docs/events.md). One shared connection,
@@ -44,7 +58,7 @@ export class EventsClient {
   }
   private connect() {
     this.deps.clearTimeout(this.retryTimer);
-    const source = this.deps.open(EVENTS_PATH);
+    const source = this.deps.open(`${EVENTS_PATH}?${CLIENT_PARAM}=${PAGE_ID}`);
     if (!source) return this.setStatus("down"); // no EventSource here (tests, old webview): poll only
     this.source = source;
     this.setStatus("connecting");

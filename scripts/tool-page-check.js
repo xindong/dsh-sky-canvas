@@ -1,5 +1,6 @@
 /** Exercise the real shell command consumer without sending a model message.
- * Delivery is injected into this owned tab's poll response; backend queue/Tool execution is covered separately.
+ * Delivery is injected into this owned tab's poll response, so it only exercises the polling fallback
+ * (the page polls while its event stream is down; with a live stream commands arrive as `command` events); backend queue/Tool execution is covered separately.
  */
 export async function verifyToolBridge() {
   const checks = [];

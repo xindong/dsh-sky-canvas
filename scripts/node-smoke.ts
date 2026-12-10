@@ -7,6 +7,10 @@ const { createDatabase } = await import(
 const { createApp } = await import(
   new URL(`${process.argv[2] ?? "../dist"}/server/index.js`, import.meta.url).href
 );
+const { WorkbenchCommands } = await import(
+  new URL(`${process.argv[2] ?? "../dist"}/server/features/workbench/commands.js`, import.meta.url)
+    .href
+);
 const plugin = await import(
   new URL(`${process.argv[2] ?? "../dist"}/plugin/index.js`, import.meta.url).href
 );
@@ -15,7 +19,8 @@ assert.ok(plugin.inject.includes("webServer"));
 const database = await createDatabase(":memory:");
 try {
   assert.equal(database.runtime, "node");
-  const app = createApp({ database });
+  const commands = new WorkbenchCommands();
+  const app = createApp({ database, commands });
   const response = await app.request("/sky-canvas/api/canvases", {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -101,6 +106,29 @@ try {
   await until("event: changed");
   assert.match(received, /"topics":\["canvases"/);
   await reader.cancel();
+  // A named page: the stream is its presence and its command inbox (open_canvas).
+  const page = crypto.randomUUID();
+  const named = await fetch(`http://127.0.0.1:${port}/sky-canvas/api/events?clientId=${page}`);
+  const namedReader = (named.body as ReadableStream<Uint8Array>).getReader();
+  received = "";
+  const untilNamed = async (needle: string) => {
+    const deadline = Date.now() + 3000;
+    while (!received.includes(needle)) {
+      assert.ok(Date.now() < deadline, `SSE never delivered ${needle}: ${received}`);
+      const { value, done } = await namedReader.read();
+      assert.ok(!done, `SSE ended before ${needle}`);
+      received += new TextDecoder().decode(value);
+    }
+  };
+  await untilNamed("event: ready");
+  commands.report(page, "s", "board");
+  const opening = commands.open(commands.target("s").clientId, "next");
+  await untilNamed("event: command");
+  assert.match(received, /"canvasId":"next"/);
+  const id = /"id":"([0-9a-f-]{36})"/.exec(received)?.[1] as string;
+  assert.equal(commands.acknowledge(page, id), true);
+  await opening;
+  await namedReader.cancel();
   await new Promise<void>((resolve) => server.close(() => resolve()));
   console.log("Node SSE events passed");
   console.log("Node canvas import + tidy + playbook tools passed");
