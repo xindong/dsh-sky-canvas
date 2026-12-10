@@ -9,13 +9,13 @@ import { inspectFiles } from "../server/features/canvases/files.js";
 import type { ImportTracker } from "../server/features/canvases/importing.js";
 import type { SelectionRegistry } from "../server/features/conversations/selection.js";
 import { jsonOutput, jsonValue } from "./playbook-tools.js";
+import { readProperties, writeProperties } from "./tool-schema.js";
 
 const canvasId = {
   type: "string",
-  description: "画布 ID；省略取当前会话在线页面的画布（不将画布绑定会话）。",
+  description:
+    "画布 ID；省略则用当前会话在线页面正显示的画布。不确定时先 inspect_canvas type:canvases。",
 } as const;
-const ids = { type: "array", items: { type: "string" } } as const;
-const objects = { type: "array", items: { type: "object", additionalProperties: true } } as const;
 export function installCanvasTools(
   ctx: Context,
   database: CanvasDatabase,
@@ -28,26 +28,15 @@ export function installCanvasTools(
       name: "inspect_canvas",
       environment: "independent",
       description:
-        "只读查看画布。map 紧凑关系图；nodes 节点详情；assets 素材信息；canvases 全部画布；files 按节点 ids 取只读原件本机路径，文本附正文。页面支持多格式预览，本工具不发送二进制附件或封面附件。",
-      parameters: {
-        canvas_id: canvasId,
-        type: {
-          type: "string",
-          enum: ["map", "nodes", "assets", "canvases", "files"],
-          required: true,
-        },
-        ids,
-        types: ids,
-        kinds: ids,
-        fields: ids,
-        focus: ids,
-        area: { type: "object", additionalProperties: true },
-        limit: { type: "integer" },
-        cursor: { type: "string" },
-        budget: { type: "integer" },
-      },
+        "只读查看画布，绝不改动。先用 type:map 看整板（节点 id、类型、坐标、连线、可落点）；要某些节点的详情用 nodes 加 ids/types；要原件的本机路径或文本正文用 files 加 ids；素材尺寸/时长用 assets；不知道画布 id 时用 canvases。用户选中的节点已随消息附上，够用时不必重读。本工具不返回二进制附件，页面自带多格式预览。",
+      parameters: readProperties(canvasId),
       output: jsonOutput,
-      async execute({ canvas_id, ...input }, exec) {
+      async execute(args, exec) {
+        const { canvas_id, ...input } = args as {
+          canvas_id?: string;
+          type?: string;
+          [key: string]: unknown;
+        };
         exec.signal.throwIfAborted();
         const current = selections.get(exec.agent?.session.id ?? "")?.canvasId;
         if (input.type === "canvases") return jsonValue(await listCanvases(database, current));
@@ -67,17 +56,15 @@ export function installCanvasTools(
       name: "draw_canvas",
       environment: "independent",
       description:
-        "原子创建/修改/删除节点与连线或 tidy 整理。便签 text 正文用 content；文档 markdown/html/text-file；媒体 image/video/audio/model/file。node.source 支持 {type:content,content}、{type:url,url}、{type:file,path}，path 为当前本地会话工作目录内文件。省略 x/y 自动避让，near 贴节点旁，connections 为 {from,to}。update.edits 局部改字；delete.connections 按起终点删线。改媒体应新建并连线保留原件。不会自动打开页面，不发送附件。",
-      parameters: {
-        canvas_id: canvasId,
-        type: { type: "string", enum: ["create", "update", "delete", "tidy"], required: true },
-        nodes: objects,
-        connections: objects,
-        nodeIds: ids,
-        connectionIds: ids,
-      },
+        "在画布上创建、更新、删除节点与连线，或一键整理布局；一次调用原子生效，要么全成要么全不改。create/update/delete/tidy 分开调用。选型：便签/标注用 text（正文放 content）；文档 markdown；自包含网页 html；代码/纯文本 text-file；PDF/Office 等 file；媒体 image/video/audio/model（用 source.url 或工作目录文件 path 导入）。不用算坐标：省略 x/y 自动避让，near 贴在某节点旁，connections 填「依据 → 结果」，同批新节点用 ref 互相引用。改图片/视频/3D 时新建节点并从原件连线，不覆盖原件；局部改文字用 update 的 edits。写入不会自动打开页面，用户要看时再调 open_canvas。",
+      parameters: writeProperties(canvasId),
       output: jsonOutput,
-      async execute({ canvas_id, ...input }, exec) {
+      async execute(args, exec) {
+        const { canvas_id, ...input } = args as {
+          canvas_id?: string;
+          type?: string;
+          [key: string]: unknown;
+        };
         const id = canvas_id ?? selections.get(exec.agent?.session.id ?? "")?.canvasId;
         if (!id) throw new Error("请传 canvas_id；用 inspect_canvas type:canvases 查询画布");
         const cwd =

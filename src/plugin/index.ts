@@ -2,7 +2,6 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import type { Context } from "@deepseek-ai/cordis";
 import type {} from "@deepseek-ai/dsh-host-webserver";
-import { defineTool } from "@deepseek-ai/dsh-tools";
 import z from "@deepseek-ai/schemastery";
 import { getRequestListener } from "@hono/node-server";
 import { createDatabase } from "../server/db/index.ts";
@@ -66,44 +65,5 @@ export function apply(ctx: Context, config: Config) {
     });
     yield disposeRoute;
     for (const dispose of installPreviewStatic(ctx)) yield dispose;
-    const disposeTool = ctx.tools.register(
-      defineTool({
-        name: "sky_canvas_list",
-        environment: "independent",
-        description:
-          "List local canvases independently of conversation sessions. This tool is read-only.",
-        parameters: {},
-        output: {
-          schema: {
-            type: "object",
-            additionalProperties: false,
-            properties: {
-              items: {
-                type: "array",
-                required: true,
-                items: {
-                  type: "object",
-                  additionalProperties: false,
-                  properties: {
-                    id: { type: "string", required: true },
-                    name: { type: "string", required: true },
-                    createdAt: { type: "string", required: true },
-                    updatedAt: { type: "string", required: true },
-                  },
-                },
-              },
-            },
-          },
-          render: (_args, value) => [{ type: "text", text: JSON.stringify(value) }],
-        },
-        async execute(_args, exec) {
-          exec.signal.throwIfAborted();
-          const response = await app.request("/sky-canvas/api/canvases");
-          if (!response.ok) throw new Error("Cannot list canvases");
-          return response.json();
-        },
-      }),
-    );
-    yield disposeTool;
-  }, "sky-canvas: database, authenticated route and tool");
+  }, "sky-canvas: database, authenticated route and tools");
 }

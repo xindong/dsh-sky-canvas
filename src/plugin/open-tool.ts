@@ -15,8 +15,19 @@ export function installOpenTool(
       name: "open_canvas",
       environment: "independent",
       description:
-        "仅在用户明确要求打开、查看或新建画布时调用。不要在读写后自动打开。canvas_id 打开已有画布；create_name 新建并打开；省略时打开当前页面画布。画布与会话独立。需当前会话的 DSH 页面在线，工具等待真实页面确认。",
-      parameters: { canvas_id: { type: "string" }, create_name: { type: "string" } },
+        "打开或切换到一张画布，让用户在页面上看到它。仅在用户明确要求打开、查看或新建画布时调用；读写画布后不要自动打开。canvas_id 打开已有画布，create_name 新建并打开（二者不可同传），都省略则打开当前画布。需要当前会话的 DSH 页面在线，工具会等页面确认；页面离线或超时会报错，如实告诉用户即可。",
+      parameters: {
+        canvas_id: {
+          type: "string",
+          description:
+            "要打开的已有画布 ID；用 inspect_canvas type:canvases 查询。不可与 create_name 同传。",
+        },
+        create_name: {
+          type: "string",
+          description:
+            "新建画布的名称（≤60 字符），重名会自动顺延；新建后立即打开。不可与 canvas_id 同传。",
+        },
+      },
       output: jsonOutput,
       async execute(raw, exec) {
         const input = openCanvasSchema.parse(raw);
