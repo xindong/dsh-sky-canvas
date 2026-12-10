@@ -93,3 +93,46 @@ test("import honours a finite release point and ignores a bad one", async () => 
   expect(Number.isFinite(bad.x)).toBe(true);
   expect(bad.x).not.toBe(Number.NaN);
 });
+
+test("images are classified by their bytes: a mislabelled JPEG is a JPEG, undrawable pictures become file cards", async () => {
+  database = await createDatabase(":memory:");
+  const app = createApp({ database });
+  const { item } = await (
+    await app.request("/sky-canvas/api/canvases", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+    })
+  ).json();
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=",
+    "base64",
+  );
+  // A minimal JPEG with a 2x3 frame: SOI, JFIF APP0, SOF0, EOI.
+  const jpeg = Buffer.from(
+    "ffd8ffe000104a46494600010100000100010000ffc0001108000300020301110002110003110 0ffd9".replace(
+      " ",
+      "",
+    ),
+    "hex",
+  );
+  const send = async (name: string, type: string, bytes: Buffer) => {
+    const body = new FormData();
+    body.set("file", new File([Uint8Array.from(bytes)], name, { type }));
+    const response = await app.request(`/sky-canvas/api/canvases/${item.id}/import`, {
+      method: "POST",
+      body,
+    });
+    expect(response.status).toBe(201);
+    return (await response.json()).node;
+  };
+  expect((await send("real.png", "image/png", png)).type).toBe("image");
+  const mislabelled = await send("photo..png", "image/png", jpeg);
+  expect(mislabelled.type).toBe("image");
+  expect(mislabelled.props.mimeType).toBe("image/jpeg");
+  const psd = await send("layers.psd", "image/vnd.adobe.photoshop", Buffer.from("8BPS\0\x01rest"));
+  expect(psd.type).toBe("file");
+  const damaged = await send("broken.png", "image/png", Buffer.from("not really a png"));
+  expect(damaged.type).toBe("file");
+  expect(damaged.name).toBe("broken.png");
+});

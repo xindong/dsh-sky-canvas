@@ -11,10 +11,10 @@ import {
 } from "../../../shared/schemas/asset.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { assetItems, canvasImages } from "../../db/schema.js";
-import { matchesImageMime } from "../images/image-upload.js";
 import { assetCatalog } from "./catalog.js";
 import { assetContent } from "./content.js";
 import { placeAsset } from "./placement.js";
+import { sniffImage } from "./sniff.js";
 import { assetMetadata, collectObjects, readAsset, registerAsset } from "./storage.js";
 
 export function createAssetRoutes(database: CanvasDatabase) {
@@ -42,9 +42,21 @@ export function createAssetRoutes(database: CanvasDatabase) {
       });
       if (!input.success) return c.json({ error: "invalid_asset" }, 400);
       const bytes = Buffer.from(await file.arrayBuffer());
-      if (input.data.kind === "image" && !matchesImageMime(bytes, input.data.mime))
-        return c.json({ error: "unsupported_image" }, 415);
-      const row = await database.write((tx) => registerAsset(tx, input.data, bytes));
+      // Same rule as import: the bytes decide. A mislabelled picture keeps its real type;
+      // one the canvas cannot draw (PSD, TIFF, damaged) is stored as a file, not refused.
+      let asset = input.data;
+      if (asset.kind === "image") {
+        const sniffed = sniffImage(bytes);
+        asset = sniffed
+          ? {
+              ...asset,
+              mime: sniffed.mime,
+              width: asset.width ?? sniffed.width,
+              height: asset.height ?? sniffed.height,
+            }
+          : { ...asset, kind: "file" };
+      }
+      const row = await database.write((tx) => registerAsset(tx, asset, bytes));
       return c.json({ item: assetMetadata(row) }, 201);
     })
     .get("/assets/:id/content", async (c) => {

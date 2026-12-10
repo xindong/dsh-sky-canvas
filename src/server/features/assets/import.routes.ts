@@ -1,12 +1,12 @@
 import { Buffer } from "node:buffer";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { imageSize } from "image-size";
 import { fileFormat } from "../../../shared/asset-format.js";
 import { MAX_ASSET_BYTES } from "../../../shared/schemas/asset.schema.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { loadDocument } from "../canvases/documents.js";
 import { placeAsset } from "./placement.js";
+import { sniffImage } from "./sniff.js";
 import { registerAsset } from "./storage.js";
 
 /** One file, asset record and node are committed together; decoding happens outside the write queue. */
@@ -24,25 +24,16 @@ export function createImportRoutes(database: CanvasDatabase) {
       const file = form.get("file");
       if (!(file instanceof File) || file.size > MAX_ASSET_BYTES)
         return c.json({ error: "invalid_file" }, 400);
-      const { kind, mime } = fileFormat(file.name, file.type);
+      let { kind, mime } = fileFormat(file.name, file.type);
       const bytes = Buffer.from(await file.arrayBuffer());
-      let dimensions: { width?: number; height?: number } = {};
+      const dimensions: { width?: number; height?: number } = {};
       if (kind === "image") {
-        try {
-          const size = imageSize(bytes);
-          const supported = ["png", "jpg", "gif", "webp", "avif", "bmp"];
-          const actual = size.type === "jpg" ? "image/jpeg" : "image/" + size.type;
-          if (
-            !supported.includes(size.type ?? "") ||
-            mime !== actual ||
-            !size.width ||
-            !size.height
-          )
-            return c.json({ error: "unsupported_image" }, 415);
-          dimensions = { width: size.width, height: size.height };
-        } catch {
-          return c.json({ error: "unsupported_image" }, 415);
-        }
+        // The bytes decide, not the name or the browser's MIME: a ".png" that is really a JPEG
+        // is a JPEG; a PSD, TIFF or damaged picture is not something the canvas can draw, so it
+        // becomes a file card (downloadable, nothing lost) instead of failing the import.
+        const sniffed = sniffImage(bytes);
+        if (sniffed) ({ width: dimensions.width, height: dimensions.height, mime } = sniffed);
+        else kind = "file";
       }
       const node = await database.write(async (tx) => {
         if (!(await loadDocument(tx, c.req.param("id")))) return null;

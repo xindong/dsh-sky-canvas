@@ -80,14 +80,13 @@ test("document kind is explicit even without an extension or a useful MIME", asy
   const { item } = await response.json();
   expect(item.kind).toBe("markdown");
   expect(await (await app.request(item.url)).text()).toBe("# 内容");
-  expect(
-    (
-      await app.request(`${prefix}/assets`, {
-        method: "POST",
-        body: form("fake.png", "image", Buffer.from("not an image")),
-      })
-    ).status,
-  ).toBe(415);
+  // Undrawable "images" are kept as files (downloadable, nothing lost), not refused.
+  const fake = await app.request(`${prefix}/assets`, {
+    method: "POST",
+    body: form("fake.png", "image", Buffer.from("not an image")),
+  });
+  expect(fake.status).toBe(201);
+  expect((await fake.json()).item.kind).toBe("file");
 });
 
 test("the image-only DSH database adopts original bytes and IDs once and retains them after canvas deletion", async () => {

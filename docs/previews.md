@@ -15,6 +15,10 @@
 
 文件卡片折角、扩展名药丸、大小与类别、音频遮罩和选中浮条对照 Cindy；翻页只更新当前页，不污染撤销历史，切页保留旧图直到新图就绪。页数/时长持久化到节点。播放位置与暂停帧通过原版同类控制器管理，销毁时停止播放并释放资源。
 
+## 导入时的格式判定
+
+按**字节内容**判定图片，不信文件名和浏览器给的 MIME（`server/features/assets/sniff.ts`，导入与素材面板上传共用）：扩展名是 `.png` 实际是 JPEG 的，按 JPEG 入库；PSD、TIFF、损坏的图片等浏览器画不出来的，作为文件卡片入库（可下载，不丢数据），而不是返回 415 让整个文件导入失败。可画的图片类型：PNG、JPEG、GIF、WebP、AVIF、BMP。
+
 ## 实现位置
 
 - client/features/previews/renderers：格式渲染器和纯分页辅助函数，每文件不超过 200 行。图片使用同源 Worker/Pica；PDF runtime/worker、CMaps/字体从包内 owner 鉴权静态路由加载。
