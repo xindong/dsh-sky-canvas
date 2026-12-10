@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import type { PlaybookDraft } from "./queries.ts";
 
 const field =
@@ -14,6 +15,7 @@ export function PlaybookEditor({
   onSave: (draft: Required<PlaybookDraft>) => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   const [draft, setDraft] = useState(initial);
   const set = (key: keyof PlaybookDraft) => (value: string) => setDraft({ ...draft, [key]: value });
   const row = (label: string, key: keyof PlaybookDraft, rows = 1) => (
@@ -38,18 +40,18 @@ export function PlaybookEditor({
   );
   return (
     <div className="sky:flex sky:flex-col sky:gap-3 sky:p-4 sky:overflow-y-auto">
-      {row("名称", "name")}
-      {row("简介", "description")}
-      {row("何时使用", "whenToUse")}
-      {row("关键词（逗号分隔）", "keywords")}
-      {row("正文", "body", 12)}
+      {row(t("pb.fieldName"), "name")}
+      {row(t("pb.fieldDescription"), "description")}
+      {row(t("pb.fieldWhen"), "whenToUse")}
+      {row(t("pb.fieldKeywords"), "keywords")}
+      {row(t("pb.fieldBody"), "body", 12)}
       <div className="sky:flex sky:justify-end sky:gap-2">
         <button
           type="button"
           onClick={onCancel}
           className="sky:h-7 sky:px-3 sky:rounded-[5px] sky:border-0 sky:bg-transparent sky:text-xs sky:text-foreground sky:cursor-pointer sky:hover:bg-muted"
         >
-          取消
+          {t("pb.cancel")}
         </button>
         <button
           type="button"
@@ -57,7 +59,7 @@ export function PlaybookEditor({
           onClick={() => onSave(draft)}
           className="sky:h-7 sky:px-3 sky:rounded-[5px] sky:border-0 sky:bg-primary sky:text-xs sky:text-primary-foreground sky:cursor-pointer sky:disabled:opacity-40"
         >
-          {saving ? "保存中…" : "保存"}
+          {saving ? t("pb.saving") : t("pb.save")}
         </button>
       </div>
     </div>

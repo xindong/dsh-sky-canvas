@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { type GeneralSettings, resolveGeneral } from "../../../shared/settings.ts";
+import { translate } from "../../i18n/index.ts";
 import { api } from "../../lib/api.ts";
 
 const LOCAL = "sky-canvas:general";
@@ -44,7 +45,7 @@ export function useSettingsSync() {
     queryKey: ["sky-canvas", "settings"],
     queryFn: async () => {
       const res = await api["sky-canvas"].api.settings.$get();
-      if (!res.ok) throw new Error(`无法读取设置（${res.status}）`);
+      if (!res.ok) throw new Error(translate("settings.loadFailed", { status: res.status }));
       return res.json();
     },
   });
@@ -57,7 +58,7 @@ export async function saveGeneral(patch: GeneralSettings) {
   useSettings.getState().setGeneral({ ...previous, ...patch });
   try {
     const res = await api["sky-canvas"].api.settings.$put({ json: { general: patch } });
-    if (!res.ok) throw new Error(`设置保存失败（${res.status}）`);
+    if (!res.ok) throw new Error(translate("settings.saveFailed", { status: res.status }));
     useSettings.getState().setGeneral((await res.json()).general);
   } catch (cause) {
     useSettings.getState().setGeneral(previous);

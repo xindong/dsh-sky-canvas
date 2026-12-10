@@ -1,12 +1,13 @@
 import { Library, Search, Upload, X } from "lucide-react";
+import { useT } from "../../i18n/index.ts";
 import { iconButton } from "./styles.ts";
 
 export type Tab = "all" | "used" | "unused";
-const tabs: Array<[Tab, string]> = [
-  ["all", "全部"],
-  ["used", "使用中"],
-  ["unused", "未使用"],
-];
+const tabs = [
+  ["all", "assets.tabAll"],
+  ["used", "assets.tabUsed"],
+  ["unused", "assets.tabUnused"],
+] as const;
 const bytes = (n: number) =>
   n > 1 << 30
     ? `${(n / (1 << 30)).toFixed(1)} GB`
@@ -34,22 +35,23 @@ export function AssetToolbar({
   onImport: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <>
       <header className="sky:flex sky:items-center sky:gap-2 sky:h-11 sky:px-3 sky:border-b sky:border-border">
         <Library size={14} />
-        <span className="sky:text-[13px] sky:font-medium">素材</span>
+        <span className="sky:text-[13px] sky:font-medium">{t("assets.title")}</span>
         <span className="sky:flex-1 sky:text-xs sky:text-secondary">
-          {count} 个 · {bytes(totalBytes)}
+          {t("assets.summary", { count, size: bytes(totalBytes) })}
         </span>
         <button type="button" className={iconButton} disabled={busy} onClick={() => onImport()}>
           <Upload size={13} />
-          导入
+          {t("assets.import")}
         </button>
         <button
           type="button"
-          aria-label="关闭"
-          title="关闭"
+          aria-label={t("common.close")}
+          title={t("common.close")}
           className={`${iconButton} sky:w-7 sky:justify-center sky:p-0`}
           onClick={onClose}
         >
@@ -57,7 +59,7 @@ export function AssetToolbar({
         </button>
       </header>
       <div className="sky:flex sky:items-center sky:gap-2 sky:px-3 sky:py-2">
-        {tabs.map(([id, label]) => (
+        {tabs.map(([id, labelKey]) => (
           <button
             key={id}
             type="button"
@@ -65,7 +67,7 @@ export function AssetToolbar({
             onClick={() => onTab(id)}
             className={`${iconButton} sky:aria-pressed:bg-muted sky:aria-pressed:font-medium`}
           >
-            {label}
+            {t(labelKey)}
           </button>
         ))}
         <label className="sky:ml-auto sky:flex sky:items-center sky:gap-1.5 sky:h-7 sky:px-2 sky:rounded-[5px] sky:border sky:border-border sky:text-secondary">
@@ -73,8 +75,8 @@ export function AssetToolbar({
           <input
             value={text}
             onChange={(e) => onText(e.target.value)}
-            placeholder="搜索素材"
-            aria-label="搜索素材"
+            placeholder={t("assets.search")}
+            aria-label={t("assets.search")}
             className="sky:w-36 sky:bg-transparent sky:border-0 sky:outline-none sky:text-xs sky:text-foreground"
           />
         </label>

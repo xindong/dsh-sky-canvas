@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useT } from "../../i18n/index.ts";
 import type { PlaybookItem } from "./queries.ts";
 
 export function PlaybookList({
@@ -20,6 +21,7 @@ export function PlaybookList({
   onPage: (page: number) => void;
   onSelect: (id: string) => void;
 }) {
+  const t = useT();
   const step =
     "sky:grid sky:size-6 sky:place-items-center sky:border-0 sky:rounded sky:bg-transparent sky:text-foreground sky:cursor-pointer sky:hover:bg-muted sky:disabled:opacity-30";
   return (
@@ -28,8 +30,8 @@ export function PlaybookList({
         <Search size={13} />
         <input
           value={query}
-          placeholder="搜索秘籍"
-          aria-label="搜索秘籍"
+          placeholder={t("pb.search")}
+          aria-label={t("pb.search")}
           onChange={(e) => onQuery(e.target.value)}
           className="sky:min-w-0 sky:flex-1 sky:bg-transparent sky:border-0 sky:outline-none sky:text-xs sky:text-foreground"
         />
@@ -54,13 +56,15 @@ export function PlaybookList({
           </li>
         ))}
         {items.length === 0 && (
-          <li className="sky:p-4 sky:text-center sky:text-xs sky:text-secondary">没有匹配的秘籍</li>
+          <li className="sky:p-4 sky:text-center sky:text-xs sky:text-secondary">
+            {t("pb.noMatch")}
+          </li>
         )}
       </ul>
       <div className="sky:flex sky:items-center sky:justify-between sky:px-2 sky:py-1.5 sky:border-t sky:border-border sky:text-[11px] sky:text-secondary">
         <button
           type="button"
-          aria-label="上一页"
+          aria-label={t("pb.prev")}
           className={step}
           disabled={page <= 1}
           onClick={() => onPage(page - 1)}
@@ -70,7 +74,7 @@ export function PlaybookList({
         {page} / {pages}
         <button
           type="button"
-          aria-label="下一页"
+          aria-label={t("pb.next")}
           className={step}
           disabled={page >= pages}
           onClick={() => onPage(page + 1)}

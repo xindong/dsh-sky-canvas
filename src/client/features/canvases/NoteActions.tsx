@@ -37,11 +37,9 @@ export function NoteActions({
   const place = () => placeAbove(ref.current, board, node, host);
   useLayoutEffect(place);
   useEffect(() => {
-    const off = [
-      board.on("selection:change", render),
-      board.on("change", render),
-      board.on("viewport:change", render),
-    ];
+    const off = ["selection:change", "change", "viewport:change"].map((name) =>
+      (board.on as (name: string, fn: () => void) => () => void)(name, render),
+    );
     return () => {
       for (const dispose of off) dispose();
     };

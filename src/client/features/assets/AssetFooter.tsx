@@ -1,5 +1,6 @@
 import { SquarePlus, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
+import { useT } from "../../i18n/index.ts";
 import { pop } from "../canvases/motion.ts";
 import { iconButton } from "./styles.ts";
 
@@ -18,6 +19,7 @@ export function AssetFooter({
   onPlace: () => void;
   onRemove: () => void;
 }) {
+  const t = useT();
   return (
     <AnimatePresence>
       {count > 0 && (
@@ -25,7 +27,9 @@ export function AssetFooter({
           {...pop(4)}
           className="sky:flex sky:items-center sky:gap-2 sky:h-11 sky:px-3 sky:border-t sky:border-border"
         >
-          <span className="sky:flex-1 sky:text-xs sky:text-secondary">已选 {count} 个</span>
+          <span className="sky:flex-1 sky:text-xs sky:text-secondary">
+            {t("assets.selected", { count })}
+          </span>
           <button
             type="button"
             className={iconButton}
@@ -33,17 +37,17 @@ export function AssetFooter({
             onClick={onPlace}
           >
             <SquarePlus size={13} />
-            放入画布
+            {t("assets.place")}
           </button>
           <button
             type="button"
             className={iconButton}
             disabled={busy || inUse}
-            title={inUse ? "使用中的素材不能删除" : "删除"}
+            title={inUse ? t("assets.deleteBlocked") : t("assets.delete")}
             onClick={onRemove}
           >
             <Trash2 size={13} />
-            删除
+            {t("assets.delete")}
           </button>
         </motion.footer>
       )}

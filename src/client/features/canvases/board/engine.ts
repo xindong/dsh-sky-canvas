@@ -157,9 +157,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       persistSettings: false,
       exitDuration: 160,
       animation: { reveal: 0, retract: 0 },
-      onDropOnEmpty: (info) => {
-        linkDrops.emit(info);
-      },
+      onDropOnEmpty: linkDrops.emit,
     });
     scope.defer(() => connections.destroy());
     const labelHost = document.createElement("div");
@@ -170,8 +168,8 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     scope.defer(() => labels.destroy());
     board.text.setTheme(textTheme(host));
     const themeObserver = new MutationObserver(() => board.text.setTheme(textTheme(host)));
-    themeObserver.observe(document.body, { attributes: true });
-    themeObserver.observe(document.documentElement, { attributes: true });
+    for (const target of [document.body, document.documentElement])
+      themeObserver.observe(target, { attributes: true });
     scope.defer(() => themeObserver.disconnect());
     const playback = new InlinePlayback(board, overlay, forwardWheel(host), service);
     scope.defer(() => playback.destroy());
@@ -199,6 +197,3 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
   }
 }
 export type BoardEngine = Awaited<ReturnType<typeof createEngine>>;
-export function focusBoard(board: PixiBoard) {
-  board.focus();
-}

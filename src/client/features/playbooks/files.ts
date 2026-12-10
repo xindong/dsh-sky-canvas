@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from "fflate";
+import { translate } from "../../i18n/index.ts";
 
 export type PlaybookSource = { name: string; text: string };
 const MAX_ENTRIES = 500;
@@ -15,7 +16,7 @@ export function readPlaybookZip(bytes: Uint8Array): PlaybookSource[] {
       count += 1;
       expanded += entry.originalSize;
       if (count > MAX_ENTRIES || expanded > MAX_EXPANDED)
-        throw new Error("压缩包条目过多或体积过大");
+        throw new Error(translate("pb.zipTooBig"));
       const base = entry.name.split("/").pop() ?? entry.name;
       return (
         isMarkdown(entry.name) &&
@@ -37,7 +38,7 @@ export async function collectPlaybookSources(files: File[]): Promise<PlaybookSou
   for (const file of files) {
     if (isZip(file)) {
       const entries = readPlaybookZip(new Uint8Array(await file.arrayBuffer()));
-      if (!entries.length) throw new Error(`${file.name} 里没有找到 Markdown 秘籍`);
+      if (!entries.length) throw new Error(translate("pb.zipEmpty", { name: file.name }));
       sources.push(...entries);
     } else sources.push({ name: file.name, text: await file.text() });
   }

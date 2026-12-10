@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import { notify } from "../canvases/feedback.ts";
 import { pop, quick } from "../canvases/motion.ts";
 import { AssetCard } from "./AssetCard.tsx";
@@ -20,6 +21,7 @@ export function AssetPanel({
   onJump: (canvasId: string, assetId: string) => void;
 }) {
   const open = useAssetPanel((state) => state.open);
+  const t = useT();
   const close = () => useAssetPanel.getState().setOpen(false);
   return (
     <AnimatePresence>
@@ -28,7 +30,7 @@ export function AssetPanel({
           key="assets"
           role="dialog"
           aria-modal="true"
-          aria-label="素材"
+          aria-label={t("assets.title")}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: quick }}
           exit={{ opacity: 0, transition: quick }}
@@ -66,6 +68,7 @@ function Panel({
   onClose: () => void;
 }) {
   const query = useAssets(true);
+  const t = useT();
   const actions = useAssetActions();
   const [tab, setTab] = useState<Tab>("all");
   const [text, setText] = useState("");
@@ -119,7 +122,7 @@ function Panel({
   };
   const place = () =>
     run(async () => {
-      if (!canvasId) throw new Error("请先新建画布");
+      if (!canvasId) throw new Error(t("assets.pickCanvas"));
       await beforePlace();
       for (const asset of chosen) await actions.place(canvasId, asset.assetId);
       await afterPlace();
@@ -130,7 +133,7 @@ function Panel({
     run(async () => {
       const result = await actions.remove(chosen.map((a: AssetItem) => a.assetId));
       setSelected([]);
-      notify(`已删除 ${result.deleted.length} 个素材`);
+      notify(t("assets.deleted", { count: result.deleted.length }));
     });
   return (
     <>
@@ -152,7 +155,7 @@ function Panel({
           </p>
         ) : visible.length === 0 ? (
           <p className="sky:py-16 sky:text-center sky:text-xs sky:text-secondary">
-            {items.length ? "没有匹配的素材" : "还没有素材，点右上角导入"}
+            {items.length ? t("assets.noMatch") : t("assets.empty")}
           </p>
         ) : (
           <div className="sky:grid sky:gap-1.5 sky:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]">

@@ -1,9 +1,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { playbookFromMarkdown, playbookToMarkdown } from "../../../shared/playbooks/markdown.ts";
+import { useT } from "../../i18n/index.ts";
 import { notify } from "../canvases/feedback.ts";
 import { pop, quick } from "../canvases/motion.ts";
 import { download } from "./download.ts";
+import { blank, draftOf } from "./draft.ts";
 import { collectPlaybookSources } from "./files.ts";
 import { PlaybookDetail } from "./PlaybookDetail.tsx";
 import { PlaybookEditor } from "./PlaybookEditor.tsx";
@@ -12,14 +14,8 @@ import { PlaybookList } from "./PlaybookList.tsx";
 import { type PlaybookDraft, usePlaybook, usePlaybookActions, usePlaybooks } from "./queries.ts";
 import { usePlaybookPanel } from "./state.ts";
 
-const blank: Required<PlaybookDraft> = {
-  name: "",
-  description: "",
-  whenToUse: "",
-  keywords: "",
-  body: "",
-};
 export function PlaybookPanel() {
+  const t = useT();
   const open = usePlaybookPanel((state) => state.open);
   const close = () => usePlaybookPanel.getState().setOpen(false);
   return (
@@ -29,7 +25,7 @@ export function PlaybookPanel() {
           key="playbooks"
           role="dialog"
           aria-modal="true"
-          aria-label="秘籍"
+          aria-label={t("pb.title")}
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: quick }}
           exit={{ opacity: 0, transition: quick }}
@@ -48,6 +44,7 @@ export function PlaybookPanel() {
   );
 }
 function Panel({ onClose }: { onClose: () => void }) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string>();
@@ -80,13 +77,6 @@ function Panel({ onClose }: { onClose: () => void }) {
       setBusy(false);
     }
   };
-  const draftOf = (item: NonNullable<typeof detail.data>): Required<PlaybookDraft> => ({
-    name: item.name,
-    description: item.description,
-    whenToUse: item.whenToUse,
-    keywords: item.keywords.join(", "),
-    body: item.body,
-  });
   const save = (draft: Required<PlaybookDraft>) =>
     run(async () => {
       const result = editing?.id
@@ -106,8 +96,8 @@ function Panel({ onClose }: { onClose: () => void }) {
       if (result.lastId) setPicked(result.lastId);
       notify(
         result.skipped
-          ? `已导入 ${result.imported} 条，跳过 ${result.skipped} 条同名秘籍`
-          : `已导入 ${result.imported} 条秘籍`,
+          ? t("pb.importedSkipped", { imported: result.imported, skipped: result.skipped })
+          : t("pb.imported", { imported: result.imported }),
       );
     });
   const item = detail.data;
@@ -124,7 +114,7 @@ function Panel({ onClose }: { onClose: () => void }) {
           void run(async () => {
             const r = (await actions.sync()) as { status: string; message?: string };
             notify(
-              r.status === "error" ? (r.message ?? "刷新失败") : "官方秘籍已是最新",
+              r.status === "error" ? (r.message ?? t("pb.refreshFailed")) : t("pb.upToDate"),
               r.status === "error",
             );
           })
@@ -165,7 +155,12 @@ function Panel({ onClose }: { onClose: () => void }) {
               onCopy={() =>
                 void run(async () => {
                   setPicked(
-                    (await actions.create({ ...draftOf(item), name: `${item.name} 副本` })).id,
+                    (
+                      await actions.create({
+                        ...draftOf(item),
+                        name: t("pb.copySuffix", { name: item.name }),
+                      })
+                    ).id,
                   );
                 })
               }
@@ -179,7 +174,7 @@ function Panel({ onClose }: { onClose: () => void }) {
             />
           ) : (
             <p className="sky:m-auto sky:text-xs sky:text-secondary">
-              {list.error?.message ?? "选择左侧的秘籍查看"}
+              {list.error?.message ?? t("pb.pickLeft")}
             </p>
           )}
         </section>

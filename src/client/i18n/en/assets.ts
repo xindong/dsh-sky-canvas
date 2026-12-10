@@ -1,0 +1,25 @@
+import type { assets as zh } from "../zh/assets.ts";
+
+export const assets: Record<keyof typeof zh, string> = {
+  "assets.title": "Assets",
+  "assets.tabAll": "All",
+  "assets.tabUsed": "In use",
+  "assets.tabUnused": "Unused",
+  "assets.summary": "{count} items · {size}",
+  "assets.import": "Import",
+  "assets.search": "Search assets",
+  "assets.noMatch": "No matching assets",
+  "assets.empty": "No assets yet; use Import at the top right",
+  "assets.usedIn": "Used in {count}",
+  "assets.pickCanvas": "Create a canvas first",
+  "assets.deleted": "Deleted {count} asset(s)",
+  "assets.selected": "{count} selected",
+  "assets.place": "Add to canvas",
+  "assets.delete": "Delete",
+  "assets.deleteBlocked": "Assets in use cannot be deleted",
+  "assets.loadFailed": "Could not load assets ({status})",
+  "assets.tooLarge": "The file is larger than 512 MiB",
+  "assets.importFailed": "Import failed ({status})",
+  "assets.deleteFailed": "Delete failed ({status})",
+  "assets.placeFailed": "Could not add to the canvas ({status})",
+};

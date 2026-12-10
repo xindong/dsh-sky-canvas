@@ -1,5 +1,6 @@
 import { AudioLines, Box, File, FileText, Image, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import type { AssetItem } from "./queries.ts";
 
 const icons: Record<string, typeof File> = {
@@ -24,6 +25,7 @@ export function AssetCard({
   onJump: (canvasId: string) => void;
 }) {
   const Icon = icons[asset.kind] ?? File;
+  const t = useT();
   const box = useRef<HTMLDivElement>(null);
   return (
     <div className="sky:relative sky:flex sky:flex-col" ref={box}>
@@ -51,7 +53,9 @@ export function AssetCard({
           <span className="sky:min-w-0 sky:flex-1 sky:truncate sky:text-foreground">
             {asset.name}
           </span>
-          <span className="sky:text-secondary">{used(asset) ? "\u00a0".repeat(10) : "未使用"}</span>
+          <span className="sky:text-secondary">
+            {used(asset) ? "\u00a0".repeat(10) : t("assets.tabUnused")}
+          </span>
         </div>
       </button>
       {used(asset) > 0 && <UsesBadge asset={asset} onJump={onJump} />}
@@ -60,6 +64,7 @@ export function AssetCard({
 }
 
 function UsesBadge({ asset, onJump }: { asset: AssetItem; onJump: (canvasId: string) => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -102,7 +107,7 @@ function UsesBadge({ asset, onJump }: { asset: AssetItem; onJump: (canvasId: str
         onClick={() => setOpen(!open)}
         className="sky:border-0 sky:bg-transparent sky:p-0 sky:text-primary sky:cursor-pointer sky:hover:underline"
       >
-        {asset.uses.length} 处使用
+        {t("assets.usedIn", { count: asset.uses.length })}
       </button>
     </div>
   );
