@@ -45,7 +45,7 @@ export function CanvasWorkspace() {
             aria-label="画布工具栏"
             className="sky:pointer-events-auto sky:relative sky:mt-3 sky:flex sky:items-center sky:gap-[2px] sky:p-1 sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/90 sky:shadow-md sky:backdrop-blur-xl sky:max-w-[calc(100%-24px)]"
           >
-            <CanvasMenu save={engine?.save} />
+            <CanvasMenu save={engine?.save} exportPng={engine?.exportPng} />
             <span className="sky:w-px sky:h-4 sky:mx-1 sky:bg-border" />
             <button
               type="button"

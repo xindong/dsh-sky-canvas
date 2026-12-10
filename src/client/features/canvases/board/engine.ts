@@ -18,6 +18,7 @@ import { createPreviewService } from "../../previews/service.ts";
 import { general, useSettings } from "../../settings/store.ts";
 import { createCommands } from "./commands.ts";
 import { createDisposalScope } from "./disposal.ts";
+import { type ExportApp, exportCanvasPng } from "./exportPng.ts";
 import { wirePointer } from "./pointer.ts";
 import { textTheme } from "./theme.ts";
 
@@ -180,6 +181,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       playback,
       commands,
       editor,
+      exportPng: (name: string) => exportCanvasPng(app as ExportApp | undefined, board, host, name),
       destroy: () => scope.destroy(),
     };
   } catch (error) {

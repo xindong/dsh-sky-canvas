@@ -39,6 +39,7 @@ export function BoardSurface({
     let engine: BoardEngine | undefined;
     let sync: Awaited<ReturnType<typeof syncBoard>> | undefined;
     let off = () => {};
+    let offPaste = () => {};
     setError("");
     const initialized = (async () => {
       engine = await createEngine(host, overlayHost, textHost);
@@ -53,6 +54,25 @@ export function BoardSurface({
         await sync?.flush();
         sync?.assertSaved();
       };
+      const commands = engine.commands;
+      const onPaste = (event: ClipboardEvent) => {
+        const target = event.target;
+        if (
+          target instanceof HTMLElement &&
+          (target.closest("input,textarea") || target.isContentEditable)
+        )
+          return;
+        const files = Array.from(event.clipboardData?.files ?? []);
+        const text = event.clipboardData?.getData("text/plain")?.trim();
+        if (files.length) void importRef.current(files);
+        else if (commands.canPaste()) void commands.paste();
+        else if (text)
+          void importRef.current([new File([text], "pasted.md", { type: "text/markdown" })]);
+        else return;
+        event.preventDefault();
+      };
+      window.addEventListener("paste", onPaste);
+      offPaste = () => window.removeEventListener("paste", onPaste);
       const board = engine.board;
       const selected = () => {
         const nodes = board.document.toJSON().nodes;
@@ -89,6 +109,7 @@ export function BoardSurface({
       refresh.current = undefined;
       prepare.current = undefined;
       off();
+      offPaste();
       void (async () => {
         await initialized;
         engine?.editor.close({ commit: true });
@@ -97,6 +118,8 @@ export function BoardSurface({
       })();
     };
   }, [canvasId, onReady]);
+  const importRef = useRef<(files: File[]) => Promise<void>>(async () => {});
+  const [dropHint, setDropHint] = useState(false);
   const importFiles = async (files: File[]) => {
     if (!files.length || importingRef.current || !prepare.current) return;
     importingRef.current = true;
@@ -112,15 +135,24 @@ export function BoardSurface({
       setImporting(false);
     }
   };
+  importRef.current = importFiles;
   return (
     <div
       className="sky:absolute sky:inset-0 sky:overflow-hidden"
       role="application"
       aria-label="无限画布"
       inert={importing || !!operation}
-      onDragOver={(event) => event.preventDefault()}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        event.preventDefault();
+        setDropHint(true);
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropHint(false);
+      }}
       onDrop={(event) => {
         event.preventDefault();
+        setDropHint(false);
         void importFiles(Array.from(event.dataTransfer.files));
       }}
     >
@@ -147,6 +179,11 @@ export function BoardSurface({
           void importFiles(files);
         }}
       />
+      {dropHint && (
+        <div className="sky:pointer-events-none sky:absolute sky:inset-3 sky:z-10 sky:grid sky:place-items-center sky:rounded-lg sky:border-2 sky:border-dashed sky:border-primary sky:bg-primary/5 sky:text-sm sky:text-primary">
+          松开鼠标，导入到画布
+        </div>
+      )}
       {(error || upload.error) && (
         <div
           role="alert"

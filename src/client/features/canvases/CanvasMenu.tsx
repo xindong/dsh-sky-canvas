@@ -10,7 +10,13 @@ import { useCanvasState } from "./state.ts";
 
 const button =
   "sky:flex sky:items-center sky:gap-2 sky:h-[30px] sky:border-0 sky:bg-transparent sky:cursor-pointer sky:text-xs sky:text-foreground sky:rounded-[5px] sky:hover:bg-muted";
-export function CanvasMenu({ save }: { save?: () => Promise<void> }) {
+export function CanvasMenu({
+  save,
+  exportPng,
+}: {
+  save?: () => Promise<void>;
+  exportPng?: (name: string) => Promise<{ filename: string; selectedOnly: boolean }>;
+}) {
   const query = useCanvases(),
     create = useCreateCanvas(),
     queries = useQueryClient();
@@ -22,7 +28,7 @@ export function CanvasMenu({ save }: { save?: () => Promise<void> }) {
     [confirm, setConfirm] = useState<string>();
   const [error, setError] = useState("");
   const root = useRef<HTMLDivElement>(null);
-  const archive = useArchiveActions(current, save, () => setOpen(false));
+  const archive = useArchiveActions(current, save, () => setOpen(false), exportPng);
   useEffect(() => {
     if (!open) return;
     const close = (event: PointerEvent) => {

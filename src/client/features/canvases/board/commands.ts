@@ -96,7 +96,6 @@ export function createCommands(board: PixiBoard, editor: TextEditorController, h
     if (mod && name === "z") action = event.shiftKey ? commands.redo : commands.undo;
     else if (mod && name === "c") action = commands.copy;
     else if (mod && name === "x") action = commands.cut;
-    else if (mod && name === "v") action = commands.paste;
     else if (mod && name === "d") action = commands.duplicate;
     else if (mod && name === "a")
       action = () => board.selection.set(board.nodes.list().map((node) => node.id));

@@ -11,6 +11,7 @@ export function useArchiveActions(
   canvas: { id: string; name: string } | undefined,
   save: (() => Promise<void>) | undefined,
   close: () => void,
+  exportPng?: (name: string) => Promise<{ filename: string; selectedOnly: boolean }>,
 ) {
   const input = useRef<HTMLInputElement>(null);
   const queries = useQueryClient();
@@ -61,10 +62,32 @@ export function useArchiveActions(
       release?.();
     }
   };
+  const pngExport = async () => {
+    let release: (() => void) | undefined;
+    try {
+      if (!exportPng || !canvas) return;
+      release = beginOperation("正在导出 PNG", "正在渲染画布…");
+      const result = await exportPng(canvas.name);
+      notify(result.selectedOnly ? `已导出选区 ${result.filename}` : `已导出 ${result.filename}`);
+    } catch (cause) {
+      notify(cause instanceof Error ? cause.message : String(cause), true);
+    } finally {
+      release?.();
+    }
+  };
   return {
     controls: (
       <div className="sky:flex sky:border-t sky:border-border sky:mt-[3px] sky:pt-[3px]">
-        <button type="button" disabled title="尚在迁移" className={style}>
+        <button
+          type="button"
+          disabled={!exportPng || !canvas}
+          aria-label="导出 PNG"
+          className={style}
+          onClick={() => {
+            close();
+            void pngExport();
+          }}
+        >
           <ImageDown size={14} />
           导出 PNG
         </button>
