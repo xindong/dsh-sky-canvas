@@ -1,4 +1,5 @@
 import { LoaderCircle, Pause, Play } from "lucide-react";
+import { useT } from "../../../i18n/index.ts";
 import { actionButton, progressStyle } from "./action-style.ts";
 import type { InlinePlayback } from "./InlinePlayback.ts";
 import { formatTime } from "./media-utils.ts";
@@ -18,14 +19,15 @@ export function PlaybackActions({
   current: number;
   duration: number;
 }) {
+  const t = useT();
   const fill = duration > 0 ? Math.min(100, Math.max(0, (current / duration) * 100)) : 0;
   return (
     <div className="sky:flex sky:items-center sky:gap-px">
       <button
         type="button"
         className={actionButton}
-        title="播放/暂停"
-        aria-label="播放/暂停"
+        title={t("media.play")}
+        aria-label={t("media.play")}
         disabled={loading}
         onPointerDown={(event) => event.preventDefault()}
         onClick={() => playback.toggle(nodeId)}
@@ -42,7 +44,7 @@ export function PlaybackActions({
         type="range"
         min={0}
         max={1000}
-        aria-label="播放进度"
+        aria-label={t("media.progress")}
         className={progressStyle}
         value={Math.round(fill * 10)}
         style={{

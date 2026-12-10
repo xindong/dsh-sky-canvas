@@ -1,4 +1,5 @@
 import { type PreviewMeta, previewMetaSchema } from "../../../shared/schemas/preview.schema.ts";
+import { translate } from "../../i18n/index.ts";
 import { PreviewTextureCache } from "./cache.ts";
 import { createPagePreviewRegistry, previewKey } from "./page.ts";
 
@@ -36,7 +37,7 @@ export function createPreviewService(_host: HTMLElement) {
     let pending = metadata.get(id);
     if (!pending) {
       pending = fetch(urlFor(id), { signal }).then(async (response) => {
-        if (!response.ok) throw new Error("素材不存在");
+        if (!response.ok) throw new Error(translate("preview.missingAsset"));
         const { item } = await response.json();
         const value: AssetInfo = {
           ...item,

@@ -1,5 +1,6 @@
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { useEffect } from "react";
+import { translate } from "../../i18n/index.ts";
 import { useCanvasState } from "../canvases/state.ts";
 import { currentSidebarSession } from "../conversations/current-session.ts";
 
@@ -49,7 +50,8 @@ export function HostCommands({
             const board = document.querySelector<HTMLElement>(
               '[data-sky-board][data-phase="ready"]',
             );
-            if (board?.dataset.canvasId !== command.canvasId) throw new Error("画布未就绪");
+            if (board?.dataset.canvasId !== command.canvasId)
+              throw new Error(translate("host.notReady"));
           } catch (cause) {
             error = String(cause);
           }

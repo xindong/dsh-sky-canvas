@@ -1,5 +1,6 @@
 import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { useEffect, useState } from "react";
+import { translate } from "../../i18n/index.ts";
 import { useCanvasState } from "../canvases/state.ts";
 
 /** Report IDs only; the host resolves node content when the user submits a turn. */
@@ -22,7 +23,7 @@ export function SelectionContext({ sessionId }: { sessionId?: SessionId }) {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ sessionId, canvasId, nodeIds: nodes.map((node) => node.id) }),
         });
-        if (!response.ok) throw new Error("画布选区同步失败，请重新选择节点");
+        if (!response.ok) throw new Error(translate("host.selectionFailed"));
         if (!controller.signal.aborted) setError("");
       } catch (cause) {
         if (!controller.signal.aborted) setError(String(cause));

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
 import { imageFileSchema } from "../../../shared/schemas/image.schema.ts";
+import { translate } from "../../i18n/index.ts";
 import { api } from "../../lib/api.ts";
 
 const listImages = api["sky-canvas"].api.canvases[":id"].images.$get;
@@ -10,9 +11,9 @@ export function useImages(canvasId?: string) {
     queryKey: ["sky-canvas", "images", canvasId],
     enabled: !!canvasId,
     queryFn: async () => {
-      if (!canvasId) throw new Error("请先选择画布");
+      if (!canvasId) throw new Error(translate("image.pickCanvas"));
       const response = await listImages({ param: { id: canvasId } });
-      if (!response.ok) throw new Error("无法读取画布图片");
+      if (!response.ok) throw new Error(translate("image.loadFailed"));
       return response.json();
     },
   });
@@ -33,12 +34,12 @@ export function useImportImages(canvasId?: string) {
   const queries = useQueryClient();
   return useMutation({
     mutationFn: async (files: File[]) => {
-      if (!canvasId) throw new Error("请先新建画布");
+      if (!canvasId) throw new Error(translate("assets.pickCanvas"));
       const failed: string[] = [];
       for (const file of files) {
         try {
           if (!imageFileSchema.safeParse(file).success)
-            throw new Error("仅支持 20MiB 以内 PNG、JPEG、WebP、GIF");
+            throw new Error(translate("image.unsupported"));
           const size = await dimensions(file);
           const form = new FormData();
           form.set("file", file);
@@ -48,7 +49,8 @@ export function useImportImages(canvasId?: string) {
             `/sky-canvas/api/canvases/${encodeURIComponent(canvasId)}/images`,
             { method: "POST", body: form },
           );
-          if (!response.ok) throw new Error(`导入失败（${response.status}）`);
+          if (!response.ok)
+            throw new Error(translate("assets.importFailed", { status: response.status }));
         } catch (cause) {
           failed.push(`${file.name}：${String(cause)}`);
         }

@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import type { PixiBoard } from "pixiboardjs";
 import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
+import { useT } from "../../../i18n/index.ts";
 import { notify } from "../../canvases/feedback.ts";
 import { isPagedNode } from "../cards/mediaRenderer.ts";
 import { actionButton } from "./action-style.ts";
@@ -21,6 +22,7 @@ export function MediaActions({
   host: HTMLElement;
   service: PlaybackService;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [, render] = useReducer((value: number) => value + 1, 0);
   const state = useSyncExternalStore(playback.subscribe, playback.getState);
@@ -95,7 +97,7 @@ export function MediaActions({
     <motion.div
       ref={ref}
       data-selection-actions
-      aria-label="选中操作"
+      aria-label={t("media.actions")}
       initial={reduceMotion ? false : { opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
@@ -122,24 +124,28 @@ export function MediaActions({
       <button
         type="button"
         className={`${actionButton} sky:w-auto sky:gap-[5px] sky:pl-[6px] sky:pr-2 sky:text-xs sky:font-medium sky:whitespace-nowrap`}
-        title="下载原件"
-        aria-label="下载"
+        title={t("media.downloadTitle")}
+        aria-label={t("media.download")}
         disabled={!assetId}
-        onClick={() => void download().catch((error) => notify(`下载失败：${String(error)}`, true))}
+        onClick={() =>
+          void download().catch((error) =>
+            notify(t("media.downloadFailed", { error: String(error) }), true),
+          )
+        }
       >
         <Download size={13} />
-        下载
+        {t("media.download")}
       </button>
       {count > 1 && (
         <fieldset
-          aria-label="文档翻页"
+          aria-label={t("media.pages")}
           className="sky:flex sky:items-center sky:gap-px sky:pl-[2px] sky:ml-[2px] sky:border-0 sky:border-l sky:border-solid sky:border-border sky:m-0 sky:py-0 sky:pr-0"
         >
           <button
             type="button"
             className={actionButton}
-            title="上一页"
-            aria-label="上一页"
+            title={t("pb.prev")}
+            aria-label={t("pb.prev")}
             disabled={page <= 1}
             onClick={() => setNodePage(board, node.id, page - 1, count)}
           >
@@ -151,8 +157,8 @@ export function MediaActions({
           <button
             type="button"
             className={actionButton}
-            title="下一页"
-            aria-label="下一页"
+            title={t("pb.next")}
+            aria-label={t("pb.next")}
             disabled={page >= count}
             onClick={() => setNodePage(board, node.id, page + 1, count)}
           >

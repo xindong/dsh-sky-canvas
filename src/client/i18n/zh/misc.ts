@@ -1,0 +1,21 @@
+/** Media controls, host shell, images and previews. */
+export const misc = {
+  "media.actions": "选中操作",
+  "media.download": "下载",
+  "media.downloadTitle": "下载原件",
+  "media.downloadFailed": "下载失败：{error}",
+  "media.pages": "文档翻页",
+  "media.play": "播放/暂停",
+  "media.progress": "播放进度",
+  "host.failed": "无界画布加载失败：{error}",
+  "host.retry": "重试",
+  "host.workbench": "无界画布工作台",
+  "host.chat": "聊天记录",
+  "host.notReady": "画布未就绪",
+  "host.standalone": "请从 DSH 左侧导航打开无界画布，使用原生对话。",
+  "host.selectionFailed": "画布选区同步失败，请重新选择节点",
+  "image.pickCanvas": "请先选择画布",
+  "image.loadFailed": "无法读取画布图片",
+  "image.unsupported": "仅支持 20MiB 以内 PNG、JPEG、WebP、GIF",
+  "preview.missingAsset": "素材不存在",
+} as const;
