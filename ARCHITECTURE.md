@@ -78,7 +78,7 @@ HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着
 
 ## 工作台与宿主交互
 
-main 工作台为 root scope，不绑定 Session；sky-canvas.conversation 为 session-maybe scope，跟随宿主当前会话。原生 conversation.content 工厂保留 Composer 与审批接管链，chat 视图通过 React portal 放到右栏。没有第二份会话列表、输入框或本地消息状态。
+main 工作台为 root scope，不绑定 Session；sky-canvas.conversation 为 session-maybe scope，跟随宿主当前会话。原生 conversation.content 工厂保留 Composer 与审批接管链，chat 视图通过 React portal 放到右栏。画布底部的输入框（features/composer）只是发送入口：文字经 `ctx.sessions.binding(id).session.prompt` 作为用户消息交给当前会话，不保存本地消息状态；右侧原生 Composer 保留（审批、模型、附件、停止），只隐藏其文本编辑区。没有第二份会话列表。
 
 进入后左侧变为“退出「无界画布」”。宿主点会话先提交 mainView，插件通过公开 layout.panelInfo/selectPanel 保持画布面板；只切右侧记录与底部输入框。打开插件、自动化任务等面板暂时覆盖画布，但保留工作台模式；再次点会话回到工作台。只有显式退出才返回普通聊天模式，不拦截点击、不改写宿主导航。
 

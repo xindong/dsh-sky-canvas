@@ -5,6 +5,7 @@ import { CanvasWorkspace } from "../canvases/CanvasWorkspace.tsx";
 import { ChatOutlet } from "../conversations/outlet.ts";
 import { ServerEvents } from "../events/ServerEvents.tsx";
 import type { WorkbenchProps } from "./host.ts";
+import { useSeatHeight } from "./useSeatHeight.ts";
 
 /** This root never binds to a Session: only its native conversation child does. */
 export function Workbench({ renderSlot, t }: WorkbenchProps) {
@@ -12,6 +13,7 @@ export function Workbench({ renderSlot, t }: WorkbenchProps) {
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );
   const [outlet, setOutlet] = useState<HTMLElement | null>(null);
+  useSeatHeight(outlet);
   return (
     <QueryClientProvider client={client}>
       <ServerEvents />
@@ -28,7 +30,7 @@ export function Workbench({ renderSlot, t }: WorkbenchProps) {
             </div>
             <aside
               ref={setOutlet}
-              className="sky:[--dsh-composer-side-clearance:8px] sky:[--dsh-chat-content-width:min(calc(100%_-_32px),880px)] sky:absolute sky:inset-y-0 sky:right-0 sky:w-[var(--chat-width)] sky:overflow-hidden sky:pointer-events-auto sky:border-l-[0.5px] sky:border-border sky:bg-background sky:flex sky:flex-col sky:[&>*]:flex-1 sky:[&>*]:min-h-0"
+              className="sky:[--dsh-composer-side-clearance:8px] sky:[--dsh-chat-content-width:min(calc(100%_-_32px),880px)] sky:absolute sky:inset-y-0 sky:right-0 sky:w-[var(--chat-width)] sky:overflow-hidden sky:pointer-events-auto sky:border-l-[0.5px] sky:border-border sky:bg-background sky:flex sky:flex-col sky:pb-[var(--sky-seat-height,0px)] sky:[&>*]:flex-1 sky:[&>*]:min-h-0"
               aria-label={t("host.chat")}
             />
           </section>

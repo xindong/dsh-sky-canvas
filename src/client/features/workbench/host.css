@@ -13,20 +13,24 @@
   padding: 0;
   pointer-events: none;
 }
+/* The native composer stays under the chat on the right; typing happens in the canvas composer. */
 [data-sky-workbench]
   [data-sky-conversation]
   [data-conversation-content]
   [data-conversation-scroll]
   [data-composer-seat] {
   position: absolute;
-  bottom: 16px;
-  left: 16px;
-  right: calc(var(--chat-width) + 16px);
-  width: auto;
+  bottom: 0;
+  right: 0;
+  left: auto;
+  width: var(--chat-width);
   margin: 0;
-  padding: 0;
+  padding: 0 8px 8px;
   pointer-events: auto;
   max-height: 55%;
   overflow: auto;
   background: transparent;
+}
+[data-sky-workbench] [data-composer-seat] [data-input-scroll] {
+  display: none;
 }

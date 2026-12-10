@@ -5,6 +5,7 @@ import type {} from "@deepseek-ai/dsh-client-ui-renderer/client";
 import type {} from "@deepseek-ai/dsh-client-ui-session/client";
 import type {} from "@deepseek-ai/dsh-client-ui-sidebar/client";
 import type {} from "@deepseek-ai/dsh-client-ui-workspace/client";
+import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { PanelsTopLeft } from "lucide-react";
 import css from "../client/app.css?inline";
 import { WorkbenchConversation } from "../client/features/conversations/Conversation.tsx";
@@ -23,7 +24,7 @@ import {
   WORKBENCH_PANEL,
 } from "../client/features/workbench/navigation.ts";
 import { WorkbenchEntry } from "../client/features/workbench/WorkbenchEntry.tsx";
-import { installLocale, NAMESPACE } from "../client/i18n/index.ts";
+import { installLocale, NAMESPACE, translate } from "../client/i18n/index.ts";
 
 declare const __SKY_SOURCE_ID__: string;
 export const inject = [
@@ -77,6 +78,18 @@ export function apply(ctx: Context) {
   }, "sky-canvas: styles");
   const host: HostServices = {
     openWorkspace: (id, adopt) => ctx.uiWorkspace.openWorkspace(id, adopt),
+    send: async (sessionId, text) => {
+      const session = ctx.sessions.binding(sessionId as SessionId)?.session;
+      if (!session) throw new Error(translate("composer.noSession"));
+      const submission = session.beginSubmission({ mode: "queue", text, attachments: [] });
+      const result = await session.prompt(
+        [{ type: "text", text }],
+        "queue",
+        undefined,
+        submission.requestId,
+      );
+      if (!result.ok) throw new Error(result.error.message);
+    },
   };
   ctx.effect(
     () =>

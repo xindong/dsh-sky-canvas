@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { AssetPanel } from "../assets/AssetPanel.tsx";
 import { useAssetPanel } from "../assets/state.ts";
+import { Composer } from "../composer/Composer.tsx";
 import { PlaybookPanel } from "../playbooks/PlaybookPanel.tsx";
 import { usePlaybookPanel } from "../playbooks/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
@@ -98,6 +99,7 @@ export function CanvasWorkspace() {
           </nav>
         </div>
         <ContextMenu engine={engine} />
+        <Composer engine={engine} />
         {engine && (
           <NoteActions
             board={engine.board}

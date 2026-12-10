@@ -19,6 +19,8 @@ declare module "@deepseek-ai/dsh-client-ui-slots/client" {
 }
 export interface HostServices {
   openWorkspace: WorkspaceSelectedHandler;
+  /** Deliver text as a user message to a Session, as the native composer would. */
+  send(sessionId: string, text: string): Promise<void>;
 }
 export type WorkbenchProps = PropsRuntime<"main"> &
   PropsRenderSlots<"sky-canvas.conversation"> &
