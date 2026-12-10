@@ -12,13 +12,14 @@ import { PlaybookStore } from "../server/features/playbooks/store.js";
 import { WorkbenchCommands } from "../server/features/workbench/commands.js";
 import { createApp } from "../server/index.ts";
 import { readBuildInfo } from "./build-info.js";
+import { installCanvasSkill } from "./canvas-skill.js";
 import { installCanvasContext } from "./context.js";
 import { installOpenTool } from "./open-tool.js";
 import { installPlaybookTools } from "./playbook-tools.js";
 import { installPreviewStatic } from "./preview-static.js";
 import { installCanvasTools } from "./tools.js";
 export const name = "dsh-sky-canvas";
-export const inject = ["webServer", "tools", "agents", "workingDirectory"];
+export const inject = ["webServer", "tools", "agents", "workingDirectory", "skills"];
 export const Config = z.object({
   dataDir: z.string().default(join(homedir(), ".local/share/dsh-sky-canvas")),
 });
@@ -47,6 +48,7 @@ export function apply(ctx: Context, config: Config) {
     yield () => commands.dispose();
     yield installCanvasContext(ctx, database, selections);
     yield installCanvasTools(ctx, database, selections, join(config.dataDir, "exports"), imports);
+    yield installCanvasSkill(ctx);
     yield installOpenTool(ctx, database, commands);
     yield installPlaybookTools(ctx, playbooks, sync);
     const listener = getRequestListener(app.fetch);

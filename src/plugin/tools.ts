@@ -56,7 +56,7 @@ export function installCanvasTools(
       name: "draw_canvas",
       environment: "independent",
       description:
-        "在画布上创建、更新、删除节点与连线，或一键整理布局；一次调用原子生效，要么全成要么全不改。create/update/delete/tidy 分开调用。选型：便签/标注用 text（正文放 content）；文档 markdown；自包含网页 html；代码/纯文本 text-file；PDF/Office 等 file；媒体 image/video/audio/model（用 source.url 或工作目录文件 path 导入）。不用算坐标：省略 x/y 自动避让，near 贴在某节点旁，connections 填「依据 → 结果」，同批新节点用 ref 互相引用。改图片/视频/3D 时新建节点并从原件连线，不覆盖原件；局部改文字用 update 的 edits。写入不会自动打开页面，用户要看时再调 open_canvas。",
+        "在画布上创建、更新、删除节点与连线，或一键整理布局；一次调用原子生效，要么全成要么全不改。create/update/delete/tidy 分开调用。选型：便签/标注用 text（正文放 content）；文档 markdown；自包含网页 html；代码/纯文本 text-file；PDF/Office 等 file；媒体 image/video/audio/model（用 source.url 或工作目录文件 path 导入）。不用算坐标：省略 x/y 自动避让，near 贴在某节点旁，connections 填「依据 → 结果」，同批新节点用 ref 互相引用。改图片/视频/3D 时新建节点并从原件连线，不覆盖原件；局部改文字用 update 的 edits。写入不会自动打开页面，用户要看时再调 open_canvas。批量铺放、改图、长文件、失败恢复等不熟的场景，先加载技能 sky-canvas。",
       parameters: writeProperties(canvasId),
       output: jsonOutput,
       async execute(args, exec) {
