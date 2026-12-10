@@ -29,7 +29,7 @@ export function syncFixture() {
     push: (event: ClientEvent) => {
       for (const listener of [...listeners]) listener(event);
     },
-    setup: async () => {
+    setup: async (errors: string[] = []) => {
       state.database = await createDatabase(":memory:");
       await state.database.write(async (tx) => {
         await tx.insert(canvases).values({
@@ -49,7 +49,7 @@ export function syncFixture() {
         core: { nodeTypes: createNodeTypeRegistry() },
       });
       await state.board.ready;
-      state.sync = await syncBoard(state.board, "board", () => {}, events);
+      state.sync = await syncBoard(state.board, "board", (text) => errors.push(text), events);
       return state;
     },
     teardown: async () => {

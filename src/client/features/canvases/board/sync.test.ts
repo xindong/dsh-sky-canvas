@@ -70,7 +70,7 @@ test("real SDK loads the server document and persists edits before disposal", as
   expect(errors.filter(Boolean)).toEqual([]);
 });
 
-test("a revision conflict keeps the local board and writes a recovery snapshot", async () => {
+test("when both sides changed the same node, the local board is kept with a recovery snapshot", async () => {
   const { app, errors, storage } = await setup();
   await board.nodes.create({
     id: "local",
@@ -79,15 +79,21 @@ test("a revision conflict keeps the local board and writes a recovery snapshot",
     y: 0,
     width: 200,
     height: 160,
-    props: { text: "不能丢" },
+    props: { text: "base" },
   });
+  await sync?.flush();
+  board.transaction(
+    "Edit",
+    () => board.nodes.update("local", { props: { text: "不能丢" } } as never),
+    { origin: "ui" },
+  );
+  const current = (await (await app.request("/sky-canvas/api/canvases/board/document")).json())
+    .document;
+  current.nodes[0].props.text = "别人改的";
   await app.request("/sky-canvas/api/canvases/board/document", {
     method: "PUT",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      baseRevision: 0,
-      document: { schemaVersion: 1, revision: 0, nodes: [], assets: [] },
-    }),
+    body: JSON.stringify({ baseRevision: current.revision, document: current }),
   });
   await sync?.flush();
   expect(errors.some((text) => text.includes("并发修改"))).toBe(true);

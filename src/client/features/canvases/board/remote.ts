@@ -5,7 +5,7 @@ type Node = BoardDocument["nodes"][number];
 type Metadata = NonNullable<BoardDocument["metadata"]>;
 
 /** Key-order independent, so server JSON and SDK JSON compare equal. */
-function stable(value: unknown): string {
+export function stable(value: unknown): string {
   return JSON.stringify(value, (_key, item) =>
     item && typeof item === "object" && !Array.isArray(item)
       ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1)))

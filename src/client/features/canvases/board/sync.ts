@@ -3,6 +3,7 @@ import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
 import { events as defaultEvents, type EventsClient } from "../../../lib/events.ts";
 import { useFeedback } from "../feedback.ts";
+import { rebase } from "./rebase.ts";
 import { applyRemote } from "./remote.ts";
 import { coalesced, remoteReader } from "./remoteRead.ts";
 import { motion } from "./tidyMotion.ts";
@@ -30,6 +31,15 @@ export async function syncBoard(
   let conflicted = false;
   let failed = false;
   let applying = false;
+  let rebases = 0;
+  let disposed = false;
+  // Keep the exact unsaved board where a reload or a crash can still find it.
+  const recover = () =>
+    sessionStorage.setItem(
+      `sky-canvas:recovery:${canvasId}`,
+      JSON.stringify(board.document.toJSON()),
+    );
+  let again = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | undefined;
   const flush = (): Promise<void> => {
@@ -59,17 +69,24 @@ export async function syncBoard(
         body: JSON.stringify({ baseRevision: base.revision, document }),
       });
       if (response.status === 409) {
+        // Another writer got first: merge per node; only a node both changed differently conflicts.
+        const merged = rebases++ < 5 ? await rebase(board, base, response) : undefined;
+        if (merged) {
+          base = merged;
+          savedSnapshot = "";
+          dirty = true;
+          again = true;
+          return;
+        }
         conflicted = true;
         // Preserve the exact unsaved snapshot for recovery, including further local edits.
-        sessionStorage.setItem(
-          `sky-canvas:recovery:${canvasId}`,
-          JSON.stringify(board.document.toJSON()),
-        );
+        recover();
         throw new Error(translate("sync.conflict"));
       }
       if (!response.ok) throw new Error(translate("sync.saveFailed"));
       base = (await response.json()).document;
       savedSnapshot = serialized;
+      rebases = 0;
       failed = false;
       onError("");
     } catch (cause) {
@@ -78,18 +95,17 @@ export async function syncBoard(
       if (!controller.signal.aborted) onError(String(cause));
     } finally {
       saving = false;
-      if (dirty && !conflicted && !controller.signal.aborted)
-        timer = setTimeout(() => void flush(), 1000);
+      if (dirty && !conflicted && !disposed && !controller.signal.aborted) {
+        clearTimeout(timer); // never orphan an earlier pending flush
+        timer = setTimeout(() => void flush(), again ? 0 : 1000);
+      }
+      again = false;
     }
   };
   const off = board.on("change", (event) => {
     if (applying || event.changeSet.origin === "remote") return;
     dirty = true;
-    if (conflicted)
-      sessionStorage.setItem(
-        `sky-canvas:recovery:${canvasId}`,
-        JSON.stringify(board.document.toJSON()),
-      );
+    if (conflicted) recover();
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), 120);
   });
@@ -157,10 +173,7 @@ export async function syncBoard(
   });
   const beforeUnload = (event: BeforeUnloadEvent) => {
     if (!dirty && !saving && JSON.stringify(snapshot()) === savedSnapshot) return;
-    sessionStorage.setItem(
-      `sky-canvas:recovery:${canvasId}`,
-      JSON.stringify(board.document.toJSON()),
-    );
+    recover();
     event.preventDefault();
   };
   window.addEventListener("beforeunload", beforeUnload);
@@ -172,6 +185,7 @@ export async function syncBoard(
         throw new Error(translate("sync.unsaved"));
     },
     dispose: async () => {
+      disposed = true;
       off();
       offPush();
       viewportOff();
@@ -179,11 +193,7 @@ export async function syncBoard(
       clearInterval(poll);
       window.removeEventListener("beforeunload", beforeUnload);
       await flush();
-      if (dirty || saving)
-        sessionStorage.setItem(
-          `sky-canvas:recovery:${canvasId}`,
-          JSON.stringify(board.document.toJSON()),
-        );
+      if (dirty || saving) recover();
       controller.abort();
     },
   };

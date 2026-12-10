@@ -1,0 +1,16 @@
+[     166ms] [INFO] %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold @ http://127.0.0.1:5173/node_modules/.vite/deps/react-dom_client.js?v=3e5b5726:22164
+[     252ms] [WARNING] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently @ http://127.0.0.1:5173/src/client/features/previews/cards/theme.ts:19
+[     261ms] [WARNING] Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently @ http://127.0.0.1:5173/src/client/features/previews/cards/theme.ts:19
+[     270ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/favicon.ico:0
+[    7601ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AMDb88t73/preview?key=doc-page-r2&page=1:0
+[   23487ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AMDze8jxt/preview?key=doc-page-r2&page=1:0
+[   23488ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGpnspv2/preview?key=image-thumb-r2&page=1:0
+[   23488ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGwyh8gs/preview?key=image-thumb-r2&page=1:0
+[   23489ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGsmh7r5/preview?key=image-thumb-r2&page=1:0
+[   23489ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMG8xxjjc/preview?key=image-thumb-r2&page=1:0
+[   23489ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGdpdguf/preview?key=image-thumb-r2&page=1:0
+[   23491ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGt4st3v/preview?key=image-thumb-r2&page=1:0
+[   23492ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGryw9ba/preview?key=image-thumb-r2&page=1:0
+[   23493ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AIMGxq8uu3/preview?key=image-thumb-r2&page=1:0
+[   25564ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AMDwzdqjc/preview?key=doc-page-r2&page=1:0
+[  183979ms] [ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:5173/sky-canvas/api/assets/AMDuufqrn/preview?key=doc-page-r2&page=1:0
