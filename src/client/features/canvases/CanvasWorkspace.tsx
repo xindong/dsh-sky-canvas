@@ -2,6 +2,8 @@ import { Library, Plus, ScrollText, Settings2 } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
+import { SettingsDialog } from "../settings/SettingsDialog.tsx";
+import { installReducedMotion, useSettings, useSettingsSync } from "../settings/store.ts";
 import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
 import { CanvasMenu } from "./CanvasMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -13,6 +15,8 @@ const button =
   "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-secondary sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:hover:bg-muted sky:hover:text-foreground sky:disabled:opacity-40 sky:disabled:cursor-default";
 export function CanvasWorkspace() {
   const canvases = useCanvases();
+  useSettingsSync();
+  useEffect(installReducedMotion, []);
   const { selectedId, select } = useCanvasState();
   const [engine, setEngine] = useState<ReadyBoard>();
   const onReady = useCallback((engine: ReadyBoard | undefined) => setEngine(engine), []);
@@ -73,9 +77,9 @@ export function CanvasWorkspace() {
             <button
               type="button"
               className={`${button} sky:w-7 sky:p-0`}
-              disabled
-              title="设置（尚在迁移）"
+              title="设置"
               aria-label="设置"
+              onClick={() => useSettings.getState().setOpen(true)}
             >
               <Settings2 size={14} strokeWidth={1.75} />
             </button>
@@ -90,6 +94,7 @@ export function CanvasWorkspace() {
             service={engine.service}
           />
         )}
+        <SettingsDialog />
         <Feedback />
         {canvases.error && (
           <p role="alert" className="sky:absolute sky:top-14 sky:left-3 sky:z-10 sky:text-xs">

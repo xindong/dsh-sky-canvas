@@ -16,6 +16,21 @@
 - 本轮五个 Agent 工具后端已接通，含 files/canvases、导入/tidy、open 页面确认、秘籍读写与官方缓存。润色/设置与其余前端仍待迁移。详见 backend-tools.md。
 - 多格式预览、Cindy 同款媒体/文件卡片、MD/TXT/HTML/PDF 翻页与页码持久化已接入；音视频控件与模型静态图已迁移。页面逐格式验收及播放限制见 previews.md。Office/压缩包与 Cindy 一样只显示文件卡片。
 
+
+## 剩余差距与迁移顺序（2026-12-09 复核）
+
+对照 Cindy `apps/page`（约 9100 行）与 `apps/brain`，DSH 已覆盖：引擎、同步、预览/卡片、备份 zip、五个 Agent 工具、ID。未完成按依赖顺序：
+
+1. 设置·通用（网格/吸附/动画/滚轮，**本阶段已接入**）；发送偏好待做（需把偏好并入 agent 上下文）。
+2. 素材面板（AssetPanel：搜索、筛选、重用、删除未用；后端已就绪）。
+3. 秘籍面板（PlaybookPanel：增删改、复制、md/zip、斜杠挂载；后端已就绪）。
+4. 画布编辑对齐：Composer 上方整理/回中心、SelectionActions、ContextMenu 全动作、完整快捷键、撤销重做、拖放/粘贴。
+5. PNG 整图/选区导出（canvasArchive 余项）。
+6. 润色（polish/llm，需 DSH 正式模型调用）与输入框接入。
+7. 动画：dissolve/凝聚、整理 520ms、选框/手柄时长、减少动画全链路。
+8. 多语言（i18n 中英，跟随宿主）。
+9. 全量页面回归、媒体连续播放前台验收，最后更新验收清单。
+
 ## 待逐项迁移和验收
 
 | 范围            | Cindy 事实来源                                              | 后端依赖                                                       | UI/UX 验收                                                               |

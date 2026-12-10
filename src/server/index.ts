@@ -10,6 +10,7 @@ import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
 import { createPreviewRoutes } from "./features/previews/previews.routes.js";
+import { createSettingsRoutes } from "./features/settings/settings.routes.js";
 
 import { WorkbenchCommands } from "./features/workbench/commands.js";
 import { createWorkbenchRoutes } from "./features/workbench/workbench.routes.js";
@@ -43,6 +44,7 @@ export function createApp({
     .route("/", createImportRoutes(database))
     .route("/", createPreviewRoutes(database))
     .route("/", createArchiveRoutes(database))
+    .route("/", createSettingsRoutes(database))
     .route("/", createDocumentRoutes(database))
     .route("/", createSelectionRoutes(selections))
     .route("/", createWorkbenchRoutes(commands));

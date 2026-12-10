@@ -34,3 +34,5 @@
 2026-12-09 素材/备份阶段：build 6a10d3803089 的原 7 项工作台回归再次通过；archive-page-check.js 的 5 项备份页面回归通过。独立素材在删除画布后会保留，因此页面脚本现在还会按自身 fixture 的素材 ID 清理，避免留下测试原件；不会清理用户已有素材。
 
 2026-12-09 多格式预览阶段：运行 build a61f99babada；74 pass / 0 fail / 422 expect，24 个测试文件（362ms，仅 bun test 阶段）。check、Client ModuleLoader、真实 Node、456 文件包清单通过。受管页面 Markdown 16 页、TXT 5 页、HTML 3 页、PDF 2 页均生成真实缓存并通过前后翻页/页码持久化；WAV 3 秒波形、STL 1024×1024、VP9/WebM 3 秒封面通过。原 7 项工作台检查通过。测试画布和素材已清理；原生媒体连续播放尚未完整实机验收，详见 previews.md。没有发送聊天、发布 npm 或提交审核。
+
+2026-12-09 设置阶段：build 0ebe91ef73a8；check 75 pass / 0 fail，Client ModuleLoader、真实 Node 烟测和构建提升通过。新增 plugin_settings 表与 /settings 接口（通用：网格/吸附/动画/滚轮），前端设置弹窗实时作用于 SDK 网格、吸附、动画与滚轮。受管浏览器标签已失效、需宿主登录凭据，**本阶段尚未做页面实机验收**，下次获得登录后补测。

@@ -105,3 +105,8 @@ export const assetPreviews = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.assetId, table.key, table.page] })],
 );
+
+export const pluginSettings = sqliteTable("plugin_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});

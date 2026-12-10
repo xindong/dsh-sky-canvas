@@ -15,6 +15,7 @@ import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import { registerMediaRenderers } from "../../previews/cards/mediaRenderer.ts";
 import { InlinePlayback } from "../../previews/controls/InlinePlayback.ts";
 import { createPreviewService } from "../../previews/service.ts";
+import { general, useSettings } from "../../settings/store.ts";
 import { createCommands } from "./commands.ts";
 import { createDisposalScope } from "./disposal.ts";
 import { wirePointer } from "./pointer.ts";
@@ -115,8 +116,21 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       exitDuration: 160,
     });
     scope.defer(() => transformer.destroy());
-    const grid = attachGrid(board, { container: host, mode: "dots" });
+    const grid = attachGrid(board, { container: host, mode: general().grid });
     scope.defer(() => grid.destroy());
+    const snaps = { nodes: "bounds", grid: "grid", none: "none" } as const;
+    const applyGeneral = () => {
+      const settings = general();
+      grid.setMode(settings.grid);
+      board.snapping.configure({ mode: snaps[settings.snap] });
+      board.motion.set(settings.motion);
+    };
+    applyGeneral();
+    scope.defer(
+      useSettings.subscribe((state, previous) => {
+        if (state.general !== previous.general) applyGeneral();
+      }),
+    );
     const guides = attachSnapGuides(board, { container: overlay });
     scope.defer(() => guides.destroy());
     const editor = attachTextEditor(board, { container: text, ariaLabel: "编辑文字" });
