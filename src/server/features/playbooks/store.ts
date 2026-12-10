@@ -32,6 +32,15 @@ export class PlaybookStore {
       return [...own, ...official.map((r) => ({ ...r, uses: stats.get(r.id) ?? 0 }))];
     });
   }
+  async catalogInfo() {
+    const cache = await this.database.read((db) =>
+      db.select().from(playbookCache).where(eq(playbookCache.key, "official")).get(),
+    );
+    return {
+      catalogSource: cache ? ("cloud" as const) : ("fallback" as const),
+      ...(cache ? { syncedAt: new Date(cache.value.syncedAt).toISOString() } : {}),
+    };
+  }
   async search(raw: unknown) {
     const input = searchPlaybookSchema.parse(raw);
     const all = await this.all();

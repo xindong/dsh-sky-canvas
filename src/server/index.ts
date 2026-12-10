@@ -9,6 +9,9 @@ import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
+import type { PlaybookSync } from "./features/playbooks/cloud.js";
+import { createPlaybookRoutes } from "./features/playbooks/playbooks.routes.js";
+import { PlaybookStore } from "./features/playbooks/store.js";
 import { createPreviewRoutes } from "./features/previews/previews.routes.js";
 import { createSettingsRoutes } from "./features/settings/settings.routes.js";
 
@@ -22,11 +25,13 @@ export function createApp({
   selections = new SelectionRegistry(),
   buildInfo,
   commands = new WorkbenchCommands(),
+  playbooks,
 }: {
   database: CanvasDatabase;
   selections?: SelectionRegistry;
   buildInfo?: BuildInfo;
   commands?: WorkbenchCommands;
+  playbooks?: { store: PlaybookStore; sync?: PlaybookSync };
 }) {
   return new Hono()
     .basePath("/sky-canvas/api")
@@ -45,6 +50,10 @@ export function createApp({
     .route("/", createPreviewRoutes(database))
     .route("/", createArchiveRoutes(database))
     .route("/", createSettingsRoutes(database))
+    .route(
+      "/",
+      createPlaybookRoutes(playbooks?.store ?? new PlaybookStore(database), playbooks?.sync),
+    )
     .route("/", createDocumentRoutes(database))
     .route("/", createSelectionRoutes(selections))
     .route("/", createWorkbenchRoutes(commands));

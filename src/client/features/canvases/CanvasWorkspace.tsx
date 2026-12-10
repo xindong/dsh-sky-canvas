@@ -3,6 +3,8 @@ import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AssetPanel } from "../assets/AssetPanel.tsx";
 import { useAssetPanel } from "../assets/state.ts";
+import { PlaybookPanel } from "../playbooks/PlaybookPanel.tsx";
+import { usePlaybookPanel } from "../playbooks/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
 import { SettingsDialog } from "../settings/SettingsDialog.tsx";
 import { installReducedMotion, useSettings, useSettingsSync } from "../settings/store.ts";
@@ -69,9 +71,9 @@ export function CanvasWorkspace() {
             <button
               type="button"
               className={button}
-              disabled
-              title="秘籍（尚在迁移）"
+              title="秘籍"
               aria-label="秘籍"
+              onClick={() => usePlaybookPanel.getState().setOpen(true)}
             >
               <ScrollText size={14} strokeWidth={1.75} />
               <span className="sky:@max-[440px]:hidden">秘籍</span>
@@ -101,6 +103,7 @@ export function CanvasWorkspace() {
           beforePlace={async () => engine?.save()}
           afterPlace={async () => engine?.refresh()}
         />
+        <PlaybookPanel />
         <SettingsDialog />
         <Feedback />
         {canvases.error && (

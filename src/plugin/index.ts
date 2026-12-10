@@ -33,7 +33,13 @@ export function apply(ctx: Context, config: Config) {
     const commands = new WorkbenchCommands();
     const playbooks = new PlaybookStore(database);
     const sync = new PlaybookSync(database);
-    const app = createApp({ database, selections, commands, buildInfo: await readBuildInfo() });
+    const app = createApp({
+      database,
+      selections,
+      commands,
+      playbooks: { store: playbooks, sync },
+      buildInfo: await readBuildInfo(),
+    });
     void sync.sync();
     yield () => sync.dispose();
     yield () => commands.dispose();

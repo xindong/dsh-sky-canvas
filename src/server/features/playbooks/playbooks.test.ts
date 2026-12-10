@@ -82,3 +82,28 @@ test("cloud sync single flight, persistent TTL, ETag 304, invalid bundle and off
   expect(await store.all()).toHaveLength(1);
   await expect(store.edit({ op: "delete", id: "pb_cloud" })).rejects.toThrow("只读");
 });
+
+test("panel routes list, read without counting use, edit and protect official records", async () => {
+  const { createDatabase } = await import("../../db/index.js");
+  const { createApp } = await import("../../index.js");
+  const database = await createDatabase(":memory:");
+  const app = createApp({ database });
+  const base = "/sky-canvas/api/playbooks";
+  const json = (body: unknown) => ({
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const list = await (await app.request(base)).json();
+  expect(list.builtinTotal).toBeGreaterThan(0);
+  expect(list.catalogSource).toBe("fallback");
+  const official = list.items[0].id;
+  expect((await app.request(`${base}/${official}`)).status).toBe(200);
+  expect((await (await app.request(`${base}/${official}`)).json()).item.uses).toBe(0);
+  expect((await app.request(base, json({ op: "delete", id: official }))).status).toBe(400);
+  const created = await (await app.request(base, json({ op: "create", name: "我的" }))).json();
+  expect((await (await app.request(`${base}?query=我的`)).json()).mineTotal).toBe(1);
+  expect((await app.request(base, json({ op: "delete", id: created.id }))).status).toBe(200);
+  expect((await app.request(`${base}/${created.id}`)).status).toBe(404);
+  database.close();
+});
