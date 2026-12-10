@@ -2,6 +2,7 @@ import type { PixiBoard } from "pixiboardjs";
 import type { TextEditorController } from "pixiboardjs/browser";
 import type { BoardNode } from "pixiboardjs/core";
 import { createNodeId } from "../../../../shared/board/id.ts";
+import { translate } from "../../../i18n/index.ts";
 import { notify } from "../feedback.ts";
 import {
   nudgeSelection,
@@ -88,10 +89,10 @@ export function createCommands(
       if (present.length) board.viewport.fitNodes(present);
     },
     tidy: () => {
-      if (!tidyBoard(board, host)) notify("至少需要两个节点才能整理");
+      if (!tidyBoard(board, host)) notify(translate("cmd.tidyNeedsTwo"));
     },
     restoreRatio: (id: string) => {
-      if (!restoreAspectRatio(board, id)) notify("没有可恢复的原始比例");
+      if (!restoreAspectRatio(board, id)) notify(translate("cmd.noRatio"));
     },
   };
   const key = (event: KeyboardEvent) => {

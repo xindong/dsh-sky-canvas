@@ -1,5 +1,6 @@
 import { StickyNote, Upload } from "lucide-react";
 import { useEffect } from "react";
+import type { Translate } from "../../i18n/index.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
 
 export type LinkMenu = { x: number; y: number; at: { x: number; y: number }; linkFrom: string };
@@ -33,16 +34,16 @@ function pickFiles(): Promise<File[]> {
   });
 }
 
-export function linkActions(engine: ReadyBoard, menu: LinkMenu) {
+export function linkActions(engine: ReadyBoard, menu: LinkMenu, t: Translate) {
   return [
     {
-      label: "新建便签并连线",
+      label: t("link.newNote"),
       icon: StickyNote,
       shortcut: "",
       run: () => engine.commands.addNote(menu.at, menu.linkFrom),
     },
     {
-      label: "导入并连线",
+      label: t("link.import"),
       icon: Upload,
       shortcut: "",
       run: async () => {

@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronDown, Pencil, Plus, Trash2 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import { api } from "../../lib/api.ts";
 import { useArchiveActions } from "../archives/useArchiveActions.tsx";
 import { pop } from "./motion.ts";
@@ -17,6 +18,7 @@ export function CanvasMenu({
   save?: () => Promise<void>;
   exportPng?: (name: string) => Promise<{ filename: string; selectedOnly: boolean }>;
 }) {
+  const t = useT();
   const query = useCanvases(),
     create = useCreateCanvas(),
     queries = useQueryClient();
@@ -51,7 +53,7 @@ export function CanvasMenu({
         name === undefined
           ? await route.$delete({ param: { id } })
           : await route.$patch({ param: { id }, json: { name } });
-      if (!result.ok) throw new Error("画布更新失败");
+      if (!result.ok) throw new Error(t("menu.updateFailed"));
       await queries.invalidateQueries({ queryKey: ["sky-canvas", "canvases"] });
     } catch (cause) {
       setError(String(cause));
@@ -63,10 +65,10 @@ export function CanvasMenu({
         type="button"
         className={`${button} sky:max-w-42 sky:px-2`}
         onClick={() => setOpen(!open)}
-        aria-label="切换画布"
+        aria-label={t("menu.switch")}
         aria-expanded={open}
       >
-        <span className="sky:truncate sky:max-w-35">{current?.name ?? "无界画布"}</span>
+        <span className="sky:truncate sky:max-w-35">{current?.name ?? t("menu.untitled")}</span>
         <ChevronDown size={12} className={open ? "sky:rotate-180" : ""} />
       </button>
       <AnimatePresence>
@@ -93,12 +95,12 @@ export function CanvasMenu({
                     >
                       <input
                         name="name"
-                        aria-label="画布名称"
+                        aria-label={t("menu.name")}
                         defaultValue={item.name}
                         maxLength={60}
                         className="sky:min-w-0 sky:flex-1 sky:h-[30px] sky:bg-transparent sky:text-foreground sky:border sky:border-border sky:rounded"
                       />
-                      <button type="submit" className={button} aria-label="保存名称">
+                      <button type="submit" className={button} aria-label={t("menu.saveName")}>
                         <Check size={14} />
                       </button>
                     </form>
@@ -120,7 +122,7 @@ export function CanvasMenu({
                       </button>
                       <button
                         type="button"
-                        title="重命名"
+                        title={t("menu.rename")}
                         className={`${button} sky:w-6 sky:justify-center sky:opacity-0 sky:group-hover:opacity-100 sky:focus:opacity-100 sky:pointer-coarse:opacity-100`}
                         onClick={() => setRenaming(item.id)}
                       >
@@ -128,7 +130,7 @@ export function CanvasMenu({
                       </button>
                       <button
                         type="button"
-                        title={confirm === item.id ? "再次点击删除" : "删除画布"}
+                        title={confirm === item.id ? t("menu.deleteConfirm") : t("menu.delete")}
                         className={`${button} sky:w-6 sky:justify-center sky:opacity-0 sky:group-hover:opacity-100 sky:focus:opacity-100 ${confirm === item.id ? "sky:opacity-100 sky:text-red-500" : ""}`}
                         onClick={() => {
                           if (confirm === item.id) {
@@ -155,7 +157,7 @@ export function CanvasMenu({
               }}
             >
               <Plus size={14} />
-              新建画布
+              {t("menu.create")}
             </button>
             {archive.controls}
             {(error || query.error || create.error) && (

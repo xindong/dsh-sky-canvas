@@ -1,6 +1,7 @@
 // Source: Cindy sky-canvas board/canvasArchive.ts exportCanvasPng (MIT).
 import type { PixiBoard } from "pixiboardjs";
 import { loadPixiRuntime } from "pixiboardjs/browser";
+import { translate } from "../../../i18n/index.ts";
 
 const MAX_EDGE = 4096;
 const PADDING = 48;
@@ -30,11 +31,11 @@ export async function exportCanvasPng(
   host: HTMLElement,
   canvasName: string,
 ): Promise<{ filename: string; selectedOnly: boolean }> {
-  if (!app?.renderer?.extract?.canvas) throw new Error("画布渲染器尚未就绪");
+  if (!app?.renderer?.extract?.canvas) throw new Error(translate("export.notReady"));
   const all = board.nodes.list().filter((node) => node.visible !== false);
   const picked = all.filter((node) => board.selection.get().includes(node.id));
   const targets = picked.length ? picked : all;
-  if (!targets.length) throw new Error("画布还是空的，没有可导出的内容");
+  if (!targets.length) throw new Error(translate("export.empty"));
   const minX = Math.min(...targets.map((n) => n.x)),
     minY = Math.min(...targets.map((n) => n.y));
   const maxX = Math.max(...targets.map((n) => n.x + n.width)),
@@ -66,7 +67,10 @@ export async function exportCanvasPng(
     app.render?.();
   }
   const blob = await new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("PNG 生成失败"))), "image/png"),
+    canvas.toBlob(
+      (b) => (b ? resolve(b) : reject(new Error(translate("export.pngFailed")))),
+      "image/png",
+    ),
   );
   const filename = `${safeName(canvasName)}${picked.length ? "-selection" : ""}.png`;
   const link = document.createElement("a");

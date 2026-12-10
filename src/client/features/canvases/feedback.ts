@@ -1,11 +1,12 @@
 import { create } from "zustand";
+import { translate } from "../../i18n/index.ts";
 
 export const useFeedback = create<{
   operation?: { id: string; title: string; subtitle: string };
   notice?: { id: string; title: string; error: boolean };
 }>(() => ({}));
 export function beginOperation(title: string, subtitle: string) {
-  if (useFeedback.getState().operation) throw new Error("请等待当前操作完成");
+  if (useFeedback.getState().operation) throw new Error(translate("busy.wait"));
   const id = crypto.randomUUID();
   useFeedback.setState({ operation: { id, title, subtitle } });
   return () => {

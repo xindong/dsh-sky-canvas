@@ -13,9 +13,10 @@ import type { PixiBoard } from "pixiboardjs";
 import { layoutTextNode, TEXT_NOTE_TONES, type TextNodeTone } from "pixiboardjs";
 import type { JsonValue } from "pixiboardjs/core";
 import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
+import { useT } from "../../i18n/index.ts";
 import { actionButton } from "../previews/controls/action-style.ts";
 import { toneTokens } from "./board/theme.ts";
-import { labels, stepFont } from "./note-style.ts";
+import { stepFont } from "./note-style.ts";
 import { placeAbove } from "./placeAbove.ts";
 
 const sep = "sky:mx-[3px] sky:h-3.5 sky:w-px sky:bg-border";
@@ -28,6 +29,7 @@ export function NoteActions({
   host: HTMLElement;
   edit: (id: string) => void;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const [, render] = useReducer((value: number) => value + 1, 0);
   const ids = board.selection.get();
@@ -69,7 +71,7 @@ export function NoteActions({
       ref={ref}
       data-selection-actions
       role="toolbar"
-      aria-label="便签样式"
+      aria-label={t("note.label")}
       className="sky:absolute sky:z-12 sky:flex sky:items-center sky:gap-px sky:h-7 sky:px-[2px] sky:-translate-x-1/2 sky:text-secondary sky:bg-surface/90 sky:backdrop-blur-xl sky:border-[0.5px] sky:border-border sky:rounded-[7px] sky:shadow-sm sky:pointer-events-auto"
       onPointerDown={(event) => {
         event.preventDefault();
@@ -96,8 +98,8 @@ export function NoteActions({
         <button
           key={tone}
           type="button"
-          title={labels[tone]}
-          aria-label={labels[tone]}
+          title={t(`tone.${tone}`)}
+          aria-label={t(`tone.${tone}`)}
           aria-pressed={note && layout.tone === tone}
           onClick={() => update({ tone })}
           className="sky:grid sky:size-6 sky:place-items-center sky:border-0 sky:bg-transparent sky:cursor-pointer sky:p-0"
@@ -111,8 +113,8 @@ export function NoteActions({
       <span className={sep} aria-hidden />
       <button
         type="button"
-        title="便签"
-        aria-label="便签"
+        title={t("note.note")}
+        aria-label={t("note.note")}
         className={`${actionButton} ${active(note)}`}
         onClick={() => update({ variant: "note" })}
       >
@@ -120,8 +122,8 @@ export function NoteActions({
       </button>
       <button
         type="button"
-        title="纯文字"
-        aria-label="纯文字"
+        title={t("note.plain")}
+        aria-label={t("note.plain")}
         className={`${actionButton} ${active(!note)}`}
         onClick={() => update({ variant: "plain" })}
       >
@@ -131,8 +133,8 @@ export function NoteActions({
       {note && (
         <button
           type="button"
-          title="自动字号"
-          aria-label="自动字号"
+          title={t("note.autoFit")}
+          aria-label={t("note.autoFit")}
           className={`${actionButton} sky:w-auto sky:px-1.5 sky:text-[11px] ${active(layout.autoFit)}`}
           onClick={() =>
             update({
@@ -141,13 +143,13 @@ export function NoteActions({
             })
           }
         >
-          自动
+          {t("note.auto")}
         </button>
       )}
       <button
         type="button"
-        title="缩小字号"
-        aria-label="缩小字号"
+        title={t("note.smaller")}
+        aria-label={t("note.smaller")}
         className={actionButton}
         onClick={() => update({ fontSize: stepFont(layout.fontSize, -1), autoFit: false })}
       >
@@ -158,8 +160,8 @@ export function NoteActions({
       </span>
       <button
         type="button"
-        title="放大字号"
-        aria-label="放大字号"
+        title={t("note.larger")}
+        aria-label={t("note.larger")}
         className={actionButton}
         onClick={() => update({ fontSize: stepFont(layout.fontSize, 1), autoFit: false })}
       >
@@ -168,9 +170,9 @@ export function NoteActions({
       <span className={sep} aria-hidden />
       {(
         [
-          ["left", AlignLeft, "左对齐"],
-          ["center", AlignCenter, "居中"],
-          ["right", AlignRight, "右对齐"],
+          ["left", AlignLeft, t("note.alignLeft")],
+          ["center", AlignCenter, t("note.alignCenter")],
+          ["right", AlignRight, t("note.alignRight")],
         ] as const
       ).map(([align, Icon, label]) => (
         <button
@@ -187,8 +189,8 @@ export function NoteActions({
       <span className={sep} aria-hidden />
       <button
         type="button"
-        title="编辑文字"
-        aria-label="编辑文字"
+        title={t("note.edit")}
+        aria-label={t("note.edit")}
         className={actionButton}
         onClick={() => edit(node.id)}
       >

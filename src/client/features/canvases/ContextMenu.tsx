@@ -17,12 +17,14 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
 import { hitNode } from "./board/pointer.ts";
 import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
 import { pop } from "./motion.ts";
 
 export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
+  const t = useT();
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
@@ -76,29 +78,34 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
     !engine || !menu
       ? []
       : menu.linkFrom
-        ? linkActions(engine, menu as LinkMenu)
+        ? linkActions(engine, menu as LinkMenu, t)
         : node
           ? [
               {
-                label: node.type === "text" ? "编辑文字" : "重命名",
+                label: node.type === "text" ? t("ctx.editText") : t("ctx.rename"),
                 icon: Pencil,
                 run: () => {
                   if (node.type === "text") engine.editor.open(node.id);
                   else engine.rename(node.id);
                 },
               },
-              { label: "复制", icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
-              { label: "剪切", icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
-              { label: "复制一份", icon: CopyPlus, shortcut: "⌘D", run: engine.commands.duplicate },
+              { label: t("ctx.copy"), icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
+              { label: t("ctx.cut"), icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
               {
-                label: "复制名称",
+                label: t("ctx.duplicate"),
+                icon: CopyPlus,
+                shortcut: "⌘D",
+                run: engine.commands.duplicate,
+              },
+              {
+                label: t("ctx.copyName"),
                 icon: Type,
                 run: () => navigator.clipboard.writeText(node.name ?? node.id),
               },
               ...(node.assetRefs?.primary
                 ? [
                     {
-                      label: "下载原件",
+                      label: t("ctx.download"),
                       icon: Download,
                       run: () => {
                         const assetId = node.assetRefs?.primary?.assetId;
@@ -114,17 +121,17 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
               ...(Number((node.props as Record<string, unknown> | undefined)?.intrinsicWidth) > 0
                 ? [
                     {
-                      label: "恢复原始比例",
+                      label: t("ctx.restoreRatio"),
                       icon: Ratio,
                       run: () => engine.commands.restoreRatio(node.id),
                     },
                   ]
                 : []),
-              { label: "删除", icon: Trash2, shortcut: "⌫", run: engine.commands.remove },
+              { label: t("ctx.delete"), icon: Trash2, shortcut: "⌫", run: engine.commands.remove },
             ]
           : [
               {
-                label: "新建便签",
+                label: t("ctx.newNote"),
                 icon: StickyNote,
                 shortcut: "N",
                 run: () => engine.commands.addNote(menu.at),
@@ -132,19 +139,19 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
               ...(engine.commands.canPaste()
                 ? [
                     {
-                      label: "粘贴",
+                      label: t("ctx.paste"),
                       icon: ClipboardPaste,
                       shortcut: "⌘V",
                       run: engine.commands.paste,
                     },
                   ]
                 : []),
-              { label: "撤销", icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
-              { label: "重做", icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
-              { label: "整理节点", icon: LayoutGrid, run: engine.commands.tidy },
-              { label: "回到中心", icon: Maximize, shortcut: "Home", run: engine.commands.fit },
+              { label: t("ctx.undo"), icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
+              { label: t("ctx.redo"), icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
+              { label: t("ctx.tidy"), icon: LayoutGrid, run: engine.commands.tidy },
+              { label: t("ctx.fit"), icon: Maximize, shortcut: "Home", run: engine.commands.fit },
               ...(engine.refresh
-                ? [{ label: "重新加载画布", icon: RefreshCw, run: () => engine.refresh?.() }]
+                ? [{ label: t("ctx.reload"), icon: RefreshCw, run: () => engine.refresh?.() }]
                 : []),
             ];
   return (

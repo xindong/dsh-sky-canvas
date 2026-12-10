@@ -1,11 +1,13 @@
 import { Check, Infinity as InfinityIcon, TriangleAlert, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
+import { useT } from "../../i18n/index.ts";
 import { useFeedback } from "./feedback.ts";
 import { quick } from "./motion.ts";
 
 /** Cindy status card / top toast, with DSH semantic colors. No extra canvas actions. */
 export function Feedback() {
+  const t = useT();
   const { operation, notice } = useFeedback();
   useEffect(() => {
     if (!notice || notice.error) return;
@@ -87,7 +89,7 @@ export function Feedback() {
             <span className="sky:text-[13px] sky:font-medium">{notice.title}</span>
             <button
               type="button"
-              aria-label="关闭提示"
+              aria-label={t("feedback.close")}
               onClick={() => useFeedback.setState({ notice: undefined })}
               className="sky:grid sky:size-6 sky:shrink-0 sky:place-items-center sky:border-0 sky:bg-transparent sky:text-secondary sky:cursor-pointer"
             >

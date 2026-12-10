@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import { useImportFiles } from "../previews/import.ts";
 import { type BoardEngine, createEngine } from "./board/engine.ts";
 import { listenPaste } from "./board/paste.ts";
@@ -23,6 +24,7 @@ export function BoardSurface({
   inputRef: RefObject<HTMLInputElement | null>;
   onReady: (engine: ReadyBoard | undefined) => void;
 }) {
+  const t = useT();
   const surface = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export function BoardSurface({
     <div
       className="sky:absolute sky:inset-0 sky:overflow-hidden"
       role="application"
-      aria-label="无限画布"
+      aria-label={t("board.label")}
       inert={importing || !!operation}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;

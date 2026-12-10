@@ -1,6 +1,7 @@
 import type { WorkspaceSelectedHandler } from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type {
   InjectFace,
+  PropsLocale,
   PropsRenderFactories,
   PropsRenderSlots,
   PropsRuntime,
@@ -19,7 +20,9 @@ declare module "@deepseek-ai/dsh-client-ui-slots/client" {
 export interface HostServices {
   openWorkspace: WorkspaceSelectedHandler;
 }
-export type WorkbenchProps = PropsRuntime<"main"> & PropsRenderSlots<"sky-canvas.conversation">;
+export type WorkbenchProps = PropsRuntime<"main"> &
+  PropsRenderSlots<"sky-canvas.conversation"> &
+  PropsLocale<"sky-canvas">;
 export type NativeConversationProps = PropsRuntime<"sky-canvas.conversation"> &
   PropsRenderFactories &
   InjectFace<{ host: HostServices }>;

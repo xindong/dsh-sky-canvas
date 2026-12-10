@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InferResponseType } from "hono/client";
+import { translate } from "../../i18n/index.ts";
 import { api } from "../../lib/api.ts";
 import { useCanvasState } from "./state.ts";
 export function useCanvases() {
@@ -8,7 +9,7 @@ export function useCanvases() {
     refetchInterval: 2000,
     queryFn: async () => {
       const res = await api["sky-canvas"].api.canvases.$get();
-      if (!res.ok) throw new Error(`无法读取画布（${res.status}）`);
+      if (!res.ok) throw new Error(translate("canvas.loadFailed", { status: res.status }));
       return res.json();
     },
   });
@@ -18,7 +19,7 @@ export function useCreateCanvas() {
   return useMutation({
     mutationFn: async () => {
       const res = await api["sky-canvas"].api.canvases.$post({ json: {} });
-      if (!res.ok) throw new Error(`创建画布失败（${res.status}）`);
+      if (!res.ok) throw new Error(translate("canvas.createFailed", { status: res.status }));
       return res.json();
     },
     onSuccess: async ({ item }) => {

@@ -1,5 +1,6 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
+import { translate } from "../../../i18n/index.ts";
 import { motion } from "./tidyMotion.ts";
 
 /** Serialize local edits. A conflicting writer never silently overwrites the local board. */
@@ -12,7 +13,7 @@ export async function syncBoard(
   const controller = new AbortController();
   const read = async () => {
     const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`无法读取画布（${response.status}）`);
+    if (!response.ok) throw new Error(translate("sync.loadFailed", { status: response.status }));
     return (await response.json()).document as BoardDocument;
   };
   let base = await read();
@@ -60,9 +61,9 @@ export async function syncBoard(
           `sky-canvas:recovery:${canvasId}`,
           JSON.stringify(board.document.toJSON()),
         );
-        throw new Error("画布存在并发修改，本地内容已保存在浏览器恢复副本中，请勿关闭此页面");
+        throw new Error(translate("sync.conflict"));
       }
-      if (!response.ok) throw new Error("画布保存失败，请保持页面打开");
+      if (!response.ok) throw new Error(translate("sync.saveFailed"));
       base = (await response.json()).document;
       savedSnapshot = serialized;
       failed = false;
@@ -140,7 +141,7 @@ export async function syncBoard(
     flush,
     assertSaved: () => {
       if (dirty || conflicted || JSON.stringify(snapshot()) !== savedSnapshot)
-        throw new Error("画布尚未保存成功，请先处理保存错误再导入");
+        throw new Error(translate("sync.unsaved"));
     },
     dispose: async () => {
       off();

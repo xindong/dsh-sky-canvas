@@ -13,6 +13,7 @@ import {
 } from "pixiboardjs/browser";
 import { createBoardIdFactory } from "../../../../shared/board/id.ts";
 import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
+import { translate } from "../../../i18n/index.ts";
 import { registerMediaRenderers } from "../../previews/cards/mediaRenderer.ts";
 import { InlinePlayback } from "../../previews/controls/InlinePlayback.ts";
 import { createPreviewService } from "../../previews/service.ts";
@@ -143,7 +144,10 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     );
     const guides = attachSnapGuides(board, { container: overlay });
     scope.defer(() => guides.destroy());
-    const editor = attachTextEditor(board, { container: text, ariaLabel: "编辑文字" });
+    const editor = attachTextEditor(board, {
+      container: text,
+      ariaLabel: translate("editor.label"),
+    });
     scope.defer(() => editor.destroy());
     const linkDrops = createEmitter<ConnectionDropInfo>();
     const connections = await attachConnections(board, {

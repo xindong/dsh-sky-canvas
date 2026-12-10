@@ -1,6 +1,7 @@
 import { Library, Plus, ScrollText, Settings2 } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "../../i18n/index.ts";
 import { AssetPanel } from "../assets/AssetPanel.tsx";
 import { useAssetPanel } from "../assets/state.ts";
 import { PlaybookPanel } from "../playbooks/PlaybookPanel.tsx";
@@ -20,6 +21,7 @@ import { useAssetJump } from "./useAssetJump.ts";
 const button =
   "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-secondary sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:hover:bg-muted sky:hover:text-foreground sky:disabled:opacity-40 sky:disabled:cursor-default";
 export function CanvasWorkspace() {
+  const t = useT();
   const canvases = useCanvases();
   useSettingsSync();
   useEffect(installReducedMotion, []);
@@ -48,7 +50,7 @@ export function CanvasWorkspace() {
         />
         <div className="sky:pointer-events-none sky:absolute sky:inset-x-0 sky:top-0 sky:z-10 sky:flex sky:justify-center sky:@container">
           <nav
-            aria-label="画布工具栏"
+            aria-label={t("toolbar.label")}
             className="sky:pointer-events-auto sky:relative sky:mt-3 sky:flex sky:items-center sky:gap-[2px] sky:p-1 sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/90 sky:shadow-md sky:backdrop-blur-xl sky:max-w-[calc(100%-24px)]"
           >
             <CanvasMenu save={engine?.save} exportPng={engine?.exportPng} />
@@ -57,38 +59,38 @@ export function CanvasWorkspace() {
               type="button"
               className={button}
               disabled={!engine}
-              title="导入"
-              aria-label="导入"
+              title={t("toolbar.import")}
+              aria-label={t("toolbar.import")}
               onClick={() => input.current?.click()}
             >
               <Plus size={14} strokeWidth={1.75} />
-              <span className="sky:@max-[440px]:hidden">导入</span>
+              <span className="sky:@max-[440px]:hidden">{t("toolbar.import")}</span>
             </button>
             <button
               type="button"
               className={button}
-              title="素材"
-              aria-label="素材"
+              title={t("toolbar.assets")}
+              aria-label={t("toolbar.assets")}
               onClick={() => useAssetPanel.getState().setOpen(true)}
             >
               <Library size={14} strokeWidth={1.75} />
-              <span className="sky:@max-[440px]:hidden">素材</span>
+              <span className="sky:@max-[440px]:hidden">{t("toolbar.assets")}</span>
             </button>
             <button
               type="button"
               className={button}
-              title="秘籍"
-              aria-label="秘籍"
+              title={t("toolbar.playbooks")}
+              aria-label={t("toolbar.playbooks")}
               onClick={() => usePlaybookPanel.getState().setOpen(true)}
             >
               <ScrollText size={14} strokeWidth={1.75} />
-              <span className="sky:@max-[440px]:hidden">秘籍</span>
+              <span className="sky:@max-[440px]:hidden">{t("toolbar.playbooks")}</span>
             </button>
             <button
               type="button"
               className={`${button} sky:w-7 sky:p-0`}
-              title="设置"
-              aria-label="设置"
+              title={t("toolbar.settings")}
+              aria-label={t("toolbar.settings")}
               onClick={() => useSettings.getState().setOpen(true)}
             >
               <Settings2 size={14} strokeWidth={1.75} />

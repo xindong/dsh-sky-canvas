@@ -23,10 +23,12 @@ import {
   WORKBENCH_PANEL,
 } from "../client/features/workbench/navigation.ts";
 import { WorkbenchEntry } from "../client/features/workbench/WorkbenchEntry.tsx";
+import { installLocale, NAMESPACE } from "../client/i18n/index.ts";
 
 declare const __SKY_SOURCE_ID__: string;
 export const inject = [
   "slots",
+  "locale",
   "layout",
   "sessions",
   "conversation",
@@ -35,6 +37,7 @@ export const inject = [
   "uiWorkspace",
 ];
 export function apply(ctx: Context) {
+  installLocale(ctx);
   ctx.effect(
     () => () => {
       disposeImageWorker();
@@ -82,6 +85,7 @@ export function apply(ctx: Context) {
           {
             name: "main",
             key: "dsh-sky-canvas",
+            locale: NAMESPACE,
             children: { "sky-canvas.conversation": { kind: "single", scope: "session-maybe" } },
           },
           WorkbenchEntry,

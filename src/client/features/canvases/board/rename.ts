@@ -1,5 +1,6 @@
 // Source: Cindy sky-canvas board/textEdit.ts beginNodeRename (MIT).
 import type { PixiBoard } from "pixiboardjs";
+import { translate } from "../../../i18n/index.ts";
 import { mediaContentRect } from "../../previews/cards/media-state.ts";
 import { mediaNode } from "../../previews/controls/media-utils.ts";
 import { nodeName } from "./labels.ts";
@@ -21,7 +22,7 @@ export function beginNodeRename(
   input.value = input.placeholder = nodeName(start);
   input.maxLength = 160;
   input.spellcheck = false;
-  input.setAttribute("aria-label", "节点名称");
+  input.setAttribute("aria-label", translate("rename.label"));
   Object.assign(input.style, {
     position: "fixed",
     zIndex: "30",

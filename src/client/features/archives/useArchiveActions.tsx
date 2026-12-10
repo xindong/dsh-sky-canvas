@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Download, ImageDown, Upload } from "lucide-react";
 import { useRef } from "react";
+import { useT } from "../../i18n/index.ts";
 import { api } from "../../lib/api.ts";
 import { beginOperation, notify } from "../canvases/feedback.ts";
 import { useCanvasState } from "../canvases/state.ts";
@@ -14,21 +15,22 @@ export function useArchiveActions(
   exportPng?: (name: string) => Promise<{ filename: string; selectedOnly: boolean }>,
 ) {
   const input = useRef<HTMLInputElement>(null);
+  const t = useT();
   const queries = useQueryClient();
   const perform = async (kind: "export" | "import", file?: File) => {
     let release: (() => void) | undefined;
     try {
       release = beginOperation(
-        kind === "export" ? "正在打包画布" : "正在导入画布",
-        kind === "export" ? "正在整理节点与原始素材…" : "正在解包并校验备份文件…",
+        kind === "export" ? t("archive.exporting") : t("archive.importing"),
+        kind === "export" ? t("archive.exportingHint") : t("archive.importingHint"),
       );
       await save?.();
       if (kind === "export") {
-        if (!canvas) throw new Error("请先选择画布");
+        if (!canvas) throw new Error(t("archive.pickFirst"));
         const response = await api["sky-canvas"].api.canvases[":id"].archive.$get({
           param: { id: canvas.id },
         });
-        if (!response.ok) throw new Error("画布备份导出失败");
+        if (!response.ok) throw new Error(t("archive.exportFailed"));
         const url = URL.createObjectURL(await response.blob());
         try {
           const link = document.createElement("a");
@@ -37,7 +39,9 @@ export function useArchiveActions(
           link.click();
           const missing = Number(response.headers.get("X-Sky-Missing-Assets") || 0);
           notify(
-            missing ? `已导出画布，缺少 ${missing} 份原始素材` : `已导出画布备份 ${link.download}`,
+            missing
+              ? t("archive.exportedMissing", { missing })
+              : t("archive.exported", { name: link.download }),
           );
         } finally {
           setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -47,13 +51,17 @@ export function useArchiveActions(
         const form = new FormData();
         form.set("file", file);
         const response = await fetch("/sky-canvas/api/archives", { method: "POST", body: form });
-        if (!response.ok) throw new Error("这不是有效的无界画布备份文件，或文件已损坏");
+        if (!response.ok) throw new Error(t("archive.invalid"));
         const result = await response.json();
-        if (!result.item) throw new Error("画布导入失败");
+        if (!result.item) throw new Error(t("archive.importFailed"));
         await queries.invalidateQueries({ queryKey: ["sky-canvas", "canvases"] });
         useCanvasState.getState().select(result.item.id);
         notify(
-          `已导入「${result.canvasName}」，${result.nodeCount} 个节点、${result.assetCount} 份素材`,
+          t("archive.imported", {
+            name: result.canvasName,
+            nodes: result.nodeCount,
+            assets: result.assetCount,
+          }),
         );
       }
     } catch (cause) {
@@ -66,9 +74,13 @@ export function useArchiveActions(
     let release: (() => void) | undefined;
     try {
       if (!exportPng || !canvas) return;
-      release = beginOperation("正在导出 PNG", "正在渲染画布…");
+      release = beginOperation(t("archive.pngRendering"), t("archive.pngHint"));
       const result = await exportPng(canvas.name);
-      notify(result.selectedOnly ? `已导出选区 ${result.filename}` : `已导出 ${result.filename}`);
+      notify(
+        result.selectedOnly
+          ? t("archive.pngSelection", { name: result.filename })
+          : t("archive.pngDone", { name: result.filename }),
+      );
     } catch (cause) {
       notify(cause instanceof Error ? cause.message : String(cause), true);
     } finally {
@@ -81,7 +93,7 @@ export function useArchiveActions(
         <button
           type="button"
           disabled={!exportPng || !canvas}
-          aria-label="导出 PNG"
+          aria-label={t("archive.png")}
           className={style}
           onClick={() => {
             close();
@@ -89,12 +101,12 @@ export function useArchiveActions(
           }}
         >
           <ImageDown size={14} />
-          导出 PNG
+          {t("archive.png")}
         </button>
         <button
           type="button"
           disabled={!save || !canvas}
-          aria-label="导出画布"
+          aria-label={t("archive.export")}
           className={style}
           onClick={() => {
             close();
@@ -102,12 +114,12 @@ export function useArchiveActions(
           }}
         >
           <Download size={14} />
-          导出画布
+          {t("archive.export")}
         </button>
         <button
           type="button"
           disabled={!save}
-          aria-label="导入画布"
+          aria-label={t("archive.import")}
           className={style}
           onClick={() => {
             close();
@@ -115,14 +127,14 @@ export function useArchiveActions(
           }}
         >
           <Upload size={14} />
-          导入画布
+          {t("archive.import")}
         </button>
       </div>
     ),
     input: (
       <input
         ref={input}
-        aria-label="导入画布备份"
+        aria-label={t("archive.importLabel")}
         type="file"
         accept=".zip,application/zip"
         hidden
