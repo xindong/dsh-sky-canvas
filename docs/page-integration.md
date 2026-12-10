@@ -1,3 +1,11 @@
+# 画布实时推送
+
+后端每次提交了真正修改行的事务（`insert/update/delete/replace`），`CanvasDatabase.changes` 就发一次通知；纯读（`GET /document` 也走 `write`）不会触发，否则会形成"读→通知→再读"的回路。`GET /sky-canvas/api/events` 是 SSE：连上先发 `ready`，之后每次变更合并（40ms）为一条 `changed`，20 秒一次心跳；关库时流自动结束。
+
+前端 `lib/events.ts` 共享一条 `EventSource`，最后一个订阅者离开就关闭，`ready` 与 `changed` 都触发对账（断线重连后补拉）。画布同步 `syncBoard` 与画布列表收到后立刻对账；原来的 2 秒轮询降为兜底：文档每 10 秒、列表每 15 秒，用于流被缓冲或停滞。对账规则不变：本地有未保存修改、正在保存或在动画中时不覆盖，revision 相同则不动。
+
+开发宿主实测：Agent 面板画一个节点，页面约 50ms 后重新拉取文档，空闲时无请求。未做真实 DSH 宿主验收：宿主的 Web 服务是否缓冲 SSE 需要在 `host:refresh` 后确认，缓冲时会退回兜底轮询。
+
 # 浏览器联调桥（开发宿主）
 
 `bun run dev` 启动 Vite + 开发宿主，在普通浏览器打开即可，不需要登录 DSH：
