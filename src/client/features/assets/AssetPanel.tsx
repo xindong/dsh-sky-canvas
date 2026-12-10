@@ -12,10 +12,12 @@ export function AssetPanel({
   canvasId,
   beforePlace,
   afterPlace,
+  onJump,
 }: {
   canvasId?: string;
   beforePlace: () => Promise<void>;
   afterPlace: () => Promise<void>;
+  onJump: (canvasId: string, assetId: string) => void;
 }) {
   const open = useAssetPanel((state) => state.open);
   const close = () => useAssetPanel.getState().setOpen(false);
@@ -41,6 +43,7 @@ export function AssetPanel({
               canvasId={canvasId}
               beforePlace={beforePlace}
               afterPlace={afterPlace}
+              onJump={onJump}
               onClose={close}
             />
           </motion.div>
@@ -53,11 +56,13 @@ function Panel({
   canvasId,
   beforePlace,
   afterPlace,
+  onJump,
   onClose,
 }: {
   canvasId?: string;
   beforePlace: () => Promise<void>;
   afterPlace: () => Promise<void>;
+  onJump: (canvasId: string, assetId: string) => void;
   onClose: () => void;
 }) {
   const query = useAssets(true);
@@ -157,6 +162,10 @@ function Panel({
                 asset={asset}
                 selected={selected.includes(asset.assetId)}
                 onPick={(shift) => pick(index, asset.assetId, shift)}
+                onJump={(target) => {
+                  onClose();
+                  onJump(target, asset.assetId);
+                }}
               />
             ))}
           </div>

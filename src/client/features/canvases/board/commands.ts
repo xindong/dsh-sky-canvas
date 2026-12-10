@@ -82,6 +82,11 @@ export function createCommands(
     redo: () => board.history.redo(),
     fit: () => board.viewport.fitNodes(board.nodes.list().map((node) => node.id)),
     canPaste: () => clipboard.length > 0,
+    focusNodes: (ids: string[]) => {
+      const present = ids.filter((id) => board.nodes.get(id));
+      board.selection.set(present);
+      if (present.length) board.viewport.fitNodes(present);
+    },
     tidy: () => {
       if (!tidyBoard(board, host)) notify("至少需要两个节点才能整理");
     },

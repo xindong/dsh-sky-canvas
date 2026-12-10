@@ -15,6 +15,7 @@ import { Feedback } from "./Feedback.tsx";
 import { NoteActions } from "./NoteActions.tsx";
 import { useCanvases } from "./queries.ts";
 import { useCanvasState } from "./state.ts";
+import { useAssetJump } from "./useAssetJump.ts";
 
 const button =
   "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-secondary sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:hover:bg-muted sky:hover:text-foreground sky:disabled:opacity-40 sky:disabled:cursor-default";
@@ -26,6 +27,7 @@ export function CanvasWorkspace() {
   const [engine, setEngine] = useState<ReadyBoard>();
   const onReady = useCallback((engine: ReadyBoard | undefined) => setEngine(engine), []);
   const input = useRef<HTMLInputElement>(null);
+  const jump = useAssetJump(engine, selectedId, select);
   const items = canvases.data?.items ?? [];
   const current =
     items.find((item) => item.id === selectedId) ?? (selectedId ? undefined : items[0]);
@@ -113,6 +115,7 @@ export function CanvasWorkspace() {
           canvasId={current?.id}
           beforePlace={async () => engine?.save()}
           afterPlace={async () => engine?.refresh()}
+          onJump={jump}
         />
         <PlaybookPanel />
         <SettingsDialog />
