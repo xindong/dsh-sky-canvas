@@ -1,7 +1,6 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
-import { subscribeChanges } from "../../../lib/events.ts";
 import { motion } from "./tidyMotion.ts";
 
 /** Serialize local edits. A conflicting writer never silently overwrites the local board. */
@@ -117,12 +116,9 @@ export async function syncBoard(
       applying = false;
     }
   };
-  // Server push reconciles immediately; the slow tick only covers a stalled or buffered stream.
-  const offPush = subscribeChanges(() => void refresh());
-  let ticks = 0;
   const poll = setInterval(async () => {
     await flush();
-    if (++ticks % 5 === 0) await refresh();
+    await refresh();
   }, 2000);
   const viewportOff = board.on("viewport:change", () => {
     if (!applying) {
@@ -149,7 +145,6 @@ export async function syncBoard(
     },
     dispose: async () => {
       off();
-      offPush();
       viewportOff();
       clearTimeout(timer);
       clearInterval(poll);

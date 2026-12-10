@@ -8,7 +8,6 @@ import { createCanvasRoutes } from "./features/canvases/canvases.routes.js";
 import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
-import { createEventRoutes } from "./features/events/events.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
 import type { PlaybookSync } from "./features/playbooks/cloud.js";
 import { createPlaybookRoutes } from "./features/playbooks/playbooks.routes.js";
@@ -56,7 +55,6 @@ export function createApp({
       createPlaybookRoutes(playbooks?.store ?? new PlaybookStore(database), playbooks?.sync),
     )
     .route("/", createDocumentRoutes(database))
-    .route("/", createEventRoutes(database))
     .route("/", createSelectionRoutes(selections))
     .route("/", createWorkbenchRoutes(commands));
 }

@@ -2,7 +2,6 @@ import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
 import { adoptImageAssets } from "./adopt-assets.js";
-import { ChangeBus } from "./changes.js";
 import { migrateDatabase } from "./migrations.js";
 import * as schema from "./schema.js";
 
@@ -15,7 +14,6 @@ type QueryCallback = (
   method: QueryMethod,
 ) => Promise<QueryResult>;
 type ProxyDatabase = ReturnType<typeof drizzle<typeof schema>>;
-const MUTATING = /^\s*(insert|update|delete|replace)\b/i;
 type WriteQueue = { tail: Promise<void> };
 
 function normalizeParams(params: unknown[]): SqliteParam[] {
@@ -98,7 +96,6 @@ async function createQueryCallback(
 export interface CanvasDatabase {
   db: ProxyDatabase;
   runtime: "bun" | "node";
-  changes: ChangeBus;
   close: () => void;
   read<T>(operation: (db: ProxyDatabase) => Promise<T>): Promise<T>;
   write<T>(
@@ -109,16 +106,10 @@ export interface CanvasDatabase {
 export async function createDatabase(path: string): Promise<CanvasDatabase> {
   if (path !== ":memory:") await mkdir(dirname(path), { recursive: true });
   const driver = await createQueryCallback(path);
-  // Reads also go through write(); only a statement that mutates rows may wake subscribers.
-  let mutations = 0;
-  const callback: QueryCallback = (query, params, method) => {
-    if (MUTATING.test(query)) mutations++;
-    return driver.callback(query, params, method);
-  };
   let db: ProxyDatabase;
   try {
     // Drizzle 0.45 get() consumes a row or undefined, unlike its declared array-only type.
-    db = drizzle(callback as RemoteCallback, { schema });
+    db = drizzle(driver.callback as RemoteCallback, { schema });
   } catch (error) {
     driver.close();
     throw error;
@@ -144,24 +135,11 @@ export async function createDatabase(path: string): Promise<CanvasDatabase> {
       release();
     }
   };
-  const changes = new ChangeBus();
   return {
     db,
     runtime: driver.runtime,
-    changes,
-    close: () => {
-      changes.close();
-      driver.close();
-    },
+    close: driver.close,
     read: (operation) => exclusive(() => operation(db)),
-    write: async (operation) => {
-      const { result, changed } = await exclusive(async () => {
-        const before = mutations;
-        const result = await db.transaction(operation, { behavior: "immediate" });
-        return { result, changed: mutations !== before };
-      });
-      if (changed) changes.emit();
-      return result;
-    },
+    write: (operation) => exclusive(() => db.transaction(operation, { behavior: "immediate" })),
   };
 }
