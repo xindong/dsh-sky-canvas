@@ -139,3 +139,43 @@ test("disposal drains edits made during an in-flight save and persists the viewp
   expect(document.nodes[0].props.text).toBe("last");
   expect(document.viewport).toEqual({ offset: { x: 24, y: 38 }, scale: 1.25 });
 });
+
+test("another writer's changes apply node by node: selection kept, no history, no echo", async () => {
+  const { app, errors } = await setup();
+  await board.nodes.create({
+    id: "mine",
+    type: "text",
+    x: 0,
+    y: 0,
+    width: 200,
+    height: 160,
+    props: { text: "本地" },
+  });
+  await sync?.flush();
+  board.selection.set(["mine"]);
+  board.history.clear();
+  const added: string[] = [];
+  board.on("change", (event) => {
+    if (event.changeSet.origin === "remote") added.push(...(event.changeSet.addedNodeIds ?? []));
+  });
+  const { document } = await (await app.request("/sky-canvas/api/canvases/board/document")).json();
+  const agent = {
+    ...document,
+    nodes: [
+      ...document.nodes,
+      { ...document.nodes[0], id: "agent", x: 400, props: { text: "Agent 写入" } },
+    ],
+  };
+  const put = await app.request("/sky-canvas/api/canvases/board/document", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ baseRevision: document.revision, document: agent }),
+  });
+  expect(put.status).toBe(200);
+  await sync?.refresh();
+  expect(board.nodes.get("agent")).toBeDefined();
+  expect(board.selection.get()).toEqual(["mine"]);
+  expect(added).toEqual(["agent"]);
+  expect(board.history.canUndo?.() ?? false).toBe(false);
+  expect(errors.filter(Boolean)).toEqual([]);
+});

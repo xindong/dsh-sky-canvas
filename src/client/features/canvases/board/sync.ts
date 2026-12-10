@@ -1,6 +1,7 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
+import { applyRemote } from "./remote.ts";
 import { motion } from "./tidyMotion.ts";
 
 /** Serialize local edits. A conflicting writer never silently overwrites the local board. */
@@ -103,11 +104,13 @@ export async function syncBoard(
       )
         return;
       applying = true;
-      const viewport = board.viewport.get();
-      const selection = board.selection.get();
-      await board.document.load(remote);
-      board.viewport.set(viewport);
-      board.selection.set(selection.filter((id) => board.nodes.get(id)));
+      if (!applyRemote(board, remote)) {
+        const viewport = board.viewport.get();
+        const selection = board.selection.get();
+        await board.document.load(remote);
+        board.viewport.set(viewport);
+        board.selection.set(selection.filter((id) => board.nodes.get(id)));
+      }
       base = remote;
       savedSnapshot = JSON.stringify(snapshot());
     } catch (cause) {
