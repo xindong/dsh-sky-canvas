@@ -12,6 +12,7 @@ import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
 import { CanvasMenu } from "./CanvasMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
 import { Feedback } from "./Feedback.tsx";
+import { NoteActions } from "./NoteActions.tsx";
 import { useCanvases } from "./queries.ts";
 import { useCanvasState } from "./state.ts";
 
@@ -90,6 +91,13 @@ export function CanvasWorkspace() {
           </nav>
         </div>
         <ContextMenu engine={engine} />
+        {engine && (
+          <NoteActions
+            board={engine.board}
+            host={engine.host}
+            edit={(id) => engine.editor.open(id)}
+          />
+        )}
         {engine && (
           <MediaActions
             board={engine.board}
