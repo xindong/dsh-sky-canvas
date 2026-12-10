@@ -6,6 +6,7 @@ import { listenPaste } from "./board/paste.ts";
 import { syncBoard } from "./board/sync.ts";
 import { DropHint } from "./DropHint.tsx";
 import { useFeedback } from "./feedback.ts";
+import { lockedImport } from "./lockedImport.ts";
 import { useCanvasState } from "./state.ts";
 import { useAgentImportLock } from "./useAgentImportLock.ts";
 
@@ -32,7 +33,6 @@ export function BoardSurface({
   const [error, setError] = useState("");
   const upload = useImportFiles(canvasId);
   const operation = useFeedback((state) => state.operation);
-  const [importing, setImporting] = useState(false);
   const importingRef = useRef(false);
   const prepare = useRef<(() => Promise<void>) | undefined>(undefined);
   const refresh = useRef<(() => Promise<void>) | undefined>(undefined);
@@ -117,19 +117,19 @@ export function BoardSurface({
   const importRef = useRef<ImportFiles>(async () => []);
   const [dropHint, setDropHint] = useState(false);
   const importFiles: ImportFiles = async (files, at) => {
-    if (!files.length || importingRef.current || !prepare.current) return [];
+    const ready = prepare.current;
+    const pull = refresh.current;
+    if (!files.length || importingRef.current || !ready || !pull) return [];
     importingRef.current = true;
-    setImporting(true);
     try {
-      await prepare.current();
-      return await upload.mutateAsync({ files, at });
-    } catch (cause) {
-      setError(String(cause));
-      return [];
+      return await lockedImport(files, at, {
+        upload: upload.mutateAsync,
+        prepare: ready,
+        refresh: pull,
+        fail: setError,
+      });
     } finally {
-      await refresh.current?.();
       importingRef.current = false;
-      setImporting(false);
     }
   };
   importRef.current = importFiles;
@@ -138,7 +138,7 @@ export function BoardSurface({
       className="sky:absolute sky:inset-0 sky:overflow-hidden"
       role="application"
       aria-label={t("board.label")}
-      inert={importing || !!operation}
+      inert={!!operation}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("Files")) return;
         event.preventDefault();

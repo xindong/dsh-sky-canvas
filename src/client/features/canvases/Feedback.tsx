@@ -60,13 +60,24 @@ export function Feedback() {
             <div
               role="progressbar"
               aria-label={operation.title}
+              aria-valuemin={operation.progress === undefined ? undefined : 0}
+              aria-valuemax={operation.progress === undefined ? undefined : 1}
+              aria-valuenow={operation.progress}
               className="sky:relative sky:mt-[11px] sky:h-1 sky:overflow-hidden sky:rounded-full sky:bg-muted"
             >
-              <motion.i
-                className="sky:absolute sky:inset-y-0 sky:left-0 sky:w-[38%] sky:rounded-full sky:bg-primary"
-                animate={{ x: ["0%", "163%", "0%"] }}
-                transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
-              />
+              {operation.progress === undefined ? (
+                <motion.i
+                  className="sky:absolute sky:inset-y-0 sky:left-0 sky:w-[38%] sky:rounded-full sky:bg-primary"
+                  animate={{ x: ["0%", "163%", "0%"] }}
+                  transition={{ duration: 2.8, repeat: Infinity, ease: "easeInOut" }}
+                />
+              ) : (
+                <motion.i
+                  className="sky:absolute sky:inset-y-0 sky:left-0 sky:w-full sky:origin-left sky:rounded-full sky:bg-primary"
+                  animate={{ scaleX: Math.min(1, Math.max(0.04, operation.progress)) }}
+                  transition={{ duration: 0.3, ease: "easeOut" }}
+                />
+              )}
             </div>
           </motion.div>
         </div>
