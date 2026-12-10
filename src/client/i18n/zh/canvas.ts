@@ -73,6 +73,8 @@ export const canvas = {
   "archive.import": "导入画布",
   "archive.importLabel": "导入画布备份",
   "busy.wait": "请等待当前操作完成",
+  "import.agentTitle": "Agent 正在导入素材…",
+  "import.agentSubtitle": "{count} 批导入进行中，完成后画布自动更新",
   "feedback.close": "关闭提示",
   "sync.loadFailed": "无法读取画布（{status}）",
   "sync.conflict": "画布存在并发修改，本地内容已保存在浏览器恢复副本中，请勿关闭此页面",

@@ -15,7 +15,7 @@ export function textTheme(host: HTMLElement): TextThemeResolver {
     foreground = color("--dsw-alias-label-primary");
   const pixel = document.createElement("canvas");
   pixel.width = pixel.height = 1;
-  const context = pixel.getContext("2d");
+  const context = pixel.getContext("2d", { willReadFrequently: true });
   const mix = (tone: string) => {
     if (!context) return surface;
     context.fillStyle = surface;

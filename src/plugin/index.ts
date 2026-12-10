@@ -6,6 +6,7 @@ import { defineTool } from "@deepseek-ai/dsh-tools";
 import z from "@deepseek-ai/schemastery";
 import { getRequestListener } from "@hono/node-server";
 import { createDatabase } from "../server/db/index.ts";
+import { ImportTracker } from "../server/features/canvases/importing.js";
 import { SelectionRegistry } from "../server/features/conversations/selection.js";
 import { PlaybookSync } from "../server/features/playbooks/cloud.js";
 import { PlaybookStore } from "../server/features/playbooks/store.js";
@@ -31,12 +32,14 @@ export function apply(ctx: Context, config: Config) {
     yield () => database.close();
     const selections = new SelectionRegistry();
     const commands = new WorkbenchCommands();
+    const imports = new ImportTracker();
     const playbooks = new PlaybookStore(database);
     const sync = new PlaybookSync(database);
     const app = createApp({
       database,
       selections,
       commands,
+      imports,
       playbooks: { store: playbooks, sync },
       buildInfo: await readBuildInfo(),
     });
@@ -44,7 +47,7 @@ export function apply(ctx: Context, config: Config) {
     yield () => sync.dispose();
     yield () => commands.dispose();
     yield installCanvasContext(ctx, database, selections);
-    yield installCanvasTools(ctx, database, selections, join(config.dataDir, "exports"));
+    yield installCanvasTools(ctx, database, selections, join(config.dataDir, "exports"), imports);
     yield installOpenTool(ctx, database, commands);
     yield installPlaybookTools(ctx, playbooks, sync);
     const listener = getRequestListener(app.fetch);

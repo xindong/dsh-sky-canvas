@@ -7,8 +7,26 @@ import type { CanvasDatabase } from "../../db/index.js";
 import { agentAssetServices, prepareImports } from "../assets/agent-import.js";
 import { resolveDeletePairs, tidyCanvas } from "./agent-operations.js";
 import { loadDocument, persistDocument } from "./documents.js";
+import { hasImportSources, type ImportTracker } from "./importing.js";
 
 export async function callCanvasAgent(
+  database: CanvasDatabase,
+  canvasId: string,
+  operation: "canvas.read" | "canvas.write",
+  input: unknown,
+  signal?: AbortSignal,
+  cwd?: string,
+  imports?: ImportTracker,
+) {
+  // Held until the batch is committed, so a panel never reconciles half an import.
+  const release =
+    operation === "canvas.write" && hasImportSources(input) ? imports?.begin(canvasId) : undefined;
+  return runCanvasAgent(database, canvasId, operation, input, signal, cwd).finally(() =>
+    release?.(),
+  );
+}
+
+async function runCanvasAgent(
   database: CanvasDatabase,
   canvasId: string,
   operation: "canvas.read" | "canvas.write",

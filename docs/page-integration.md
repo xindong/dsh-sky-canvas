@@ -1,3 +1,11 @@
+# Agent 导入时的画布锁定（对齐 Cindy importLock）
+
+`draw_canvas` 的写入批次含外部字节（文件、URL、二进制 content）时，服务端 `ImportTracker` 按画布计数，持有到事务提交（失败也释放）；`GET /canvases/:id/importing` 返回 `{count}`。面板 `useAgentImportLock` 每 600ms 轮询（标签页在后台时不查），有导入就用 `holdOperation` 盖上状态卡并让画布 `inert`，用户自己的操作优先、不会被抢占；轮询失败即放开（fail open）。
+
+锁定期间 `syncBoard.refresh` 不应用任何远端变更，解锁时对账一次：整批节点同时到位、同时播放溶解/凝聚动画，等价于 Cindy「遮罩撤除时统一播」，因此没有另设延后队列。只含文字的批次不带外部字节，不锁定，按普通远端变更立即应用。
+
+开发宿主实测（playwright-cli，前台页面）：Agent 从一个延迟 15 秒的本地 URL 导入图片，12.9 秒时状态卡显示「Agent 正在导入素材…」且画布 inert，15 秒完成后卡片消失。注意：受管浏览器的后台标签会被 Chrome 把定时器节流到每分钟一次，验收要用前台页面。
+
 # 远端变更的应用方式
 
 后台（Agent 的 `draw_canvas` 等）改了文档后，面板每 2 秒对账一次 revision。变了以后不再整份重载，而是 `board/remote.ts` 按节点对比：新增、删除、改字段、改 `metadata`，放进一个 `origin: "remote"`、不进撤销历史的事务，与 Cindy 的 `board.delta` 应用方式一致。因此：
@@ -12,7 +20,7 @@
 
 `bun run dev` 启动 Vite + 开发宿主，在普通浏览器打开即可，不需要登录 DSH：
 
-- 页面渲染真实的 `Workbench`，用假的 locale 服务走真实的 `installLocale`，`?lang=en` 切换语言；会话固定为 `dev-session`，选区租约照常上报。
+- 页面渲染真实的 `Workbench`，主题变量取自宿主 `design-platform.css`（`dev/host-tokens.css`，`?theme=dark` 切暗色），用假的 locale 服务走真实的 `installLocale`，`?lang=en` 切换语言；会话固定为 `dev-session`，选区租约照常上报。
 - 右侧聊天区由「模拟 Agent」面板替代：查看 Agent 此刻会收到的画布上下文（与 `agent/pre-step` 共用 `agentContext`），以及直接执行真实工具（`inspect_canvas`、`draw_canvas`、`*_playbook`）；执行后画布按正常刷新节奏更新。
 - 后端路由 `/sky-canvas/api/dev/*` 只在 `src/server/dev.ts` 挂载，插件不包含；数据在 `data/app.db`。
 - 限制：不含宿主原生聊天、`open_canvas` 的页面回执、会话导航；这些仍需 `host:refresh` 后在真实宿主验收。

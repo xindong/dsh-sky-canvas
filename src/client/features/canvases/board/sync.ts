@@ -1,6 +1,7 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
+import { useFeedback } from "../feedback.ts";
 import { applyRemote } from "./remote.ts";
 import { motion } from "./tidyMotion.ts";
 
@@ -91,7 +92,17 @@ export async function syncBoard(
     timer = setTimeout(() => void flush(), 120);
   });
   const refresh = async () => {
-    if (dirty || saving || applying || conflicted || motion.nodes || controller.signal.aborted)
+    // A locked board (Agent import) takes no remote changes; unlocking reconciles once, so the
+    // whole batch lands together and animates together.
+    if (
+      dirty ||
+      saving ||
+      applying ||
+      conflicted ||
+      motion.nodes ||
+      useFeedback.getState().operation ||
+      controller.signal.aborted
+    )
       return;
     try {
       const remote = await read();

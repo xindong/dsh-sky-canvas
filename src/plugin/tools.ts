@@ -6,6 +6,7 @@ import { needsWorkdir } from "../server/features/assets/sources.js";
 import { callCanvasAgent } from "../server/features/canvases/agent.js";
 import { listCanvases } from "../server/features/canvases/discovery.js";
 import { inspectFiles } from "../server/features/canvases/files.js";
+import type { ImportTracker } from "../server/features/canvases/importing.js";
 import type { SelectionRegistry } from "../server/features/conversations/selection.js";
 import { jsonOutput, jsonValue } from "./playbook-tools.js";
 
@@ -20,6 +21,7 @@ export function installCanvasTools(
   database: CanvasDatabase,
   selections: SelectionRegistry,
   exportDir: string,
+  imports?: ImportTracker,
 ) {
   const read = ctx.tools.register(
     defineTool({
@@ -84,7 +86,15 @@ export function installCanvasTools(
             : undefined;
         return jsonValue({
           canvas_id: id,
-          ...(await callCanvasAgent(database, id, "canvas.write", input, exec.signal, cwd)),
+          ...(await callCanvasAgent(
+            database,
+            id,
+            "canvas.write",
+            input,
+            exec.signal,
+            cwd,
+            imports,
+          )),
         });
       },
     }),

@@ -7,6 +7,7 @@ import { syncBoard } from "./board/sync.ts";
 import { DropHint } from "./DropHint.tsx";
 import { useFeedback } from "./feedback.ts";
 import { useCanvasState } from "./state.ts";
+import { useAgentImportLock } from "./useAgentImportLock.ts";
 
 export type ImportFiles = (files: File[], at?: { x: number; y: number }) => Promise<string[]>;
 export type ReadyBoard = BoardEngine & {
@@ -35,6 +36,7 @@ export function BoardSurface({
   const importingRef = useRef(false);
   const prepare = useRef<(() => Promise<void>) | undefined>(undefined);
   const refresh = useRef<(() => Promise<void>) | undefined>(undefined);
+  useAgentImportLock(canvasId, () => void refresh.current?.());
   useEffect(() => {
     if (!canvasId || !surface.current || !overlay.current || !text.current) return;
     const host = surface.current;

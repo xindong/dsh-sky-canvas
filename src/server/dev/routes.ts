@@ -4,6 +4,7 @@ import { Hono } from "hono";
 import { installPlaybookTools } from "../../plugin/playbook-tools.js";
 import { installCanvasTools } from "../../plugin/tools.js";
 import type { CanvasDatabase } from "../db/index.js";
+import type { ImportTracker } from "../features/canvases/importing.js";
 import { agentContext } from "../features/conversations/agent-context.js";
 import type { SelectionRegistry } from "../features/conversations/selection.js";
 import { PlaybookStore } from "../features/playbooks/store.js";
@@ -13,10 +14,12 @@ export function createDevRoutes({
   database,
   selections,
   exportDir,
+  imports,
 }: {
   database: CanvasDatabase;
   selections: SelectionRegistry;
   exportDir: string;
+  imports?: ImportTracker;
 }) {
   const tools = new Map<string, ToolDefinition>();
   const ctx = {
@@ -27,7 +30,7 @@ export function createDevRoutes({
       },
     },
   } as unknown as Context;
-  installCanvasTools(ctx, database, selections, exportDir);
+  installCanvasTools(ctx, database, selections, exportDir, imports);
   installPlaybookTools(ctx, new PlaybookStore(database));
   return new Hono()
     .basePath("/sky-canvas/api/dev")

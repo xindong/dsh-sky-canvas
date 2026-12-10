@@ -6,6 +6,7 @@ import { createAssetRoutes } from "./features/assets/assets.routes.js";
 import { createImportRoutes } from "./features/assets/import.routes.js";
 import { createCanvasRoutes } from "./features/canvases/canvases.routes.js";
 import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
+import { createImportingRoutes, ImportTracker } from "./features/canvases/importing.js";
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
@@ -25,12 +26,14 @@ export function createApp({
   selections = new SelectionRegistry(),
   buildInfo,
   commands = new WorkbenchCommands(),
+  imports = new ImportTracker(),
   playbooks,
 }: {
   database: CanvasDatabase;
   selections?: SelectionRegistry;
   buildInfo?: BuildInfo;
   commands?: WorkbenchCommands;
+  imports?: ImportTracker;
   playbooks?: { store: PlaybookStore; sync?: PlaybookSync };
 }) {
   return new Hono()
@@ -55,6 +58,7 @@ export function createApp({
       createPlaybookRoutes(playbooks?.store ?? new PlaybookStore(database), playbooks?.sync),
     )
     .route("/", createDocumentRoutes(database))
+    .route("/", createImportingRoutes(imports))
     .route("/", createSelectionRoutes(selections))
     .route("/", createWorkbenchRoutes(commands));
 }

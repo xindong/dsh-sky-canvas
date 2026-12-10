@@ -13,6 +13,15 @@ export function beginOperation(title: string, subtitle: string) {
     if (useFeedback.getState().operation?.id === id) useFeedback.setState({ operation: undefined });
   };
 }
+/** Lock held on behalf of the backend (not a user action): never throws, yields to a user operation. */
+export function holdOperation(id: string, title: string, subtitle: string) {
+  const current = useFeedback.getState().operation;
+  if (current && current.id !== id) return () => {};
+  useFeedback.setState({ operation: { id, title, subtitle } });
+  return () => {
+    if (useFeedback.getState().operation?.id === id) useFeedback.setState({ operation: undefined });
+  };
+}
 export function notify(title: string, error = false) {
   useFeedback.setState({ notice: { id: crypto.randomUUID(), title, error } });
 }

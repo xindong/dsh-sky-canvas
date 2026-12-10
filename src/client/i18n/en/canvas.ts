@@ -74,6 +74,8 @@ export const canvas: Record<keyof typeof zh, string> = {
   "archive.import": "Import canvas",
   "archive.importLabel": "Import canvas backup",
   "busy.wait": "Please wait for the current operation to finish",
+  "import.agentTitle": "Agent is importing assets…",
+  "import.agentSubtitle": "{count} import(s) in progress; the canvas updates when done",
   "feedback.close": "Dismiss",
   "sync.loadFailed": "Could not load the canvas ({status})",
   "sync.conflict":
