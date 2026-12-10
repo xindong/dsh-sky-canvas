@@ -97,14 +97,18 @@ function Panel({ onClose }: { onClose: () => void }) {
     });
   const importFiles = (files: File[]) =>
     run(async () => {
-      let last: string | undefined;
       const sources = await collectPlaybookSources(files);
-      for (const source of sources) {
+      const items = sources.map((source) => {
         const parsed = playbookFromMarkdown(source.text, source.name);
-        last = (await actions.create({ ...parsed, keywords: parsed.keywords.join(", ") })).id;
-      }
-      if (last) setPicked(last);
-      notify(`已导入 ${sources.length} 条秘籍`);
+        return { ...parsed, keywords: parsed.keywords.join(", ") };
+      });
+      const result = await actions.import(items);
+      if (result.lastId) setPicked(result.lastId);
+      notify(
+        result.skipped
+          ? `已导入 ${result.imported} 条，跳过 ${result.skipped} 条同名秘籍`
+          : `已导入 ${result.imported} 条秘籍`,
+      );
     });
   const item = detail.data;
   return (

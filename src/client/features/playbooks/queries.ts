@@ -53,6 +53,12 @@ export function usePlaybookActions() {
     create: (draft: PlaybookDraft) => edit("create", undefined, draft),
     update: (id: string, draft: PlaybookDraft) => edit("update", id, draft),
     remove: (id: string) => edit("delete", id),
+    async import(items: PlaybookDraft[]) {
+      const res = await api["sky-canvas"].api.playbooks.import.$post({ json: { items } });
+      if (!res.ok) throw new Error(`导入失败（${res.status}）`);
+      await reload();
+      return res.json();
+    },
     async sync() {
       const res = await api["sky-canvas"].api.playbooks.sync.$post();
       await reload();

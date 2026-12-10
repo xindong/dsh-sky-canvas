@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { type CanvasDatabase, createDatabase } from "../../db/index.js";
+import { createApp } from "../../index.js";
 import { PlaybookSync } from "./cloud.js";
 import { PlaybookStore } from "./store.js";
 
@@ -106,4 +107,24 @@ test("panel routes list, read without counting use, edit and protect official re
   expect((await app.request(base, json({ op: "delete", id: created.id }))).status).toBe(200);
   expect((await app.request(`${base}/${created.id}`)).status).toBe(404);
   database.close();
+});
+
+test("batch import skips same-name playbooks and reports counts", async () => {
+  database = await createDatabase(":memory:");
+  const app = createApp({ database });
+  const send = async (names: string[]) =>
+    (
+      await app.request("/sky-canvas/api/playbooks/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items: names.map((name) => ({ name, body: `body ${name}` })) }),
+      })
+    ).json();
+  const first = await send(["Alpha", "alpha", "Beta"]);
+  expect(first.imported).toBe(2);
+  expect(first.skipped).toBe(1);
+  expect(typeof first.lastId).toBe("string");
+  const second = await send(["BETA", "Gamma"]);
+  expect(second.imported).toBe(1);
+  expect(second.skipped).toBe(1);
 });
