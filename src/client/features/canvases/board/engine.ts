@@ -19,6 +19,8 @@ import { createPreviewService } from "../../previews/service.ts";
 import { general, useSettings } from "../../settings/store.ts";
 import { createCommands } from "./commands.ts";
 import { createDisposalScope } from "./disposal.ts";
+import { attachDissolve, type DissolveHolder, hookRenderer } from "./dissolve/wire.ts";
+import { createEmitter } from "./emitter.ts";
 import { type ExportApp, exportCanvasPng } from "./exportPng.ts";
 import { attachMediaLabels } from "./labels.ts";
 import { wirePointer } from "./pointer.ts";
@@ -36,6 +38,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     autoDensity: true,
   });
   let app: Awaited<ReturnType<typeof factory>> | undefined;
+  const dissolve: DissolveHolder = {};
   const service = createPreviewService(host);
   let media: ReturnType<typeof registerMediaRenderers> | undefined;
   let activeBoard: PixiBoard | undefined;
@@ -67,6 +70,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
             return app;
           },
         });
+        hookRenderer(renderer, dissolve);
         const registry =
           options.registry ?? (renderer as unknown as { registry: unknown }).registry;
         media = registerMediaRenderers(registry as never, service, {
@@ -103,6 +107,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       );
       app?.render?.();
     };
+    if (app) scope.defer(attachDissolve(board, app, dissolve));
     const offViewport = board.on("viewport:change", applyViewport);
     scope.defer(offViewport);
     applyViewport();
@@ -140,7 +145,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     scope.defer(() => guides.destroy());
     const editor = attachTextEditor(board, { container: text, ariaLabel: "编辑文字" });
     scope.defer(() => editor.destroy());
-    const linkDrops = new Set<(info: ConnectionDropInfo) => void>();
+    const linkDrops = createEmitter<ConnectionDropInfo>();
     const connections = await attachConnections(board, {
       surface: host,
       overlay,
@@ -149,7 +154,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       exitDuration: 160,
       animation: { reveal: 0, retract: 0 },
       onDropOnEmpty: (info) => {
-        for (const listener of linkDrops) listener(info);
+        linkDrops.emit(info);
       },
     });
     scope.defer(() => connections.destroy());
@@ -179,10 +184,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       commands,
       editor,
       connections,
-      onLinkDrop: (listener: (info: ConnectionDropInfo) => void) => {
-        linkDrops.add(listener);
-        return () => linkDrops.delete(listener);
-      },
+      onLinkDrop: linkDrops.on,
       rename,
       exportPng: (name: string) => exportCanvasPng(app as ExportApp | undefined, board, host, name),
       destroy: () => scope.destroy(),
