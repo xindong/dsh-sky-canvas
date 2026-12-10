@@ -5,7 +5,10 @@ import { syncBoard } from "./board/sync.ts";
 import { useFeedback } from "./feedback.ts";
 import { useCanvasState } from "./state.ts";
 
-export type ReadyBoard = BoardEngine & { save: () => Promise<void> };
+export type ReadyBoard = BoardEngine & {
+  save: () => Promise<void>;
+  refresh: () => Promise<void>;
+};
 
 export function BoardSurface({
   canvasId,
@@ -69,7 +72,7 @@ export function BoardSurface({
       );
       selected();
       host.dataset.phase = "ready";
-      onReady({ ...engine, save: prepare.current });
+      onReady({ ...engine, save: prepare.current, refresh: sync.refresh });
     })().catch(async (cause) => {
       if (!disposed) {
         host.dataset.phase = "failed";

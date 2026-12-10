@@ -1,6 +1,8 @@
 import { Library, Plus, ScrollText, Settings2 } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AssetPanel } from "../assets/AssetPanel.tsx";
+import { useAssetPanel } from "../assets/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
 import { SettingsDialog } from "../settings/SettingsDialog.tsx";
 import { installReducedMotion, useSettings, useSettingsSync } from "../settings/store.ts";
@@ -57,9 +59,9 @@ export function CanvasWorkspace() {
             <button
               type="button"
               className={button}
-              disabled
-              title="素材（尚在迁移）"
+              title="素材"
               aria-label="素材"
+              onClick={() => useAssetPanel.getState().setOpen(true)}
             >
               <Library size={14} strokeWidth={1.75} />
               <span className="sky:@max-[440px]:hidden">素材</span>
@@ -94,6 +96,11 @@ export function CanvasWorkspace() {
             service={engine.service}
           />
         )}
+        <AssetPanel
+          canvasId={current?.id}
+          beforePlace={async () => engine?.save()}
+          afterPlace={async () => engine?.refresh()}
+        />
         <SettingsDialog />
         <Feedback />
         {canvases.error && (
