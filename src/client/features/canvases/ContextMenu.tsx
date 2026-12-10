@@ -1,10 +1,14 @@
 import {
+  ClipboardPaste,
   Copy,
   CopyPlus,
   Download,
+  LayoutGrid,
   Maximize,
   Pencil,
+  Ratio,
   Redo2,
+  RefreshCw,
   Scissors,
   StickyNote,
   Trash2,
@@ -17,7 +21,11 @@ import type { BoardEngine } from "./board/engine.ts";
 import { hitNode } from "./board/pointer.ts";
 import { pop } from "./motion.ts";
 
-export function ContextMenu({ engine }: { engine?: BoardEngine }) {
+export function ContextMenu({
+  engine,
+}: {
+  engine?: BoardEngine & { refresh?: () => Promise<void> };
+}) {
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
@@ -41,7 +49,7 @@ export function ContextMenu({ engine }: { engine?: BoardEngine }) {
         engine.board.selection.set([node.id]);
       setMenu({
         x: Math.min(event.clientX, innerWidth - 220),
-        y: Math.min(event.clientY, innerHeight - (node ? 300 : 170)),
+        y: Math.min(event.clientY, innerHeight - (node ? 340 : 270)),
         nodeId: node?.id,
         at,
       });
@@ -86,7 +94,7 @@ export function ContextMenu({ engine }: { engine?: BoardEngine }) {
               icon: Type,
               run: () => navigator.clipboard.writeText(node.name ?? node.id),
             },
-            ...(node.type === "image"
+            ...(node.assetRefs?.primary
               ? [
                   {
                     label: "下载原件",
@@ -95,10 +103,19 @@ export function ContextMenu({ engine }: { engine?: BoardEngine }) {
                       const assetId = node.assetRefs?.primary?.assetId;
                       if (!assetId) return;
                       const link = document.createElement("a");
-                      link.href = `/sky-canvas/api/images/${encodeURIComponent(assetId)}/content`;
+                      link.href = `/sky-canvas/api/assets/${encodeURIComponent(assetId)}/content`;
                       link.download = node.name ?? "image";
                       link.click();
                     },
+                  },
+                ]
+              : []),
+            ...(Number((node.props as Record<string, unknown> | undefined)?.intrinsicWidth) > 0
+              ? [
+                  {
+                    label: "恢复原始比例",
+                    icon: Ratio,
+                    run: () => engine.commands.restoreRatio(node.id),
                   },
                 ]
               : []),
@@ -111,9 +128,23 @@ export function ContextMenu({ engine }: { engine?: BoardEngine }) {
               shortcut: "N",
               run: () => engine.commands.addNote(menu.at),
             },
+            ...(engine.commands.canPaste()
+              ? [
+                  {
+                    label: "粘贴",
+                    icon: ClipboardPaste,
+                    shortcut: "⌘V",
+                    run: engine.commands.paste,
+                  },
+                ]
+              : []),
             { label: "撤销", icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
             { label: "重做", icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
+            { label: "整理节点", icon: LayoutGrid, run: engine.commands.tidy },
             { label: "回到中心", icon: Maximize, shortcut: "Home", run: engine.commands.fit },
+            ...(engine.refresh
+              ? [{ label: "重新加载画布", icon: RefreshCw, run: () => engine.refresh?.() }]
+              : []),
           ];
   return (
     <AnimatePresence>

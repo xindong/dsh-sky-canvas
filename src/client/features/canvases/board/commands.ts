@@ -2,6 +2,15 @@ import type { PixiBoard } from "pixiboardjs";
 import type { TextEditorController } from "pixiboardjs/browser";
 import type { BoardNode } from "pixiboardjs/core";
 import { createNodeId } from "../../../../shared/board/id.ts";
+import { notify } from "../feedback.ts";
+import {
+  nudgeSelection,
+  nudgeStep,
+  resetZoom,
+  restoreAspectRatio,
+  tidyBoard,
+  zoomAtCenter,
+} from "./editing.ts";
 
 let clipboard: BoardNode[] = [];
 let pasteCount = 0;
@@ -65,6 +74,13 @@ export function createCommands(board: PixiBoard, editor: TextEditorController, h
     undo: () => board.history.undo(),
     redo: () => board.history.redo(),
     fit: () => board.viewport.fitNodes(board.nodes.list().map((node) => node.id)),
+    canPaste: () => clipboard.length > 0,
+    tidy: () => {
+      if (!tidyBoard(board, host)) notify("至少需要两个节点才能整理");
+    },
+    restoreRatio: (id: string) => {
+      if (!restoreAspectRatio(board, id)) notify("没有可恢复的原始比例");
+    },
   };
   const key = (event: KeyboardEvent) => {
     if (
@@ -86,8 +102,21 @@ export function createCommands(board: PixiBoard, editor: TextEditorController, h
       action = () => board.selection.set(board.nodes.list().map((node) => node.id));
     else if (name === "delete" || name === "backspace") action = commands.remove;
     else if (!mod && (name === "n" || name === "t")) action = () => addNote();
-    else if (name === "home") action = commands.fit;
-    else if (name === "enter")
+    else if (name === "home" || (event.shiftKey && event.key === "!")) action = commands.fit;
+    else if (mod && event.key === "0") action = () => resetZoom(board, host);
+    else if (mod && (event.key === "=" || event.key === "+"))
+      action = () => zoomAtCenter(board, host, 1.18);
+    else if (mod && event.key === "-") action = () => zoomAtCenter(board, host, 1 / 1.18);
+    else if (name.startsWith("arrow") && board.selection.get().length) {
+      const step = nudgeStep(event.shiftKey);
+      const d = {
+        arrowleft: [-step, 0],
+        arrowright: [step, 0],
+        arrowup: [0, -step],
+        arrowdown: [0, step],
+      }[name];
+      if (d) action = () => nudgeSelection(board, d[0], d[1]);
+    } else if (name === "enter")
       action = () => {
         const id = board.selection.get()[0];
         if (id) editor.open(id);
