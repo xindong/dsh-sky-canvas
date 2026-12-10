@@ -18,11 +18,19 @@ test("import holds the global card with progress, then unlocks before pulling on
       }
       return ["n1", "n2"];
     },
-    refresh: async () => void log.push(`refresh:locked=${!!useFeedback.getState().operation}`),
+    refresh: async (force) =>
+      void log.push(`refresh:force=${force}:locked=${!!useFeedback.getState().operation}`),
+    arrange: (ids) => void log.push(`arrange:${ids.join(",")}`),
     fail: (text) => log.push(`fail:${text}`),
   });
   expect(created).toEqual(["n1", "n2"]);
-  expect(log).toEqual(["prepare", "locked:true", "refresh:locked=false"]);
+  expect(log).toEqual([
+    "prepare",
+    "locked:true",
+    "refresh:force=true:locked=true",
+    "arrange:n1,n2",
+  ]);
+  expect(useFeedback.getState().operation).toBeUndefined();
   expect(seen.map((s) => s?.progress)).toEqual([0, 0.5]);
   expect(seen[1]?.subtitle).toContain("b.md");
   expect(useFeedback.getState().notice?.error).toBe(false);
@@ -36,6 +44,7 @@ test("a failing upload still unlocks, reports, and reconciles", async () => {
       throw new Error("boom");
     },
     refresh: async () => void log.push("refresh"),
+    arrange: () => void log.push("arrange"),
     fail: (text) => log.push(text),
   });
   expect(log).toEqual(["Error: boom", "refresh"]);
@@ -49,6 +58,7 @@ test("another operation in progress refuses the import without touching anything
     prepare: async () => void called.push("prepare"),
     upload: async () => [],
     refresh: async () => void called.push("refresh"),
+    arrange: () => void called.push("arrange"),
     fail: () => {},
   });
   expect(created).toEqual([]);

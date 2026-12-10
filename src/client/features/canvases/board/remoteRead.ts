@@ -1,5 +1,6 @@
 import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
+import { withUsableViewport } from "./viewport.ts";
 
 /** REST reads behind reconciliation: events say "pull", these are the pulls. */
 export function remoteReader(canvasId: string, signal: AbortSignal) {
@@ -11,7 +12,7 @@ export function remoteReader(canvasId: string, signal: AbortSignal) {
   };
   return {
     url: `${base}/document`,
-    document: async () => (await get("/document")).document as BoardDocument,
+    document: async () => withUsableViewport((await get("/document")).document as BoardDocument),
     /** Cheap: lets an event-driven refresh skip the full document when nothing moved. */
     revision: async () => (await get("/revision")).revision as number,
   };

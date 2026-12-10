@@ -26,6 +26,8 @@ const props = {
   t: translate,
 } as unknown as WorkbenchProps;
 
+// Stable on purpose: HostCommands restarts its stream bookkeeping whenever these change.
+const noop = () => {};
 const useSessions = (() => SESSION_ID) as never;
 // The shell overlay normally supplies the rest of HostCommands' props; the dev host has none.
 const Commands = HostCommands as unknown as (p: { useSessions: never; open(): void }) => null;
@@ -33,7 +35,7 @@ const Commands = HostCommands as unknown as (p: { useSessions: never; open(): vo
 export function DevHost() {
   return (
     <>
-      <Commands useSessions={useSessions} open={() => {}} />
+      <Commands useSessions={useSessions} open={noop} />
       <Workbench {...props} />
     </>
   );

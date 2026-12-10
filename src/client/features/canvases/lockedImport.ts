@@ -7,8 +7,10 @@ interface Deps {
   upload: (input: ImportInput) => Promise<string[]>;
   /** Close the editor and save, so the server writes on top of what the page has. */
   prepare: () => Promise<void>;
-  /** Pull the server's document and apply it (the new nodes animate in). */
-  refresh: () => Promise<void>;
+  /** Pull the server's document and apply it (the new nodes animate in); `true` while locked. */
+  refresh: (force?: boolean) => Promise<void>;
+  /** Lay out, select and reveal the new nodes (same algorithm as Tidy). */
+  arrange: (ids: string[]) => void;
   fail: (message: string) => void;
 }
 
@@ -20,7 +22,7 @@ interface Deps {
 export async function lockedImport(
   files: File[],
   at: { x: number; y: number } | undefined,
-  { upload, prepare, refresh, fail }: Deps,
+  { upload, prepare, refresh, arrange, fail }: Deps,
 ): Promise<string[]> {
   const total = files.length;
   let release: () => void;
@@ -45,11 +47,14 @@ export async function lockedImport(
           done / count,
         ),
     });
+    // Still locked: the batch lands, is laid out and revealed as one step, then the card goes.
+    await refresh(true);
+    arrange(created);
   } catch (cause) {
     fail(String(cause));
+    await refresh(true).catch(() => {});
   } finally {
     release();
-    await refresh();
   }
   if (created.length) notify(translate("import.done", { count: created.length }));
   return created;

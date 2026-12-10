@@ -52,6 +52,7 @@ export function useAssetActions() {
       });
       if (!res.ok) throw new Error(translate("assets.placeFailed", { status: res.status }));
       await reload();
+      return (await res.json()).node.id as string;
     },
   };
 }

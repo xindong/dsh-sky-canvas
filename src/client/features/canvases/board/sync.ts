@@ -7,6 +7,7 @@ import { rebase } from "./rebase.ts";
 import { applyRemote } from "./remote.ts";
 import { coalesced, remoteReader } from "./remoteRead.ts";
 import { motion } from "./tidyMotion.ts";
+import { restoreViewport } from "./viewport.ts";
 
 /** Serialize local edits. A conflicting writer never silently overwrites the local board. */
 export async function syncBoard(
@@ -21,9 +22,7 @@ export async function syncBoard(
   const read = remoteDoc.document;
   let base = await read();
   await board.document.load(base);
-  // No saved view (first open, Agent-made canvas): show everything, like Cindy's fitNodes.
-  if (base.viewport) board.viewport.set(base.viewport);
-  else if (base.nodes.length) board.viewport.fitNodes(base.nodes.map((node) => node.id));
+  restoreViewport(board, base); // no usable saved view: show everything, like Cindy's fitNodes
   const snapshot = () => ({ ...board.document.toJSON(), viewport: board.viewport.get() });
   let savedSnapshot = JSON.stringify(snapshot());
   let dirty = false;
@@ -112,7 +111,7 @@ export async function syncBoard(
   // Set when a refresh was due but the board was busy (editing, saving, locked, animating):
   // the next tick picks it up, so a push that arrives mid-save is never lost.
   let stale = false;
-  const refresh = async () => {
+  const refresh = async (force = false /* the import pulling its own result */) => {
     // A locked board (Agent import) takes no remote changes; unlocking reconciles once, so the
     // whole batch lands together and animates together.
     if (
@@ -121,7 +120,7 @@ export async function syncBoard(
       applying ||
       conflicted ||
       motion.nodes ||
-      useFeedback.getState().operation ||
+      (useFeedback.getState().operation && !force) ||
       controller.signal.aborted
     ) {
       stale = true;

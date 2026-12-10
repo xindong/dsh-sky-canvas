@@ -17,7 +17,7 @@ export function AssetPanel({
 }: {
   canvasId?: string;
   beforePlace: () => Promise<void>;
-  afterPlace: () => Promise<void>;
+  afterPlace: (ids: string[]) => Promise<void>;
   onJump: (canvasId: string, assetId: string) => void;
 }) {
   const open = useAssetPanel((state) => state.open);
@@ -63,7 +63,7 @@ function Panel({
 }: {
   canvasId?: string;
   beforePlace: () => Promise<void>;
-  afterPlace: () => Promise<void>;
+  afterPlace: (ids: string[]) => Promise<void>;
   onJump: (canvasId: string, assetId: string) => void;
   onClose: () => void;
 }) {
@@ -124,8 +124,9 @@ function Panel({
     run(async () => {
       if (!canvasId) throw new Error(t("assets.pickCanvas"));
       await beforePlace();
-      for (const asset of chosen) await actions.place(canvasId, asset.assetId);
-      await afterPlace();
+      const placed: string[] = [];
+      for (const asset of chosen) placed.push(await actions.place(canvasId, asset.assetId));
+      await afterPlace(placed);
       setSelected([]);
       onClose();
     });

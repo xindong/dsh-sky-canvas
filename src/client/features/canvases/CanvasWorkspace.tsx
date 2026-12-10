@@ -116,7 +116,10 @@ export function CanvasWorkspace() {
         <AssetPanel
           canvasId={current?.id}
           beforePlace={async () => engine?.save()}
-          afterPlace={async () => engine?.refresh()}
+          afterPlace={async (ids) => {
+            await engine?.refresh(true);
+            engine?.arrange(ids);
+          }}
           onJump={jump}
         />
         <PlaybookPanel />

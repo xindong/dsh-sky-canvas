@@ -3,6 +3,7 @@ import { useT } from "../../i18n/index.ts";
 import { useImportFiles } from "../previews/import.ts";
 import { type BoardEngine, createEngine } from "./board/engine.ts";
 import { listenPaste } from "./board/paste.ts";
+import { settleImported } from "./board/reflow.ts";
 import { syncBoard } from "./board/sync.ts";
 import { DropHint } from "./DropHint.tsx";
 import { useFeedback } from "./feedback.ts";
@@ -13,8 +14,10 @@ import { useAgentImportLock } from "./useAgentImportLock.ts";
 export type ImportFiles = (files: File[], at?: { x: number; y: number }) => Promise<string[]>;
 export type ReadyBoard = BoardEngine & {
   save: () => Promise<void>;
-  refresh: () => Promise<void>;
+  refresh: (force?: boolean) => Promise<void>;
   importFiles: ImportFiles;
+  /** Lay out, select and reveal the nodes an import or asset placement just added. */
+  arrange: (ids: string[], at?: { x: number; y: number }) => void;
 };
 
 export function BoardSurface({
@@ -35,7 +38,8 @@ export function BoardSurface({
   const operation = useFeedback((state) => state.operation);
   const importingRef = useRef(false);
   const prepare = useRef<(() => Promise<void>) | undefined>(undefined);
-  const refresh = useRef<(() => Promise<void>) | undefined>(undefined);
+  const refresh = useRef<((force?: boolean) => Promise<void>) | undefined>(undefined);
+  const arrangeRef = useRef<(ids: string[], at?: { x: number; y: number }) => void>(() => {});
   useAgentImportLock(canvasId, () => void refresh.current?.());
   useEffect(() => {
     if (!canvasId || !surface.current || !overlay.current || !text.current) return;
@@ -56,7 +60,9 @@ export function BoardSurface({
         if (!disposed) setError(text);
       });
       if (disposed) return;
+      const board = engine.board;
       refresh.current = sync.refresh;
+      arrangeRef.current = (ids, at) => settleImported(board, ids, host, at);
       prepare.current = async () => {
         engine?.editor.close({ commit: true });
         await sync?.flush();
@@ -64,7 +70,6 @@ export function BoardSurface({
       };
       const commands = engine.commands;
       offPaste = listenPaste(commands, (files) => importRef.current(files));
-      const board = engine.board;
       const selected = () => {
         const nodes = board.document.toJSON().nodes;
         useCanvasState.getState().selectNodes(
@@ -88,6 +93,7 @@ export function BoardSurface({
         save: prepare.current,
         refresh: sync.refresh,
         importFiles: (files, at) => importRef.current(files, at),
+        arrange: (ids, at) => settleImported(board, ids, host, at),
       });
     })().catch(async (cause) => {
       if (!disposed) {
@@ -103,6 +109,7 @@ export function BoardSurface({
       disposed = true;
       onReady(undefined);
       refresh.current = undefined;
+      arrangeRef.current = () => {};
       prepare.current = undefined;
       off();
       offPaste();
@@ -126,6 +133,7 @@ export function BoardSurface({
         upload: upload.mutateAsync,
         prepare: ready,
         refresh: pull,
+        arrange: (ids) => arrangeRef.current(ids, at),
         fail: setError,
       });
     } finally {

@@ -2,6 +2,7 @@ import type { PixiBoard } from "pixiboardjs";
 import type { TextEditorController } from "pixiboardjs/browser";
 import { rotatedRectBounds } from "pixiboardjs/core";
 import { general } from "../../settings/store.ts";
+import { zoomBy } from "./viewport.ts";
 
 export function hitNode(board: PixiBoard, point: { x: number; y: number }) {
   return [...board.nodes.list()]
@@ -131,12 +132,11 @@ export function wirePointer(
   };
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
-    if (event.ctrlKey || event.metaKey)
-      board.viewport.zoomAt(point(event), Math.exp(-event.deltaY * 0.01));
+    if (event.ctrlKey || event.metaKey) zoomBy(board, point(event), Math.exp(-event.deltaY * 0.01));
     else if (general().wheel === "mouse") {
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? host.clientHeight : 1;
       if (event.shiftKey) board.viewport.panBy(-(event.deltaX || event.deltaY) * unit, 0);
-      else board.viewport.zoomAt(point(event), Math.exp(-event.deltaY * unit * 0.002));
+      else zoomBy(board, point(event), Math.exp(-event.deltaY * unit * 0.002));
     } else board.viewport.panBy(-event.deltaX, -event.deltaY);
   };
   const double = (event: MouseEvent) => {

@@ -2,8 +2,9 @@
 import type { PixiBoard } from "pixiboardjs";
 import { planTidyMoves } from "../../../../shared/board/tidy.ts";
 import { animateMoves } from "./tidyMotion.ts";
+import { zoomBy } from "./viewport.ts";
 
-const fitArea = (host: HTMLElement) => {
+export const fitArea = (host: HTMLElement) => {
   const pad = 40;
   return {
     x: pad,
@@ -28,7 +29,7 @@ export function nudgeSelection(board: PixiBoard, dx: number, dy: number) {
   );
 }
 export function zoomAtCenter(board: PixiBoard, host: HTMLElement, factor: number) {
-  board.viewport.zoomAt({ x: host.clientWidth / 2, y: host.clientHeight / 2 }, factor);
+  zoomBy(board, { x: host.clientWidth / 2, y: host.clientHeight / 2 }, factor);
 }
 export function resetZoom(board: PixiBoard, host: HTMLElement) {
   zoomAtCenter(board, host, 1 / board.viewport.get().scale);
