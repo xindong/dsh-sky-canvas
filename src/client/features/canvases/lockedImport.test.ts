@@ -16,11 +16,14 @@ test("import holds the global card with progress, then unlocks before pulling on
         onProgress?.(i, files.length, file.name);
         seen.push(useFeedback.getState().operation);
       }
-      return ["n1", "n2"];
+      return { created: ["n1", "n2"], failed: [] };
     },
     refresh: async (force) =>
       void log.push(`refresh:force=${force}:locked=${!!useFeedback.getState().operation}`),
-    arrange: (ids) => void log.push(`arrange:${ids.join(",")}`),
+    arrange: async (ids, onSettled) => {
+      log.push(`arrange:${ids.join(",")}`);
+      onSettled(2, 2);
+    },
     fail: (text) => log.push(`fail:${text}`),
   });
   expect(created).toEqual(["n1", "n2"]);
@@ -31,7 +34,7 @@ test("import holds the global card with progress, then unlocks before pulling on
     "arrange:n1,n2",
   ]);
   expect(useFeedback.getState().operation).toBeUndefined();
-  expect(seen.map((s) => s?.progress)).toEqual([0, 0.5]);
+  expect(seen.map((s) => s?.progress)).toEqual([0, 0.375]); // uploads own the first 75%
   expect(seen[1]?.subtitle).toContain("b.md");
   expect(useFeedback.getState().notice?.error).toBe(false);
 });
@@ -44,7 +47,7 @@ test("a failing upload still unlocks, reports, and reconciles", async () => {
       throw new Error("boom");
     },
     refresh: async () => void log.push("refresh"),
-    arrange: () => void log.push("arrange"),
+    arrange: async () => void log.push("arrange"),
     fail: (text) => log.push(text),
   });
   expect(log).toEqual(["Error: boom", "refresh"]);
@@ -56,9 +59,9 @@ test("another operation in progress refuses the import without touching anything
   const called: string[] = [];
   const created = await lockedImport(files, undefined, {
     prepare: async () => void called.push("prepare"),
-    upload: async () => [],
+    upload: async () => ({ created: [], failed: [] }),
     refresh: async () => void called.push("refresh"),
-    arrange: () => void called.push("arrange"),
+    arrange: async () => void called.push("arrange"),
     fail: () => {},
   });
   expect(created).toEqual([]);
@@ -66,4 +69,29 @@ test("another operation in progress refuses the import without touching anything
   expect(useFeedback.getState().operation?.title).toBe("exporting");
   expect(useFeedback.getState().notice?.error).toBe(true);
   release();
+});
+
+test("one bar: uploads fill the first three quarters, previews the rest; a failed file is reported and the rest still land", async () => {
+  const bars: Array<number | undefined> = [];
+  const log: string[] = [];
+  const created = await lockedImport(files, undefined, {
+    prepare: async () => {},
+    upload: async ({ onProgress }) => {
+      onProgress?.(1, 2, "b.md");
+      bars.push(useFeedback.getState().operation?.progress);
+      return { created: ["n1"], failed: ["a.md：unsupported"] };
+    },
+    refresh: async () => {},
+    arrange: async (ids, onSettled) => {
+      onSettled(1, 1);
+      bars.push(useFeedback.getState().operation?.progress);
+      log.push(`arranged:${ids}`);
+    },
+    fail: (text) => log.push(text),
+  });
+  expect(created).toEqual(["n1"]);
+  expect(bars).toEqual([0.375, 1]);
+  expect(log).toEqual(["arranged:n1"]);
+  expect(useFeedback.getState().notice).toMatchObject({ error: true });
+  expect(useFeedback.getState().notice?.title).toContain("a.md：unsupported");
 });

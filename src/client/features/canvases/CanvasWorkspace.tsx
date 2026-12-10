@@ -118,7 +118,7 @@ export function CanvasWorkspace() {
           beforePlace={async () => engine?.save()}
           afterPlace={async (ids) => {
             await engine?.refresh(true);
-            engine?.arrange(ids);
+            await engine?.arrange(ids);
           }}
           onJump={jump}
         />

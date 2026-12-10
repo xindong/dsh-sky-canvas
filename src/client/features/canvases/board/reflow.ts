@@ -1,6 +1,8 @@
 import type { PixiBoard } from "pixiboardjs";
 import { tidyLayout } from "../../../../shared/board/tidy.ts";
+import type { PreviewService } from "../../previews/cards/types.ts";
 import { fitArea } from "./editing.ts";
+import { settleNodes } from "./settle.ts";
 
 type Point = { x: number; y: number };
 
@@ -66,4 +68,21 @@ export function settleImported(board: PixiBoard, ids: string[], host: HTMLElemen
   const present = ids.filter((id) => board.nodes.get(id));
   board.selection.set(present);
   revealNodes(board, present, host);
+}
+
+/**
+ * Everything an import does once its nodes exist (Cindy's order): warm previews and fix shapes
+ * from the real content, lay out, select, reveal. `onSettled(done, total)` drives progress.
+ */
+export async function arrangeImported(
+  board: PixiBoard,
+  service: Pick<PreviewService, "acquireTexture" | "knownInfo">,
+  ids: string[],
+  host: HTMLElement,
+  options: { at?: Point; onSettled?: (done: number, total: number) => void } = {},
+) {
+  let done = 0;
+  await settleNodes(board, service, ids, () => options.onSettled?.(++done, ids.length));
+  settleImported(board, ids, host, options.at);
+  board.focus();
 }

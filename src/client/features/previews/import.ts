@@ -37,8 +37,7 @@ export function useImportFiles(canvasId?: string) {
           failed.push(file.name + "：" + String(error));
         }
       }
-      if (failed.length) throw new Error(failed.join("；"));
-      return created;
+      return { created, failed };
     },
   });
 }
