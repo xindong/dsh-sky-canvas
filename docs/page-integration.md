@@ -1,3 +1,14 @@
+# 浏览器联调桥（开发宿主）
+
+`bun run dev` 启动 Vite + 开发宿主，在普通浏览器打开即可，不需要登录 DSH：
+
+- 页面渲染真实的 `Workbench`，用假的 locale 服务走真实的 `installLocale`，`?lang=en` 切换语言；会话固定为 `dev-session`，选区租约照常上报。
+- 右侧聊天区由「模拟 Agent」面板替代：查看 Agent 此刻会收到的画布上下文（与 `agent/pre-step` 共用 `agentContext`），以及直接执行真实工具（`inspect_canvas`、`draw_canvas`、`*_playbook`）；执行后画布按正常刷新节奏更新。
+- 后端路由 `/sky-canvas/api/dev/*` 只在 `src/server/dev.ts` 挂载，插件不包含；数据在 `data/app.db`。
+- 限制：不含宿主原生聊天、`open_canvas` 的页面回执、会话导航；这些仍需 `host:refresh` 后在真实宿主验收。
+
+Biome 防火墙：`src/client` 禁止导入 `src/server`、`src/plugin`、`node:*`、`bun:*`，唯一例外是类型桥 `server/app-type.ts`；测试文件豁免。
+
 # DSH 页面联调
 
 ## 固定流程

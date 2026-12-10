@@ -25,5 +25,43 @@
     "parser": {
       "tailwindDirectives": true
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/client/**", "src/dev/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/server/**",
+                      "!**/server/app-type.ts",
+                      "**/plugin/**",
+                      "node:*",
+                      "bun:*"
+                    ],
+                    "message": "Webview code must not import Node/host runtime code; use `import type` for AppType only."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/client/**/*.test.ts", "src/dev/**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }
