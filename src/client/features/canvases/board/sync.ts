@@ -20,7 +20,9 @@ export async function syncBoard(
   };
   let base = await read();
   await board.document.load(base);
+  // No saved view (first open, Agent-made canvas): show everything, like Cindy's fitNodes.
   if (base.viewport) board.viewport.set(base.viewport);
+  else if (base.nodes.length) board.viewport.fitNodes(base.nodes.map((node) => node.id));
   const snapshot = () => ({ ...board.document.toJSON(), viewport: board.viewport.get() });
   let savedSnapshot = JSON.stringify(snapshot());
   let dirty = false;

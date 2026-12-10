@@ -1,3 +1,14 @@
+# 联调桥页面验收（2026-12-10，playwright-cli 前台页面）
+
+在开发宿主里逐项过了一遍并截图：亮/暗主题与中/英文、便签（折角、琥珀色）、渐变连线、MD 卡片标签、顶部工具条、选中手柄与连线端口、便签样式条、右键菜单、素材面板（含「N 处使用」）、秘籍面板、设置（通用/发送）、Agent 导入时的锁定卡。发现并修复：
+
+- 联调页缺宿主主题变量，Pixi 报 `Unable to convert color`：`dev/host-tokens.css` 由宿主 `design-platform.css` 解析生成。
+- 没有保存视口的画布首次打开不适配视图，节点贴边被切：现在适配全部节点（有视口则恢复）；适配结果不写回，直到用户自己移动视口。
+- 秘籍面板详情很长时，对话框外层 grid 的隐式行高按内容算，620px 的面板被居中在 929px 的行里，底部被切：三个对话框外层加 `grid-rows-[minmax(0,1fr)]`。
+- 取色用的 Canvas2D 加 `willReadFrequently`，去掉控制台警告。
+
+未覆盖：宿主原生聊天、`open_canvas` 回执、会话导航、音视频连续播放、拖线松手菜单、减少动画偏好的实际效果。控制台里 Markdown 预览缓存未命中的 404 是预期（客户端随后渲染并上传）。
+
 # Agent 导入时的画布锁定（对齐 Cindy importLock）
 
 `draw_canvas` 的写入批次含外部字节（文件、URL、二进制 content）时，服务端 `ImportTracker` 按画布计数，持有到事务提交（失败也释放）；`GET /canvases/:id/importing` 返回 `{count}`。面板 `useAgentImportLock` 每 600ms 轮询（标签页在后台时不查），有导入就用 `holdOperation` 盖上状态卡并让画布 `inert`，用户自己的操作优先、不会被抢占；轮询失败即放开（fail open）。
