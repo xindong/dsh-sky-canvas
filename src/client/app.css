@@ -19,3 +19,14 @@
   --color-primary-foreground: var(--dsw-alias-label-on-color);
   --color-border: var(--dsw-alias-border-l2);
 }
+
+/* Cindy overlay semantics mapped to DSH tokens (overlays.css reads these on the workbench root). */
+[data-sky-workbench] {
+  --sky-text: var(--dsw-alias-label-primary);
+  --sky-text-2: var(--dsw-alias-label-secondary);
+  --sky-surface: var(--dsw-alias-bg-layer-1);
+  --sky-select: var(--dsw-alias-button-info-fill);
+  --sky-chip-solid: var(--dsw-alias-interactive-bg-hover);
+  --sky-edge: var(--dsw-alias-border-l2);
+  --sky-motion: 160ms cubic-bezier(0.2, 0, 0, 1);
+}

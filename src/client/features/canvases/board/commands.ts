@@ -14,7 +14,12 @@ import {
 
 let clipboard: BoardNode[] = [];
 let pasteCount = 0;
-export function createCommands(board: PixiBoard, editor: TextEditorController, host: HTMLElement) {
+export function createCommands(
+  board: PixiBoard,
+  editor: TextEditorController,
+  host: HTMLElement,
+  rename: (id: string) => void,
+) {
   const copy = () => {
     clipboard = board.nodes
       .list()
@@ -118,7 +123,9 @@ export function createCommands(board: PixiBoard, editor: TextEditorController, h
     } else if (name === "enter")
       action = () => {
         const id = board.selection.get()[0];
-        if (id) editor.open(id);
+        if (!id) return;
+        if (board.nodes.get(id)?.type === "text") editor.open(id);
+        else rename(id);
       };
     else if (name === "escape")
       action = () => {

@@ -34,7 +34,10 @@ export function CanvasWorkspace() {
   }, [current, selectedId, select]);
   return (
     <MotionConfig reducedMotion="user">
-      <div className="sky:absolute sky:inset-y-0 sky:left-0 sky:right-[var(--chat-width)] sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]">
+      <div
+        data-sky-workbench
+        className="sky:absolute sky:inset-y-0 sky:left-0 sky:right-[var(--chat-width)] sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]"
+      >
         <BoardSurface
           key={current?.id ?? "empty"}
           canvasId={current?.id}

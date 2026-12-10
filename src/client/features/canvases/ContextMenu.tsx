@@ -83,8 +83,8 @@ export function ContextMenu({
               icon: Pencil,
               run: () => {
                 if (node.type === "text") engine.editor.open(node.id);
+                else engine.rename(node.id);
               },
-              disabled: node.type !== "text",
             },
             { label: "复制", icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
             { label: "剪切", icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
@@ -161,12 +161,11 @@ export function ContextMenu({
           className="sky:fixed sky:z-50 sky:w-52 sky:p-[3px] sky:bg-surface sky:border-[0.5px] sky:border-border sky:rounded-lg sky:shadow-lg sky:backdrop-blur-xl"
           onContextMenu={(event) => event.preventDefault()}
         >
-          {actions.map(({ label, icon: Icon, run, shortcut, ...rest }) => (
+          {actions.map(({ label, icon: Icon, run, shortcut }) => (
             <button
               type="button"
               key={label}
               role="menuitem"
-              disabled={"disabled" in rest && rest.disabled}
               className="sky:flex sky:w-full sky:items-center sky:gap-2 sky:h-[30px] sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-xs sky:text-foreground sky:cursor-pointer sky:hover:bg-muted sky:disabled:opacity-40"
               onClick={() => {
                 setMenu(undefined);

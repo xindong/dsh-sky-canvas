@@ -1,0 +1,105 @@
+// Source: Cindy sky-canvas board/textEdit.ts beginNodeRename (MIT).
+import type { PixiBoard } from "pixiboardjs";
+import { mediaContentRect } from "../../previews/cards/media-state.ts";
+import { mediaNode } from "../../previews/controls/media-utils.ts";
+import { nodeName } from "./labels.ts";
+
+/** 名称就地编辑：输入框盖在媒体名称标签的位置，类型标签保留。 */
+export function beginNodeRename(
+  board: PixiBoard,
+  overlay: HTMLElement,
+  labels: HTMLElement,
+  nodeId: string,
+  onDone: () => void,
+) {
+  const start = mediaNode(board, nodeId);
+  if (!start) return;
+  overlay.querySelector("[data-node-rename]")?.remove();
+  labels.classList.add("is-editing-name");
+  const input = document.createElement("input");
+  input.dataset.nodeRename = nodeId;
+  input.value = input.placeholder = nodeName(start);
+  input.maxLength = 160;
+  input.spellcheck = false;
+  input.setAttribute("aria-label", "节点名称");
+  Object.assign(input.style, {
+    position: "fixed",
+    zIndex: "30",
+    height: "22px",
+    padding: "0 6px",
+    font: "inherit",
+    fontSize: "12px",
+    color: "var(--dsw-alias-label-primary)",
+    background: "var(--dsw-alias-bg-layer-1)",
+    border: "1px solid var(--dsw-alias-button-info-fill)",
+    borderRadius: "5px",
+    outline: "none",
+    pointerEvents: "auto",
+  });
+  const reposition = () => {
+    const node = mediaNode(board, nodeId);
+    if (!node) return close();
+    const origin = board.viewport.toScreen({ x: node.x, y: node.y });
+    const scale = board.viewport.get().scale,
+      content = mediaContentRect(node);
+    const host = overlay.getBoundingClientRect();
+    const left = host.left + origin.x + content.x * scale;
+    const width = Math.min(Math.max(180, content.width * scale), 360);
+    input.style.left = `${Math.max(12, Math.min(innerWidth - width - 12, left))}px`;
+    input.style.top = `${Math.max(12, Math.min(innerHeight - 42, host.top + origin.y + content.y * scale - 24))}px`;
+    input.style.width = `${width}px`;
+  };
+  const offChange = board.on("change", reposition);
+  const offViewport = board.on("viewport:change", reposition);
+  let closed = false,
+    cancelled = false;
+  function close() {
+    if (closed) return;
+    closed = true;
+    labels.classList.remove("is-editing-name");
+    offChange();
+    offViewport();
+    window.removeEventListener("resize", reposition);
+    input.remove();
+    board.focus();
+    onDone();
+  }
+  for (const type of ["pointerdown", "click"])
+    input.addEventListener(type, (e) => e.stopPropagation());
+  input.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    },
+    { passive: false },
+  );
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      input.blur();
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      cancelled = true;
+      input.blur();
+    }
+  });
+  input.addEventListener("blur", () => {
+    const node = mediaNode(board, nodeId);
+    const next = input.value.trim();
+    if (!cancelled && node && next && next !== nodeName(node))
+      board.transaction(
+        "Rename node",
+        () => board.nodes.update(nodeId, { name: next, props: { ...node.props, name: next } }),
+        { origin: "ui" },
+      );
+    close();
+  });
+  overlay.appendChild(input);
+  window.addEventListener("resize", reposition);
+  reposition();
+  requestAnimationFrame(() => {
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+  });
+}

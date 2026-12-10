@@ -145,7 +145,8 @@
   transition: scale 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 /* 减少动画：根元素 data-reduce-motion 由 prefs.ts 按「设置 → 通用 → 动画」和系统设置维护 */
-[data-sky-workbench][data-reduce-motion]
+[data-reduce-motion]
+  [data-sky-workbench]
   :is(
     .pixiboard-selection-outline,
     [data-sky-workbench] .pixiboard-selection-bbox,

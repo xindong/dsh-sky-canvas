@@ -19,8 +19,11 @@ import { general, useSettings } from "../../settings/store.ts";
 import { createCommands } from "./commands.ts";
 import { createDisposalScope } from "./disposal.ts";
 import { type ExportApp, exportCanvasPng } from "./exportPng.ts";
+import { attachMediaLabels } from "./labels.ts";
 import { wirePointer } from "./pointer.ts";
+import { beginNodeRename } from "./rename.ts";
 import { textTheme } from "./theme.ts";
+import { forwardWheel } from "./wheel.ts";
 
 export async function createEngine(host: HTMLElement, overlay: HTMLElement, text: HTMLElement) {
   host.tabIndex = 0;
@@ -145,32 +148,21 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       animation: { reveal: 0, retract: 0 },
     });
     scope.defer(() => connections.destroy());
+    const labelHost = document.createElement("div");
+    labelHost.className = "media-overlay";
+    overlay.append(labelHost);
+    scope.defer(() => labelHost.remove());
+    const labels = attachMediaLabels(board, labelHost, host);
+    scope.defer(() => labels.destroy());
     board.text.setTheme(textTheme(host));
     const themeObserver = new MutationObserver(() => board.text.setTheme(textTheme(host)));
     themeObserver.observe(document.body, { attributes: true });
     themeObserver.observe(document.documentElement, { attributes: true });
     scope.defer(() => themeObserver.disconnect());
-    const playback = new InlinePlayback(
-      board,
-      overlay,
-      (event) => {
-        event.preventDefault();
-        host.dispatchEvent(
-          new WheelEvent("wheel", {
-            deltaX: event.deltaX,
-            deltaY: event.deltaY,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            ctrlKey: event.ctrlKey,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
-      },
-      service,
-    );
+    const playback = new InlinePlayback(board, overlay, forwardWheel(host), service);
     scope.defer(() => playback.destroy());
-    const commands = createCommands(board, editor, host);
+    const rename = (id: string) => beginNodeRename(board, overlay, labelHost, id, () => {});
+    const commands = createCommands(board, editor, host, rename);
     scope.defer(() => commands.destroy());
     const offPointer = wirePointer(board, host, (at) => void commands.addNote(at), editor);
     scope.defer(offPointer);
@@ -181,6 +173,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       playback,
       commands,
       editor,
+      rename,
       exportPng: (name: string) => exportCanvasPng(app as ExportApp | undefined, board, host, name),
       destroy: () => scope.destroy(),
     };
