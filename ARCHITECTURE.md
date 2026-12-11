@@ -74,7 +74,7 @@ HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着
 
 后端是画布、素材及原件的唯一权威数据源。素材独立于画布存储，asset_objects 以 SHA-256 去重字节，asset_items 保留业务身份；详情见 docs/assets-archives.md。SQLite 连接开启 WAL（文件库）、foreign_keys、busy_timeout=5000、synchronous=NORMAL、cache_size=-64000。没有 Litestream，不能禁用自动 checkpoint。同一连接的读写进入串行队列，写事务 BEGIN IMMEDIATE；事务内不访问外部网络。名称唯一索引是最终约束。
 
-当前为单 owner、单写实例、本地磁盘，不支持 NFS/SMB、多租户或多人协作。Host dataDir 默认 ~/.local/share/dsh-sky-canvas；开发预览用 data/app.db，两者分离。SQL 路径相对 import.meta.url，与宿主 cwd 无关。启动使用 migrations.ts 中的顺序迁移与迁移日志，在 immediate 事务中记录每个 SQL 版本。已有幂等建表兼容首次登记；后续迁移只执行一次，禁止每次启动重放非幂等 ALTER。
+当前为单 owner、单写实例、本地磁盘，不支持 NFS/SMB、多租户或多人协作。Host dataDir 默认 ~/.local/share/dsh-sky-canvas；开发预览用 data/app.db，两者分离。SQL 路径相对 import.meta.url，与宿主 cwd 无关。1.0.0 启动时在 immediate 事务中执行 drizzle/schema.sql 的幂等建表和索引定义。启动流程只初始化 schema，不复制或改写现有记录。
 
 ## 工作台与宿主交互
 

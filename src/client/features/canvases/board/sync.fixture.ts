@@ -5,6 +5,7 @@ import { createApp } from "../../../../server/index.ts";
 import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import type { ClientEvent, EventsStatus } from "../../../lib/events.ts";
 import { useFeedback } from "../feedback.ts";
+import type { PrepareRemote } from "./remoteSettle.ts";
 import { syncBoard } from "./sync.ts";
 
 /** A real SDK board synced against the real Hono app over an in-memory SQLite database. */
@@ -29,7 +30,7 @@ export function syncFixture() {
     push: (event: ClientEvent) => {
       for (const listener of [...listeners]) listener(event);
     },
-    setup: async (errors: string[] = []) => {
+    setup: async (errors: string[] = [], prepare?: (board: PixiBoard) => PrepareRemote) => {
       state.database = await createDatabase(":memory:");
       await state.database.write(async (tx) => {
         await tx.insert(canvases).values({
@@ -49,7 +50,13 @@ export function syncFixture() {
         core: { nodeTypes: createNodeTypeRegistry() },
       });
       await state.board.ready;
-      state.sync = await syncBoard(state.board, "board", (text) => errors.push(text), events);
+      state.sync = await syncBoard(
+        state.board,
+        "board",
+        (text) => errors.push(text),
+        events,
+        prepare?.(state.board),
+      );
       return state;
     },
     teardown: async () => {

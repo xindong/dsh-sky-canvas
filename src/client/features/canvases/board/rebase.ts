@@ -1,6 +1,6 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { BoardDocument } from "pixiboardjs/core";
-import { applyRemote, stable } from "./remote.ts";
+import { applyRemoteDocument, stable } from "./remote.ts";
 
 const same = (a: unknown, b: unknown) => stable(a) === stable(b);
 type Metadata = Record<string, unknown>;
@@ -57,12 +57,6 @@ export async function rebase(
   const remote = (await conflict.json().catch(() => ({}))).document as BoardDocument | undefined;
   const merged = remote && mergeDocuments(base, board.document.toJSON(), remote);
   if (!remote || !merged) return undefined;
-  if (!applyRemote(board, merged)) {
-    const viewport = board.viewport.get();
-    const selection = board.selection.get();
-    await board.document.load(merged);
-    board.viewport.set(viewport);
-    board.selection.set(selection.filter((id) => board.nodes.get(id)));
-  }
+  await applyRemoteDocument(board, merged);
   return remote;
 }

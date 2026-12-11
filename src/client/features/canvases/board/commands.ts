@@ -13,6 +13,8 @@ import {
   zoomAtCenter,
 } from "./editing.ts";
 
+import { fitUncovered } from "./viewport.ts";
+
 let clipboard: BoardNode[] = [];
 let pasteCount = 0;
 export function createCommands(
@@ -81,12 +83,19 @@ export function createCommands(
       ),
     undo: () => board.history.undo(),
     redo: () => board.history.redo(),
-    fit: () => board.viewport.fitNodes(board.nodes.list().map((node) => node.id)),
+    fit: () => {
+      void fitUncovered(
+        board,
+        board.nodes.list().map((node) => node.id),
+        host,
+        {},
+      );
+    },
     canPaste: () => clipboard.length > 0,
     focusNodes: (ids: string[]) => {
       const present = ids.filter((id) => board.nodes.get(id));
       board.selection.set(present);
-      if (present.length) board.viewport.fitNodes(present);
+      if (present.length) void fitUncovered(board, present, host, {});
     },
     tidy: () => {
       if (!tidyBoard(board, host)) notify(translate("cmd.tidyNeedsTwo"));

@@ -89,8 +89,8 @@ test("document kind is explicit even without an extension or a useful MIME", asy
   expect((await fake.json()).item.kind).toBe("file");
 });
 
-test("the image-only DSH database adopts original bytes and IDs once and retains them after canvas deletion", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "dsh-asset-adoption-"));
+test("schema initialization leaves existing image records intact without copying them into the asset library", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "dsh-schema-init-"));
   try {
     database = await createDatabase(join(directory, "app.db"));
     await database.write(async (tx) => {
@@ -112,16 +112,11 @@ test("the image-only DSH database adopts original bytes and IDs once and retains
     });
     database.close();
     database = await createDatabase(join(directory, "app.db"));
-    const app = createApp({ database });
-    const { assets } = await (await app.request(`${prefix}/assets`)).json();
-    expect(assets).toHaveLength(1);
-    expect(assets[0].assetId).toBe("old-image");
-    expect(assets[0].uses[0].count).toBe(1);
-    await app.request(`${prefix}/canvases/board`, { method: "DELETE" });
-    expect(Buffer.from(await (await app.request(assets[0].url)).arrayBuffer())).toEqual(png);
-    database.close();
-    database = await createDatabase(join(directory, "app.db"));
-    expect(await database.read((db) => db.select().from(assetObjects).all())).toHaveLength(1);
+    const images = await database.read((db) => db.select().from(canvasImages).all());
+    expect(images).toHaveLength(1);
+    expect(images[0]).toMatchObject({ id: "old-image", x: 10, y: 20 });
+    expect(Buffer.from(images[0].bytes)).toEqual(png);
+    expect(await database.read((db) => db.select().from(assetObjects).all())).toHaveLength(0);
   } finally {
     database.close();
     await rm(directory, { recursive: true, force: true });

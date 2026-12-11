@@ -6,6 +6,25 @@ DeepSeek Harness 的无界画布工作台，MIT 开源。一个仓库、一个 n
 
 画布与 Session 独立。支持画布创建、重名顺延、多格式文件导入、选择、平移和 SQLite 持久化。图片缩图、视频封面、音频波形、MD/TXT/HTML/PDF 分页及常见模型静态图已接入，格式与限制见 [预览说明](./docs/previews.md)。DSH 颜色 token 随宿主明暗切换。
 
+## 安装和发布
+
+这是第三方 DSH bundle。当前验证的宿主版本是 `0.2.3-alpha.4`。首发版本为单包 `dsh-sky-canvas@1.0.0`，使用 npm 的 `latest` 标签。发布后，在使用 DSH Web 的 profile 中安装：
+
+```sh
+dsh plugin --profile web add dsh-sky-canvas@1.0.0
+dsh --profile web
+```
+
+在左侧打开「无界画布」。插件管理页提供双语标题、说明和 Cindy 无界画布原版 Logo。
+
+发版前先用 `bun run build` 和 `bun run pack:check` 检查产物，再用打出的 tarball 在独立的 DSH Web profile 验证插件管理页、画布、文件导入和 Agent 工具。仓库分支干净且与远程一致后，在仓库根目录发版：
+
+```sh
+npm-release --install "bun install --frozen-lockfile" --build "bun run build && bun run pack:check"
+```
+
+npm 包提供预构建产物，安装时无需构建。更换目标 profile 时，把命令里的 `web` 替换成该 profile 名。
+
 ## 开发导航
 
 先读 [AGENTS.md](./AGENTS.md) 和 [ARCHITECTURE.md](./ARCHITECTURE.md)。
@@ -49,8 +68,8 @@ dsh-canvas --no-open # 不打开浏览器
 
 cordis.patch.yml 声明 Host 插件，dsh.client 声明 ModuleLoader 客户端。一个包包含 dist/plugin、dist/client、dist/server、SQL、源码和开发预览。React 使用宿主实例，不重复打包；不需要额外后端进程。
 
-Host 提供 webServer、tools 及原生会话/布局服务。API 为 /sky-canvas/api，复用宿主登录并限制 owner。dataDir 默认 ~/.local/share/dsh-sky-canvas，不同实例使用不同目录，数据不写源码仓库。Node/Bun SQLite 驱动共用 Drizzle 业务。
+Host 提供 webServer、tools 及原生会话/布局服务。API 为 /sky-canvas/api，复用宿主登录并限制 owner。dataDir 默认 ~/.local/share/dsh-sky-canvas，不同实例使用不同目录，数据不写源码仓库。Node/Bun SQLite 驱动共用 Drizzle 业务。1.0.0 随包提供初始建表 SQL，新数据库首次打开时自动初始化。
 
-选中节点通过正式 agent/pre-step 提供节点信息，不发送二进制附件。已接入 SDK 编辑、五个 Agent 工具、素材后端与 ZIP 备份；素材库/秘籍面板、润色、PNG 导出与部分深层编辑/动画仍待迁移，详见 [迁移清单](./docs/cindy-migration.md)。未验收付费模型完整端到端；仅验证本地同源 Web profile，Electron file:// 与远程 Host 尚未验证。
+选中节点通过正式 agent/pre-step 提供节点信息，不发送二进制附件。已接入多画布、素材库、秘籍、提示词润色、Agent 画布工具、PNG 导出与 ZIP 备份。未验收付费模型完整端到端；仅验证本地同源 Web profile，Electron file:// 与远程 Host 尚未验证。
 
 Better Auth、Litestream、Docker 不属于当前插件技术栈。许可与来源见 [LICENSE](./LICENSE) 和 [THIRD_PARTY.md](./THIRD_PARTY.md)。

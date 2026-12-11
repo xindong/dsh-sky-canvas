@@ -8,7 +8,7 @@ interface Deps {
   upload: (input: ImportInput) => Promise<{ created: string[]; failed: string[] }>;
   /** Close the editor and save, so the server writes on top of what the page has. */
   prepare: () => Promise<void>;
-  /** Pull the server's document and apply it (the new nodes animate in); `true` while locked. */
+  /** Recover the server document after an interrupted import. */
   refresh: (force?: boolean) => Promise<void>;
   /**
    * Warm previews and correct shapes (reporting each node as it finishes), then lay out, select
@@ -56,8 +56,7 @@ export async function lockedImport(
     });
     created = result.created;
     failed = result.failed;
-    // Still locked: the batch lands, settles, is laid out and revealed as one step.
-    await refresh(true);
+    // Prepare final geometry before applying the imported nodes to the visible board.
     await arrange(created, (done, count) =>
       updateOperation(
         translate("import.previewing", { done, total: count }),

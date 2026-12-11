@@ -1,33 +1,54 @@
 import type { PixiBoard } from "pixiboardjs";
+import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
 import type { PreviewService } from "../../previews/cards/types.ts";
 import { holdOperation } from "../feedback.ts";
 import { revealNodes } from "./reflow.ts";
-import { isMediaNode, settleNodes } from "./settle.ts";
+import { isMediaNode, mediaPatch, previewInfo } from "./settle.ts";
 
-/**
- * Agent writes that bring new media nodes (Cindy's `settleRemoteNodes`): the canvas is locked
- * until their previews are ready and their shapes are right, then they are revealed, so the
- * batch does not jump around after it appears.
- */
-export function watchRemoteNodes(board: PixiBoard, service: PreviewService, host: HTMLElement) {
-  let known = new Set(board.nodes.list().map((node) => node.id));
-  return board.on("change", (event) => {
-    const ids = board.nodes.list().map((node) => node.id);
-    const added = ids.filter((id) => !known.has(id));
-    known = new Set(ids);
-    // Another writer's nodes arrive as a "remote" change, or as a full "load" when asset records
-    // changed too (any new media does that). Local edits use other origins.
-    if (event.changeSet.origin !== "remote" && event.changeSet.origin !== "load") return;
-    const media = added.filter((id) => isMediaNode(board, id));
-    if (!media.length) return;
+export type PrepareRemote = (document: BoardDocument) =>
+  | {
+      ready: Promise<BoardDocument>;
+      reveal: () => void;
+      release: () => void;
+    }
+  | undefined;
+
+/** Stage new Agent media before applying it, retaining the positions authored by the Agent. */
+export function prepareRemoteMedia(
+  board: PixiBoard,
+  service: Pick<PreviewService, "acquireTexture" | "knownInfo">,
+  host: HTMLElement,
+  materialize: (ids: string[]) => void,
+): PrepareRemote {
+  return (document) => {
+    const newMedia = document.nodes.filter(
+      (node) => !board.nodes.get(node.id) && isMediaNode(node),
+    );
+    if (!newMedia.length) return;
     const release = holdOperation(
-      "agent-settle",
-      translate("import.agentTitleCount", { count: media.length }),
+      crypto.randomUUID(),
+      translate("import.agentTitleCount", { count: newMedia.length }),
       translate("import.settling"),
     );
-    void settleNodes(board, service, media)
-      .then(() => revealNodes(board, media, host))
-      .finally(release);
-  });
+    const ids = newMedia.map((node) => node.id);
+    const ready = Promise.all(
+      newMedia.map(async (node) => {
+        const patch = mediaPatch(node, await previewInfo(node, service));
+        return [node.id, Object.keys(patch).length ? { ...node, ...patch } : node] as const;
+      }),
+    ).then((settled) => {
+      if (settled.every(([, node], index) => node === newMedia[index])) return document;
+      const byId = new Map(settled);
+      return { ...document, nodes: document.nodes.map((node) => byId.get(node.id) ?? node) };
+    });
+    return {
+      ready,
+      reveal: () => {
+        revealNodes(board, ids, host);
+        materialize(ids);
+      },
+      release,
+    };
+  };
 }

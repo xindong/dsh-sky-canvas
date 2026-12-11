@@ -94,8 +94,12 @@ export class DissolveController {
   /** After new node views exist: attach the materialize filter. */
   afterApply(change: Change) {
     if (this.disposed || this.loading || isLoad(change)) return;
-    if (this.board.motion.reduced() || !change.addedNodeIds?.length) return;
-    if (startNodeMaterialize(this.stage, change.addedNodeIds, this.materializing)) this.schedule();
+    if (change.addedNodeIds?.length) this.materializeNodes(change.addedNodeIds);
+  }
+
+  materializeNodes(ids: readonly string[]) {
+    if (this.disposed || this.loading || this.board.motion.reduced()) return;
+    if (startNodeMaterialize(this.stage, ids, this.materializing)) this.schedule();
   }
 
   handleChange(change: Change) {
@@ -158,7 +162,9 @@ export class DissolveController {
         disposeGhost(ghost, this.ghosts);
         continue;
       }
-      ghost.uniforms.uProgress = easeDissolve(raw);
+      const progress = easeDissolve(raw);
+      if (ghost.uniforms) ghost.uniforms.uProgress = progress;
+      else ghost.display.alpha = 1 - progress;
       if (ghost.shrink > 0) {
         const s = 1 - ghost.shrink * easeShrink(raw);
         ghost.display.scale.set(s, s);

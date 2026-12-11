@@ -4,6 +4,7 @@ import { playbookFromMarkdown, playbookToMarkdown } from "../../../shared/playbo
 import { useT } from "../../i18n/index.ts";
 import { notify } from "../canvases/feedback.ts";
 import { pop, quick } from "../canvases/motion.ts";
+import { useConversationTarget } from "../conversations/target.ts";
 import { download } from "./download.ts";
 import { blank, draftOf } from "./draft.ts";
 import { collectPlaybookSources } from "./files.ts";
@@ -29,7 +30,7 @@ export function PlaybookPanel() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: quick }}
           exit={{ opacity: 0, transition: quick }}
-          className="sky:absolute sky:inset-0 sky:z-50 sky:grid sky:grid-rows-[minmax(0,1fr)] sky:place-items-center sky:bg-platform/55"
+          className="sky:absolute sky:inset-0 sky:z-50 sky:grid sky:grid-cols-[minmax(0,1fr)] sky:grid-rows-[minmax(0,1fr)] sky:place-items-center sky:bg-platform/55 sky:pr-[var(--chat-width)]"
           onPointerDown={(event) => event.target === event.currentTarget && close()}
         >
           <motion.div
@@ -45,6 +46,7 @@ export function PlaybookPanel() {
 }
 function Panel({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const applyPlaybook = useConversationTarget((state) => state.applyPlaybook);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [picked, setPicked] = useState<string>();
@@ -151,6 +153,14 @@ function Panel({ onClose }: { onClose: () => void }) {
             <PlaybookDetail
               key={item.id}
               item={item}
+              onApply={
+                applyPlaybook
+                  ? () => {
+                      if (applyPlaybook(item)) onClose();
+                      else notify(t("composer.polishDraftChanged"), true);
+                    }
+                  : undefined
+              }
               onEdit={() => setEditing({ id: item.id, draft: draftOf(item) })}
               onCopy={() =>
                 void run(async () => {

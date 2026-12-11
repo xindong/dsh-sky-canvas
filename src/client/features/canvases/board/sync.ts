@@ -4,8 +4,9 @@ import { translate } from "../../../i18n/index.ts";
 import { events as defaultEvents, type EventsClient } from "../../../lib/events.ts";
 import { useFeedback } from "../feedback.ts";
 import { rebase } from "./rebase.ts";
-import { applyRemote } from "./remote.ts";
-import { coalesced, remoteReader } from "./remoteRead.ts";
+import { applyRemoteDocument } from "./remote.ts";
+import { coalesced, remoteReader, serializePull } from "./remoteRead.ts";
+import type { PrepareRemote } from "./remoteSettle.ts";
 import { motion } from "./tidyMotion.ts";
 import { restoreViewport } from "./viewport.ts";
 
@@ -15,6 +16,8 @@ export async function syncBoard(
   canvasId: string,
   onError: (text: string) => void,
   events: Pick<EventsClient, "subscribe" | "status"> = defaultEvents,
+  prepareRemote?: PrepareRemote,
+  fitOnOpen?: () => Promise<unknown> | undefined,
 ) {
   const controller = new AbortController();
   const remoteDoc = remoteReader(canvasId, controller.signal);
@@ -22,7 +25,8 @@ export async function syncBoard(
   const read = remoteDoc.document;
   let base = await read();
   await board.document.load(base);
-  restoreViewport(board, base); // no usable saved view: show everything, like Cindy's fitNodes
+  if (fitOnOpen && base.nodes.length) await fitOnOpen();
+  else restoreViewport(board, base);
   const snapshot = () => ({ ...board.document.toJSON(), viewport: board.viewport.get() });
   let savedSnapshot = JSON.stringify(snapshot());
   let dirty = false;
@@ -32,7 +36,6 @@ export async function syncBoard(
   let applying = false;
   let rebases = 0;
   let disposed = false;
-  // Keep the exact unsaved board where a reload or a crash can still find it.
   const recover = () =>
     sessionStorage.setItem(
       `sky-canvas:recovery:${canvasId}`,
@@ -68,7 +71,6 @@ export async function syncBoard(
         body: JSON.stringify({ baseRevision: base.revision, document }),
       });
       if (response.status === 409) {
-        // Another writer got first: merge per node; only a node both changed differently conflicts.
         const merged = rebases++ < 5 ? await rebase(board, base, response) : undefined;
         if (merged) {
           base = merged;
@@ -78,7 +80,6 @@ export async function syncBoard(
           return;
         }
         conflicted = true;
-        // Preserve the exact unsaved snapshot for recovery, including further local edits.
         recover();
         throw new Error(translate("sync.conflict"));
       }
@@ -108,12 +109,11 @@ export async function syncBoard(
     clearTimeout(timer);
     timer = setTimeout(() => void flush(), 120);
   });
-  // Set when a refresh was due but the board was busy (editing, saving, locked, animating):
-  // the next tick picks it up, so a push that arrives mid-save is never lost.
   let stale = false;
-  const refresh = async (force = false /* the import pulling its own result */) => {
-    // A locked board (Agent import) takes no remote changes; unlocking reconciles once, so the
-    // whole batch lands together and animates together.
+  const pull = async (
+    force = false,
+    stage?: (document: BoardDocument) => Promise<BoardDocument>,
+  ) => {
     if (
       dirty ||
       saving ||
@@ -123,36 +123,52 @@ export async function syncBoard(
       (useFeedback.getState().operation && !force) ||
       controller.signal.aborted
     ) {
+      if (stage) throw new Error(translate("sync.unsaved"));
       stale = true;
       return;
     }
     stale = false;
+    let prepared: ReturnType<PrepareRemote>;
     try {
       if ((await remoteDoc.revision()) === base.revision) return;
       const remote = await read();
-      if (dirty || saving || conflicted || controller.signal.aborted) {
+      if (remote.revision === base.revision) return;
+      if (!force && !useFeedback.getState().operation) prepared = prepareRemote?.(remote);
+      const ready = stage ? await stage(remote) : prepared ? await prepared.ready : remote;
+      if (
+        dirty ||
+        saving ||
+        conflicted ||
+        controller.signal.aborted ||
+        (!force && !prepared && useFeedback.getState().operation)
+      ) {
+        if (stage) throw new Error(translate("sync.unsaved"));
         stale = true;
         return;
       }
-      if (remote.revision === base.revision) return;
       applying = true;
-      if (!applyRemote(board, remote)) {
-        const viewport = board.viewport.get();
-        const selection = board.selection.get();
-        await board.document.load(remote);
-        board.viewport.set(viewport);
-        board.selection.set(selection.filter((id) => board.nodes.get(id)));
-      }
+      await applyRemoteDocument(board, ready);
       base = remote;
-      savedSnapshot = JSON.stringify(snapshot());
+      const remoteView = JSON.stringify(snapshot());
+      prepared?.reveal();
+      if (ready === remote && JSON.stringify(snapshot()) === remoteView) savedSnapshot = remoteView;
+      else {
+        // Preserve the server revision as the merge base until the staged geometry is saved.
+        dirty = true;
+        clearTimeout(timer);
+        timer = setTimeout(() => void flush(), 120);
+      }
     } catch (cause) {
+      if (stage) throw cause;
       if (!controller.signal.aborted) onError(String(cause));
     } finally {
       applying = false;
+      prepared?.release();
     }
   };
-  // Server push says "something changed, pull it"; polling is only the safety net. While the
-  // stream is live the net is slow; the moment it is down we poll fast, as before push existed.
+  const refresh = serializePull(pull, () => {
+    stale = true;
+  });
   const kick = coalesced(refresh);
   const offPush = events.subscribe((event) => {
     if (event.type === "ready" || (event.type === "changed" && event.topics.includes("document")))

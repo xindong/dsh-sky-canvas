@@ -9,13 +9,16 @@ import {
   StickyNote,
   Type,
 } from "lucide-react";
+import { motion } from "motion/react";
 import type { PixiBoard } from "pixiboardjs";
-import { layoutTextNode, TEXT_NOTE_TONES, type TextNodeTone } from "pixiboardjs";
+import { layoutTextNode, TEXT_NOTE_TONES } from "pixiboardjs";
 import type { JsonValue } from "pixiboardjs/core";
 import { useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import { useT } from "../../i18n/index.ts";
 import { actionButton } from "../previews/controls/action-style.ts";
 import { toneTokens } from "./board/theme.ts";
+import { forwardWheel } from "./board/wheel.ts";
+import { quick } from "./motion.ts";
 import { stepFont } from "./note-style.ts";
 import { placeAbove } from "./placeAbove.ts";
 
@@ -44,7 +47,7 @@ export function NoteActions({
       for (const dispose of off) dispose();
     };
   }, [board]);
-  if (!node || node.type !== "text") return null;
+  if (node?.type !== "text") return null;
   const layout = layoutTextNode(
     (node.props ?? {}) as Record<string, unknown>,
     { width: node.width, height: node.height },
@@ -65,8 +68,12 @@ export function NoteActions({
     );
   const active = (on: boolean) => (on ? "sky:bg-muted sky:text-foreground" : "");
   return (
-    <div
+    <motion.div
       ref={ref}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={quick}
+      data-sky-note-actions
       data-selection-actions
       role="toolbar"
       aria-label={t("note.label")}
@@ -75,22 +82,7 @@ export function NoteActions({
         event.preventDefault();
         event.stopPropagation();
       }}
-      onWheel={(event) => {
-        event.preventDefault();
-        host.dispatchEvent(
-          new WheelEvent("wheel", {
-            bubbles: true,
-            cancelable: true,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            deltaX: event.deltaX,
-            deltaY: event.deltaY,
-            deltaMode: event.deltaMode,
-            ctrlKey: event.ctrlKey,
-            metaKey: event.metaKey,
-          }),
-        );
-      }}
+      onWheel={(event) => forwardWheel(host)(event.nativeEvent)}
     >
       {TEXT_NOTE_TONES.map((tone) => (
         <button
@@ -194,6 +186,6 @@ export function NoteActions({
       >
         <Pencil size={13} />
       </button>
-    </div>
+    </motion.div>
   );
 }

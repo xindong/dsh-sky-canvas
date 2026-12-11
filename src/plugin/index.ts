@@ -16,10 +16,11 @@ import { installCanvasSkill } from "./canvas-skill.js";
 import { installCanvasContext } from "./context.js";
 import { installOpenTool } from "./open-tool.js";
 import { installPlaybookTools } from "./playbook-tools.js";
+import { createPromptPolisher } from "./polish.js";
 import { installPreviewStatic } from "./preview-static.js";
 import { installCanvasTools } from "./tools.js";
 export const name = "dsh-sky-canvas";
-export const inject = ["webServer", "tools", "agents", "workingDirectory", "skills"];
+export const inject = ["webServer", "tools", "agents", "workingDirectory", "skills", "llm"];
 export const Config = z.object({
   dataDir: z.string().default(join(homedir(), ".local/share/dsh-sky-canvas")),
 });
@@ -40,6 +41,7 @@ export function apply(ctx: Context, config: Config) {
       selections,
       commands,
       imports,
+      polish: createPromptPolisher(ctx),
       playbooks: { store: playbooks, sync },
       buildInfo: await readBuildInfo(),
     });

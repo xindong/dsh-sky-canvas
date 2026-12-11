@@ -11,6 +11,7 @@ export const misc = {
   "host.retry": "重试",
   "host.workbench": "无界画布工作台",
   "host.chat": "聊天记录",
+  "host.resizeChat": "调整聊天面板宽度",
   "host.notReady": "画布未就绪",
   "host.standalone": "请从 DSH 左侧导航打开无界画布，使用原生对话。",
   "host.selectionFailed": "画布选区同步失败，请重新选择节点",

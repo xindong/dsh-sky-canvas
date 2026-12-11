@@ -37,3 +37,22 @@ export function coalesced(task: () => Promise<void>) {
   };
   return run;
 }
+
+/** An import waits for any outstanding read before applying its own batch. */
+export function serializePull<Stage>(
+  pull: (force?: boolean, stage?: Stage) => Promise<void>,
+  defer: () => void,
+) {
+  let pending: Promise<void> | undefined;
+  return async (force?: boolean, stage?: Stage) => {
+    while (pending && force) await pending;
+    if (pending) {
+      defer();
+      return;
+    }
+    pending = pull(force, stage).finally(() => {
+      pending = undefined;
+    });
+    await pending;
+  };
+}

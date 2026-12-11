@@ -36,6 +36,9 @@ export function startNodeMaterialize(stage: Stage, ids: readonly string[], items
     const target = stage.renderer.entries?.get(id)?.view?.displayObject;
     if (!target || target.destroyed) continue;
     const key = `n:${id}`;
+    // An explicit reveal after import may follow the renderer's incremental-add hook.
+    // Keep the running animation when both calls address the same view.
+    if (items.get(key)?.target === target) continue;
     stopMaterialize(items, key);
     const { filter, uniforms } = createDissolveFilter(
       n.width * scale,
@@ -43,7 +46,7 @@ export function startNodeMaterialize(stage: Stage, ids: readonly string[], items
       Math.random() * 100,
       { padding: 6, initialProgress: 1 },
     );
-    target.filters = [filter];
+    target.filters = [...(target.filters ?? []), filter];
     items.set(key, { key, target, filter, uniforms, start: 0 });
     count++;
   }

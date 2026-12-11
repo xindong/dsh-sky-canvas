@@ -2,14 +2,14 @@
 import type { PixiBoard } from "pixiboardjs";
 import { planTidyMoves } from "../../../../shared/board/tidy.ts";
 import { animateMoves } from "./tidyMotion.ts";
-import { zoomBy } from "./viewport.ts";
+import { fitUncovered, uncoveredWidth, zoomBy } from "./viewport.ts";
 
 export const fitArea = (host: HTMLElement) => {
   const pad = 40;
   return {
     x: pad,
     y: 64,
-    width: Math.max(80, host.clientWidth - pad * 2),
+    width: Math.max(80, uncoveredWidth(host) - pad * 2),
     height: Math.max(80, host.clientHeight - 64 - pad),
   };
 };
@@ -29,12 +29,12 @@ export function nudgeSelection(board: PixiBoard, dx: number, dy: number) {
   );
 }
 export function zoomAtCenter(board: PixiBoard, host: HTMLElement, factor: number) {
-  zoomBy(board, { x: host.clientWidth / 2, y: host.clientHeight / 2 }, factor);
+  zoomBy(board, { x: uncoveredWidth(host) / 2, y: host.clientHeight / 2 }, factor);
 }
 export function resetZoom(board: PixiBoard, host: HTMLElement) {
   zoomAtCenter(board, host, 1 / board.viewport.get().scale);
 }
-/** 整理画布（选中 ≥2 个时只整理选中的）；返回移动了几个节点，动画结束后回到内容中心 */
+/** 整理画布（选中 ≥2 个时只整理选中的）；返回移动了几个节点，同时将视口移到排版后的内容中心 */
 export function tidyBoard(board: PixiBoard, host: HTMLElement): number {
   const selected = board.selection.get();
   const moves = planTidyMoves(board.nodes.list(), {
@@ -51,9 +51,14 @@ export function tidyBoard(board: PixiBoard, host: HTMLElement): number {
       },
       { origin: "ui" },
     );
-  void animateMoves(board, moves, commit).then(() =>
-    board.viewport.fitNodes(board.nodes.list().map((node) => node.id)),
-  );
+  const ids = selected.length >= 2 ? selected : board.nodes.list().map((node) => node.id);
+  const animation = animateMoves(board, moves, commit);
+  if (board.motion.reduced()) {
+    void animation.then(() => fitUncovered(board, ids, host));
+  } else {
+    const positions = new Map(moves.map(({ id, to }) => [id, to]));
+    void fitUncovered(board, ids, host, { positions });
+  }
   return moves.length;
 }
 /** 保持宽度、按导入时的固有比例恢复高度；绕视觉中心修正位置 */

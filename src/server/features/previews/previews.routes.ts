@@ -29,26 +29,29 @@ export function createPreviewRoutes(database: CanvasDatabase) {
         : c.json({ error: "asset_not_found" }, 404);
     })
     .get("/assets/:id/preview", zValidator("query", previewQuerySchema), async (c) => {
-      const { key, page } = c.req.valid("query");
-      const item = await database.read((tx) =>
-        tx
-          .select()
-          .from(assetPreviews)
-          .where(
-            and(
-              eq(assetPreviews.assetId, c.req.param("id")),
-              eq(assetPreviews.key, key),
-              eq(assetPreviews.page, page),
-            ),
-          )
-          .get(),
-      );
-      if (!item) return c.json({ error: "preview_not_found" }, 404);
+      const { key, fallback, page } = c.req.valid("query");
+      const lookup = (cacheKey: string) =>
+        database.read((tx) =>
+          tx
+            .select()
+            .from(assetPreviews)
+            .where(
+              and(
+                eq(assetPreviews.assetId, c.req.param("id")),
+                eq(assetPreviews.key, cacheKey),
+                eq(assetPreviews.page, page),
+              ),
+            )
+            .get(),
+        );
+      const item = (await lookup(key)) ?? (fallback ? await lookup(fallback) : undefined);
+      if (!item) return fallback ? c.body(null, 204) : c.json({ error: "preview_not_found" }, 404);
       return new Response(new Uint8Array(item.bytes), {
         headers: {
           "Content-Type": item.mime,
           "X-Content-Type-Options": "nosniff",
           "Cache-Control": "private, no-store",
+          "X-Sky-Preview-Key": item.key,
           "X-Sky-Preview-Meta": JSON.stringify(item.metadata),
         },
       });

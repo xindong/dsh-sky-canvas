@@ -44,7 +44,7 @@ export function SettingsDialog() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1, transition: quick }}
           exit={{ opacity: 0, transition: quick }}
-          className="sky:absolute sky:inset-0 sky:z-50 sky:grid sky:grid-rows-[minmax(0,1fr)] sky:place-items-center sky:bg-platform/55"
+          className="sky:absolute sky:inset-0 sky:z-50 sky:grid sky:grid-cols-[minmax(0,1fr)] sky:grid-rows-[minmax(0,1fr)] sky:place-items-center sky:bg-platform/55 sky:pr-[var(--chat-width)]"
           onPointerDown={(event) => event.target === event.currentTarget && close()}
         >
           <motion.div

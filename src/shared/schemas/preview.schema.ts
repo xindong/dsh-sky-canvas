@@ -1,6 +1,9 @@
 import { z } from "zod";
+
+const previewKeySchema = z.string().regex(/^[a-z0-9-]{1,80}$/);
 export const previewQuerySchema = z.object({
-  key: z.string().regex(/^[a-z0-9-]{1,80}$/),
+  key: previewKeySchema,
+  fallback: previewKeySchema.optional(),
   page: z.coerce.number().int().min(1).max(10000).default(1),
 });
 export const previewMetaSchema = z.object({

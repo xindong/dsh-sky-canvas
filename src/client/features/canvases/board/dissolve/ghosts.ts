@@ -6,6 +6,7 @@ import {
   edgeBezier,
   isNodeVisible,
   overlaps,
+  snapOf,
   visibleWorldBounds,
 } from "./geometry.ts";
 import { DISSOLVE_PARAMS, MAX_EDGE_GHOSTS, MAX_NODE_GHOSTS, MAX_SNAPSHOT_EDGE } from "./params.ts";
@@ -17,29 +18,34 @@ export function spawnNodeGhosts(stage: Stage, ids: readonly string[], ghosts: Se
   const view = visibleWorldBounds(stage.board, stage.app.canvas);
   const scale = Math.max(0.05, stage.board.viewport.get().scale);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const now = performance.now();
-  let count = 0;
+  let silhouetteColor: number | undefined;
+  let count = [...ghosts].filter((ghost) => ghost.texture).length;
   for (const id of ids) {
-    if (count >= MAX_NODE_GHOSTS) break;
-    const snap = stage.known.get(id);
+    // Renderer updates are queued. Use the geometry of the view about to be destroyed,
+    // even if later edits have already advanced the live document.
+    const entry = stage.renderer.entries?.get(id);
+    const rendered = entry?.node;
+    if (rendered?.visible === false) continue;
+    const snap = rendered ? snapOf(rendered) : stage.known.get(id);
     if (!snap || snap.width <= 0 || snap.height <= 0 || !isNodeVisible(snap, view)) continue;
-    const displayObject = stage.renderer.entries?.get(id)?.view?.displayObject;
-    if (!displayObject || displayObject.destroyed) continue;
-    const maxEdge = Math.max(snap.width, snap.height, 1);
-    const resolution = Math.max(
-      0.25,
-      Math.min(dpr * Math.max(0.6, Math.min(2, scale)), MAX_SNAPSHOT_EDGE / maxEdge),
-    );
-    let texture: Texture;
-    try {
-      texture = stage.app.renderer.generateTexture({
-        target: displayObject,
-        frame: new Rectangle(0, 0, snap.width, snap.height),
-        resolution,
-        antialias: true,
-      });
-    } catch {
-      continue;
+    const displayObject = entry?.view?.displayObject;
+    let texture: Texture | undefined;
+    if (count < MAX_NODE_GHOSTS && displayObject && !displayObject.destroyed) {
+      const maxEdge = Math.max(snap.width, snap.height, 1);
+      const resolution = Math.max(
+        0.25,
+        Math.min(dpr * Math.max(0.6, Math.min(2, scale)), MAX_SNAPSHOT_EDGE / maxEdge),
+      );
+      try {
+        texture = stage.app.renderer.generateTexture({
+          target: displayObject,
+          frame: new Rectangle(0, 0, snap.width, snap.height),
+          resolution,
+          antialias: true,
+        });
+      } catch {
+        // A lightweight silhouette can still animate when a snapshot is unavailable.
+      }
     }
     // Pivot on the holder keeps the centre fixed while rotating and shrinking.
     const holder = new Container();
@@ -52,30 +58,37 @@ export function spawnNodeGhosts(stage: Stage, ids: readonly string[], ghosts: Se
     );
     holder.rotation = snap.rotation;
     holder.zIndex = snap.zIndex + 10;
-    const sprite = new Sprite(texture);
-    sprite.width = snap.width;
-    sprite.height = snap.height;
-    const { filter, uniforms } = createDissolveFilter(
-      snap.width * scale,
-      snap.height * scale,
-      Math.random() * 100,
-      { padding: 6 },
-    );
-    sprite.filters = [filter];
-    holder.addChild(sprite);
+    let effect: Pick<ActiveGhost, "filter" | "uniforms" | "filterTarget"> | undefined;
+    if (texture) {
+      const sprite = new Sprite(texture);
+      sprite.width = snap.width;
+      sprite.height = snap.height;
+      const { filter, uniforms } = createDissolveFilter(
+        snap.width * scale,
+        snap.height * scale,
+        Math.random() * 100,
+        { padding: 6 },
+      );
+      sprite.filters = [filter];
+      holder.addChild(sprite);
+      effect = { filter, uniforms, filterTarget: sprite };
+      count++;
+    } else {
+      silhouetteColor ??= themeColor("--sky-select", 0x262626);
+      const silhouette = new Graphics()
+        .roundRect(0, 0, snap.width, snap.height, 6)
+        .fill({ color: silhouetteColor, alpha: 0.18 });
+      holder.addChild(silhouette);
+    }
     stage.layer.addChild(holder);
     ghosts.add({
       display: holder,
-      filterTarget: sprite,
-      filter,
-      uniforms,
+      ...effect,
       texture,
-      start: now,
+      start: 0,
       shrink: DISSOLVE_PARAMS.shrink,
     });
-    count++;
   }
-  return count;
 }
 
 /** Draw every removed visible connection into one graphics sharing one filter. */
@@ -141,9 +154,9 @@ export function spawnEdgeGhosts(
 
 export function disposeGhost(ghost: ActiveGhost, ghosts: Set<ActiveGhost>) {
   ghosts.delete(ghost);
-  ghost.filterTarget.filters = null;
+  if (ghost.filterTarget) ghost.filterTarget.filters = null;
   ghost.display.removeFromParent();
   ghost.display.destroy({ children: true });
-  ghost.filter.destroy();
+  ghost.filter?.destroy();
   ghost.texture?.destroy(true);
 }

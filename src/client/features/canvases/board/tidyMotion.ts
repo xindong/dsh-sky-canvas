@@ -1,4 +1,4 @@
-// Source: Cindy sky-canvas board/motion.ts (MIT), nodes only; the viewport refit follows the animation.
+// Source: Cindy sky-canvas board/motion.ts (MIT), nodes only; the viewport refit runs in parallel.
 /**
  * 整理动画：节点从原位置移到新位置，逐帧驱动（事务不进撤销历史）。动画期间暂停向后台保存和远端刷新；
  * 结束时先还原原位置（不进历史），再一次性写入最终位置，撤销仍是「一步回到整理前」。
@@ -9,7 +9,7 @@ import type { PixiBoard } from "pixiboardjs";
 export const motion = { nodes: false };
 const NODE_LIMIT = 150;
 const DURATION = 520;
-const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const ease = (t: number) => 1 - (1 - t) ** 3;
 export type Move = { id: string; from: { x: number; y: number }; to: { x: number; y: number } };
 
 export function animateMoves(board: PixiBoard, moves: Move[], commit: () => void): Promise<void> {

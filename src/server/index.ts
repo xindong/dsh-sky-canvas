@@ -8,6 +8,7 @@ import { createImportRoutes } from "./features/assets/import.routes.js";
 import { createCanvasRoutes } from "./features/canvases/canvases.routes.js";
 import { createDocumentRoutes } from "./features/canvases/documents.routes.js";
 import { ImportTracker } from "./features/canvases/importing.js";
+import { createPolishRoutes, type PolishPrompt } from "./features/conversations/polish.routes.js";
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createEventRoutes } from "./features/events/events.routes.js";
@@ -30,12 +31,14 @@ export function createApp({
   commands = new WorkbenchCommands(),
   imports = new ImportTracker(),
   playbooks,
+  polish,
 }: {
   database: CanvasDatabase;
   selections?: SelectionRegistry;
   buildInfo?: BuildInfo;
   commands?: WorkbenchCommands;
   imports?: ImportTracker;
+  polish?: PolishPrompt;
   playbooks?: { store: PlaybookStore; sync?: PlaybookSync };
 }) {
   const hub = new EventHub(database, imports);
@@ -64,6 +67,7 @@ export function createApp({
     .route("/", createDocumentRoutes(database))
     .route("/", createEventRoutes(hub, commands))
     .route("/", createSelectionRoutes(selections))
+    .route("/", createPolishRoutes(polish))
     .route("/", createWorkbenchRoutes(commands));
 }
 

@@ -16,4 +16,13 @@ export const composer = {
   "composer.tidy": "整理节点",
   "composer.center": "回到中心",
   "composer.label": "给 Agent 发消息",
+  "composer.polish": "润色提示词",
+  "composer.polishing": "正在润色…",
+  "composer.polishNoModel": "请先为当前会话选择可用模型",
+  "composer.polishFailed": "润色失败，请重试",
+  "composer.polishDraftChanged": "草稿已变化或含有无法整体替换的引用，原内容已保留",
+  "composer.polishReferences": "含有秘籍、文件或会话引用的草稿暂不支持整体润色",
+  "composer.polishClose": "关闭",
+  "composer.polishApply": "替换草稿",
+  "composer.playbookApply": "应用到输入框",
 };

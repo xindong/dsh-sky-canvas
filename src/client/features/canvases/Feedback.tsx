@@ -21,7 +21,7 @@ export function Feedback() {
     <>
       {operation && (
         <div
-          className="sky:absolute sky:inset-0 sky:z-40 sky:grid sky:place-items-center sky:bg-platform/55 sky:cursor-progress"
+          className="sky:absolute sky:inset-0 sky:z-40 sky:grid sky:place-items-center sky:pr-[var(--chat-width)] sky:bg-platform/55 sky:cursor-progress"
           aria-busy="true"
           aria-live="polite"
           onPointerDown={(event) => event.preventDefault()}
@@ -91,13 +91,15 @@ export function Feedback() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6 }}
             transition={quick}
-            className="sky:absolute sky:top-14 sky:left-1/2 sky:z-50 sky:flex sky:max-w-[calc(100%-32px)] sky:-translate-x-1/2 sky:items-center sky:gap-3 sky:overflow-hidden sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/95 sky:p-3 sky:shadow-lg sky:backdrop-blur-xl"
+            className="sky:absolute sky:top-14 sky:left-[calc((100%-var(--chat-width))/2)] sky:z-50 sky:flex sky:max-w-[calc(100%-var(--chat-width)-32px)] sky:-translate-x-1/2 sky:items-center sky:gap-3 sky:overflow-hidden sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/95 sky:p-3 sky:shadow-lg sky:backdrop-blur-xl"
           >
             <span className="sky:absolute sky:inset-y-0 sky:left-0 sky:w-[3px] sky:bg-primary" />
             <span className="sky:grid sky:size-7 sky:shrink-0 sky:place-items-center sky:rounded-full sky:border-[1.5px] sky:border-dashed sky:border-primary/55 sky:text-primary">
               {notice.error ? <TriangleAlert size={16} /> : <Check size={16} />}
             </span>
-            <span className="sky:text-[13px] sky:font-medium">{notice.title}</span>
+            <span className="sky:min-w-0 sky:wrap-anywhere sky:text-[13px] sky:font-medium">
+              {notice.title}
+            </span>
             <button
               type="button"
               aria-label={t("feedback.close")}

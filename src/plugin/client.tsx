@@ -9,6 +9,9 @@ import type { SessionId } from "@deepseek-ai/dsh-session/types";
 import { PanelsTopLeft } from "lucide-react";
 import css from "../client/app.css?inline";
 import { WorkbenchConversation } from "../client/features/conversations/Conversation.tsx";
+import { PlaybookTags } from "../client/features/conversations/PlaybookTags.tsx";
+import { PromptPolish } from "../client/features/conversations/PromptPolish.tsx";
+import { SelectionDock } from "../client/features/conversations/SelectionDock.tsx";
 import { SidebarSelection } from "../client/features/conversations/SidebarSelection.tsx";
 import {
   disposeImageWorker,
@@ -66,6 +69,36 @@ export function apply(ctx: Context) {
         ),
       ),
     "sky-canvas: current session highlight",
+  );
+  ctx.effect(
+    () =>
+      ctx.slots.inject("conversation.input.left", () =>
+        ctx.slots.register(
+          { name: "conversation.input.left", id: "sky-canvas: prompt polish" },
+          PromptPolish,
+        ),
+      ),
+    "sky-canvas: prompt polish",
+  );
+  ctx.effect(
+    () =>
+      ctx.slots.inject("conversation.input.dock", () =>
+        ctx.slots.register(
+          { name: "conversation.input.dock", id: "sky-canvas: selection previews", order: 10 },
+          SelectionDock,
+        ),
+      ),
+    "sky-canvas: selection previews",
+  );
+  ctx.effect(
+    () =>
+      ctx.slots.inject("conversation.input.overlay", () =>
+        ctx.slots.register(
+          { name: "conversation.input.overlay", id: "sky-canvas: playbook tags" },
+          PlaybookTags,
+        ),
+      ),
+    "sky-canvas: playbook tags",
   );
   ctx.effect(() => {
     const style = document.createElement("style");

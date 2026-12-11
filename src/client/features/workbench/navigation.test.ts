@@ -99,3 +99,26 @@ describe("workbench native navigation", () => {
     expect(current()).toBeNull();
   });
 });
+
+test("a new page restores workbench mode and an explicit exit clears it", () => {
+  const values = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      values.set(key, value);
+    },
+  };
+  const first = fixture();
+  const stopFirst = installWorkbenchMode(first.layout, undefined, undefined, storage);
+  first.layout.selectPanel(WORKBENCH_PANEL);
+  stopFirst();
+  const next = fixture();
+  const stopNext = installWorkbenchMode(next.layout, undefined, undefined, storage);
+  expect(next.current()).toBe(WORKBENCH_PANEL);
+  next.layout.selectPanel(WORKBENCH_EXIT);
+  stopNext();
+  const last = fixture();
+  const stopLast = installWorkbenchMode(last.layout, undefined, undefined, storage);
+  expect(last.current()).toBeNull();
+  stopLast();
+});

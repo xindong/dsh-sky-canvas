@@ -1,6 +1,7 @@
 {
   "meta": {
-    "title": "Sky canvas",
-    "description": "Canvas plugin scaffold with local canvas creation and listing inside the DSH sidebar. Canvas editing and media support are not implemented yet."
+    "title": "Sky Canvas",
+    "description": "An infinite multimedia workbench for DeepSeek Harness. Arrange and connect notes and media, select nodes as context for your agent, and bring results back to the canvas for comparison.",
+    "detail": "docs/PLUGIN.md"
   }
 }

@@ -5,7 +5,7 @@ import { lockedImport } from "./lockedImport.ts";
 afterEach(() => useFeedback.setState({ operation: undefined, notice: undefined }));
 const files = [new File(["a"], "a.md"), new File(["b"], "b.md")];
 
-test("import holds the global card with progress, then unlocks before pulling once", async () => {
+test("import holds the global card with progress, while staging and applying the batch", async () => {
   const log: string[] = [];
   const seen: Array<{ subtitle?: string; progress?: number } | undefined> = [];
   const created = await lockedImport(files, undefined, {
@@ -27,12 +27,7 @@ test("import holds the global card with progress, then unlocks before pulling on
     fail: (text) => log.push(`fail:${text}`),
   });
   expect(created).toEqual(["n1", "n2"]);
-  expect(log).toEqual([
-    "prepare",
-    "locked:true",
-    "refresh:force=true:locked=true",
-    "arrange:n1,n2",
-  ]);
+  expect(log).toEqual(["prepare", "locked:true", "arrange:n1,n2"]);
   expect(useFeedback.getState().operation).toBeUndefined();
   expect(seen.map((s) => s?.progress)).toEqual([0, 0.375]); // uploads own the first 75%
   expect(seen[1]?.subtitle).toContain("b.md");

@@ -13,24 +13,40 @@
   padding: 0;
   pointer-events: none;
 }
-/* The native composer stays under the chat on the right; typing happens in the canvas composer. */
+/* Center the native composer in the canvas area beside the transcript. */
 [data-sky-workbench]
   [data-sky-conversation]
   [data-conversation-content]
   [data-conversation-scroll]
   [data-composer-seat] {
   position: absolute;
-  bottom: 0;
-  right: 0;
-  left: auto;
-  width: var(--chat-width);
-  margin: 0;
-  padding: 0 8px 8px;
+  bottom: 16px;
+  right: calc(var(--chat-width) + 16px);
+  left: 16px;
+  width: auto;
+  max-width: 656px;
+  margin-inline: auto;
+  padding: 0;
   pointer-events: auto;
   max-height: 55%;
   overflow: auto;
   background: transparent;
 }
-[data-sky-workbench] [data-composer-seat] [data-input-scroll] {
+
+/* The host transcript normally adds conversation-wide gutters. */
+[data-sky-workbench] [data-sky-chat] [data-conversation-overscroll] > :has(> [data-chat-flow]) {
+  padding: 10px 12px;
+}
+
+/* The transcript is standalone here and should end after the last message. */
+[data-sky-workbench] [data-sky-chat] [data-chat-turn-spacer] {
+  display: none;
+}
+
+[data-sky-workbench]:has(.sky-inline-note-editor) [data-sky-note-actions] {
+  visibility: hidden;
+}
+
+[data-sky-workbench] [data-composer-input] [data-sky-playbook-quote] {
   display: none;
 }

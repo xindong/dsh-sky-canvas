@@ -17,6 +17,7 @@
   --color-muted-foreground: var(--dsw-alias-label-secondary);
   --color-primary: var(--dsw-alias-button-info-fill);
   --color-primary-foreground: var(--dsw-alias-label-on-color);
+  --color-danger: var(--dsw-alias-state-error-primary);
   --color-border: var(--dsw-alias-border-l2);
 }
 

@@ -1,6 +1,7 @@
 {
   "meta": {
     "title": "无界画布",
-    "description": "画布插件基础骨架：创建与列出本地画布，在 DSH 原生侧栏中打开。画布编辑与素材功能尚未接入。"
+    "description": "在 DeepSeek Harness 里和 AI 共用一块无限画布。铺开并连接素材，选中节点就能在当前会话中引用，AI 也可以把结果放回画布供你对照。",
+    "detail": "docs/PLUGIN.zh.md"
   }
 }

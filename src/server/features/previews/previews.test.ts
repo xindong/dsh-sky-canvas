@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import { type CanvasDatabase, createDatabase } from "../../db/index.js";
+import { topicsOf } from "../../events/topics.js";
 import { createApp } from "../../index.js";
 import { registerAsset } from "../assets/storage.js";
 
@@ -63,4 +64,17 @@ test("preview upload rejects HTML, false dimensions, malformed metadata, invalid
   expect(
     (await app.request(path.replace(asset.id, "missing"), { method: "PUT", body: form() })).status,
   ).toBe(404);
+});
+
+test("catalog previews fall back in one request and cache writes stay off the assets topic", async () => {
+  const { app, asset } = await setup();
+  const base = `/sky-canvas/api/assets/${asset.id}/preview?`;
+  const path = base + "key=library-r1&fallback=pdf-pages-r2";
+  expect((await app.request(path)).status).toBe(204);
+  await app.request(base + "key=pdf-pages-r2", { method: "PUT", body: form() });
+  expect((await app.request(path)).headers.get("X-Sky-Preview-Key")).toBe("pdf-pages-r2");
+  await app.request(base + "key=library-r1", { method: "PUT", body: form() });
+  expect((await app.request(path)).headers.get("X-Sky-Preview-Key")).toBe("library-r1");
+  expect(topicsOf(["asset_previews"])).toEqual([]);
+  expect(topicsOf(["asset_previews", "asset_items"])).toEqual(["assets"]);
 });

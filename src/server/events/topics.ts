@@ -10,7 +10,7 @@ export const TABLE_TOPICS: Record<string, Topic | null> = {
   canvas_images: "assets",
   asset_objects: "assets",
   asset_items: "assets",
-  asset_previews: "assets",
+  asset_previews: null, // Derived cache writes do not change the asset catalog.
   playbooks: "playbooks",
   playbook_cache: "playbooks",
   plugin_settings: "settings",

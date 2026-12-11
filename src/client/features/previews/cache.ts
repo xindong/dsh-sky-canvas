@@ -1,5 +1,10 @@
-import { Texture } from "pixi.js";
-export type TextureLease = { texture?: unknown; width?: number; height?: number; release(): void };
+import { ImageSource, Texture } from "pixi.js";
+export type TextureLease = {
+  texture?: unknown;
+  width?: number;
+  height?: number;
+  release(): void;
+};
 type Entry = {
   texture: Texture;
   bitmap: ImageBitmap;
@@ -25,7 +30,8 @@ export class PreviewTextureCache {
               bitmap.close();
               return;
             }
-            const entry = { texture: Texture.from(bitmap), bitmap, refs: 0 };
+            const source = new ImageSource({ resource: bitmap, autoGenerateMipmaps: true });
+            const entry = { texture: new Texture({ source }), bitmap, refs: 0 };
             this.entries.set(key, entry);
             return entry;
           });

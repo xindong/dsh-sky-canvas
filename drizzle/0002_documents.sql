@@ -1,5 +1,0 @@
-CREATE TABLE IF NOT EXISTS canvas_documents (
-  canvas_id TEXT PRIMARY KEY NOT NULL REFERENCES canvases(id) ON DELETE CASCADE,
-  revision INTEGER NOT NULL DEFAULT 0,
-  document TEXT NOT NULL
-);

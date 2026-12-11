@@ -41,9 +41,11 @@ Cindy 的页面与常驻后台同源，用 `BroadcastChannel` 在进程内直连
 | ----------- | ----------------------------- | --------------------------------------------------------------------- |
 | `document`  | `canvas_documents`            | 画布同步先探测 `GET /canvases/:id/revision`，变了才拉整份并按节点应用 |
 | `canvases`  | `canvases`                    | 失效画布列表查询                                                      |
-| `assets`    | `canvas_images`、`asset_*`    | 失效素材与图片查询                                                    |
+| `assets`    | `canvas_images`、`asset_items`、`asset_objects`    | 失效素材与图片查询                                                    |
 | `playbooks` | `playbooks`、`playbook_cache` | 失效秘籍查询                                                          |
 | `settings`  | `plugin_settings`             | 失效设置查询                                                          |
+
+`asset_previews` 是派生缓存，写入不发送主题，也不触发素材列表刷新。
 
 `events.test.ts` 要求 schema 里的每张表都在映射中（可以显式映射为 `null`），新增表时必须做出选择。
 

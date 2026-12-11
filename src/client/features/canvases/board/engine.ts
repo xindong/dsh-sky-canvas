@@ -96,6 +96,12 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     activeBoard = board;
     await board.ready;
     if (app?.canvas instanceof HTMLCanvasElement) host.append(app.canvas);
+    // The workbench can resize after the window resize event, including sidebar changes.
+    const resizeRenderer = new ResizeObserver(() => {
+      (app as { resize?: () => void } | undefined)?.resize?.();
+    });
+    resizeRenderer.observe(host);
+    scope.defer(() => resizeRenderer.disconnect());
     const applyViewport = () => {
       const viewport = board.viewport.get();
       (app?.stage.scale as { set(x: number, y: number): void } | undefined)?.set(
@@ -119,8 +125,12 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       exitDuration: 200,
     });
     scope.defer(() => selection.destroy());
+    const handles = document.createElement("div");
+    handles.className = "handle-overlay";
+    overlay.append(handles);
+    scope.defer(() => handles.remove());
     const transformer = attachDomTransformer(board, {
-      overlay,
+      overlay: handles,
       surface: host,
       handles: ["nw", "ne", "se", "sw"],
       size: 9,
@@ -147,6 +157,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     const editor = attachTextEditor(board, {
       container: text,
       ariaLabel: translate("editor.label"),
+      className: "sky-inline-note-editor",
     });
     scope.defer(() => editor.destroy());
     const linkDrops = createEmitter<ConnectionDropInfo>();
@@ -160,6 +171,13 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       onDropOnEmpty: linkDrops.emit,
     });
     scope.defer(() => connections.destroy());
+    const wheelToCanvas = forwardWheel(host);
+    const wheelAtPort = (event: WheelEvent) => {
+      if (event.target instanceof Element && event.target.closest(".pixiboard-connection-port"))
+        wheelToCanvas(event);
+    };
+    overlay.addEventListener("wheel", wheelAtPort, { passive: false });
+    scope.defer(() => overlay.removeEventListener("wheel", wheelAtPort));
     const labelHost = document.createElement("div");
     labelHost.className = "media-overlay";
     overlay.append(labelHost);
@@ -171,7 +189,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     for (const target of [document.body, document.documentElement])
       themeObserver.observe(target, { attributes: true });
     scope.defer(() => themeObserver.disconnect());
-    const playback = new InlinePlayback(board, overlay, forwardWheel(host), service);
+    const playback = new InlinePlayback(board, overlay, wheelToCanvas, service);
     scope.defer(() => playback.destroy());
     const rename = (id: string) => beginNodeRename(board, overlay, labelHost, id, () => {});
     const commands = createCommands(board, editor, host, rename, connections);
@@ -187,6 +205,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       editor,
       connections,
       onLinkDrop: linkDrops.on,
+      materialize: (ids: string[]) => dissolve.current?.materializeNodes(ids),
       rename,
       exportPng: (name: string) => exportCanvasPng(app as ExportApp | undefined, board, host, name),
       destroy: () => scope.destroy(),

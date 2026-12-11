@@ -1,9 +1,8 @@
 import { mkdir } from "node:fs/promises";
 import { dirname } from "node:path";
 import { drizzle, type RemoteCallback } from "drizzle-orm/sqlite-proxy";
-import { adoptImageAssets } from "./adopt-assets.js";
 import { ChangeBus } from "./changes.js";
-import { migrateDatabase } from "./migrations.js";
+import { initializeSchema } from "./initialize.js";
 import * as schema from "./schema.js";
 
 type QueryMethod = "all" | "get" | "run" | "values";
@@ -127,8 +126,7 @@ export async function createDatabase(path: string): Promise<CanvasDatabase> {
     throw error;
   }
   try {
-    await migrateDatabase(db);
-    await adoptImageAssets(db);
+    await initializeSchema(db);
   } catch (error) {
     driver.close();
     throw error;

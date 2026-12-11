@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { AssetPanel } from "../assets/AssetPanel.tsx";
 import { useAssetPanel } from "../assets/state.ts";
-import { Composer } from "../composer/Composer.tsx";
 import { PlaybookPanel } from "../playbooks/PlaybookPanel.tsx";
 import { usePlaybookPanel } from "../playbooks/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
@@ -18,30 +17,34 @@ import { NoteActions } from "./NoteActions.tsx";
 import { useCanvases } from "./queries.ts";
 import { useCanvasState } from "./state.ts";
 import { useAssetJump } from "./useAssetJump.ts";
+import { ViewportActions } from "./ViewportActions.tsx";
 
 const button =
-  "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-secondary sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:hover:bg-muted sky:hover:text-foreground sky:disabled:opacity-40 sky:disabled:cursor-default";
+  "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-foreground sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:enabled:hover:bg-muted sky:disabled:text-secondary sky:disabled:cursor-default";
 export function CanvasWorkspace() {
   const t = useT();
+  const motionMode = useSettings((state) => state.general.motion);
   const canvases = useCanvases();
   useSettingsSync();
   useEffect(installReducedMotion, []);
   const { selectedId, select } = useCanvasState();
   const [engine, setEngine] = useState<ReadyBoard>();
   const onReady = useCallback((engine: ReadyBoard | undefined) => setEngine(engine), []);
+  const toolbar = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const jump = useAssetJump(engine, selectedId, select);
   const items = canvases.data?.items ?? [];
-  const current =
-    items.find((item) => item.id === selectedId) ?? (selectedId ? undefined : items[0]);
+  const current = items.find((item) => item.id === selectedId) ?? items[0];
   useEffect(() => {
-    if (current && !selectedId) select(current.id);
+    if (current && current.id !== selectedId) select(current.id);
   }, [current, selectedId, select]);
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig
+      reducedMotion={motionMode === "reduce" ? "always" : motionMode === "full" ? "never" : "user"}
+    >
       <div
         data-sky-workbench
-        className="sky:absolute sky:inset-y-0 sky:left-0 sky:right-[var(--chat-width)] sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]"
+        className="sky:absolute sky:inset-0 sky:overflow-hidden sky:[&_button]:[font:inherit] sky:[&_button:focus-visible]:outline-2 sky:[&_button:focus-visible]:outline-primary sky:[&_button:focus-visible]:outline-offset-[3px]"
       >
         <BoardSurface
           key={current?.id ?? "empty"}
@@ -49,10 +52,11 @@ export function CanvasWorkspace() {
           inputRef={input}
           onReady={onReady}
         />
-        <div className="sky:pointer-events-none sky:absolute sky:inset-x-0 sky:top-0 sky:z-10 sky:flex sky:justify-center sky:@container">
+        <div className="sky:pointer-events-none sky:absolute sky:left-0 sky:right-[var(--chat-width)] sky:top-0 sky:z-10 sky:flex sky:justify-center sky:@container sky:pr-0 sky:pl-0 sky:max-[1000px]:pr-[88px] sky:max-[1000px]:pl-[88px] sky:max-[650px]:pr-0">
           <nav
+            ref={toolbar}
             aria-label={t("toolbar.label")}
-            className="sky:pointer-events-auto sky:relative sky:mt-3 sky:flex sky:items-center sky:gap-[2px] sky:p-1 sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/90 sky:shadow-md sky:backdrop-blur-xl sky:max-w-[calc(100%-24px)]"
+            className="sky:pointer-events-auto sky:relative sky:mt-[var(--panel-inset)] sky:flex sky:h-[var(--panel-header-height)] sky:items-center sky:gap-[2px] sky:p-1 sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface/90 sky:shadow-md sky:backdrop-blur-xl sky:max-w-[calc(100%-24px)]"
           >
             <CanvasMenu save={engine?.save} exportPng={engine?.exportPng} />
             <span className="sky:w-px sky:h-4 sky:mx-1 sky:bg-border" />
@@ -98,8 +102,8 @@ export function CanvasWorkspace() {
             </button>
           </nav>
         </div>
+        <ViewportActions engine={engine} toolbar={toolbar} button={button} />
         <ContextMenu engine={engine} />
-        <Composer engine={engine} />
         {engine && (
           <NoteActions
             board={engine.board}
@@ -118,10 +122,7 @@ export function CanvasWorkspace() {
         <AssetPanel
           canvasId={current?.id}
           beforePlace={async () => engine?.save()}
-          afterPlace={async (ids) => {
-            await engine?.refresh(true);
-            await engine?.arrange(ids);
-          }}
+          afterPlace={async (ids) => engine?.arrange(ids)}
           onJump={jump}
         />
         <PlaybookPanel />

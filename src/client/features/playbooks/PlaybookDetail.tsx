@@ -7,12 +7,14 @@ const act =
   "sky:flex sky:items-center sky:gap-1.5 sky:h-7 sky:px-2.5 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-xs sky:text-foreground sky:cursor-pointer sky:hover:bg-muted";
 export function PlaybookDetail({
   item,
+  onApply,
   onEdit,
   onCopy,
   onExport,
   onDelete,
 }: {
   item: PlaybookRecord;
+  onApply?: () => void;
   onEdit: () => void;
   onCopy: () => void;
   onExport: () => void;
@@ -27,6 +29,14 @@ export function PlaybookDetail({
         <h3 className="sky:m-0 sky:mr-auto sky:min-w-0 sky:truncate sky:text-sm sky:font-medium">
           {item.name}
         </h3>
+        <button
+          type="button"
+          className={`${act} sky:disabled:opacity-40`}
+          onClick={onApply}
+          disabled={!onApply}
+        >
+          {t("composer.playbookApply")}
+        </button>
         {mine && (
           <button type="button" className={act} onClick={onEdit}>
             <Pencil size={13} />

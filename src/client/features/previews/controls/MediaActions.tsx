@@ -1,9 +1,12 @@
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import type { PixiBoard } from "pixiboardjs";
 import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { useT } from "../../../i18n/index.ts";
+import { forwardWheel } from "../../canvases/board/wheel.ts";
 import { notify } from "../../canvases/feedback.ts";
+import { quick } from "../../canvases/motion.ts";
+import { placeAbove } from "../../canvases/placeAbove.ts";
 import { isPagedNode } from "../cards/mediaRenderer.ts";
 import { actionButton } from "./action-style.ts";
 import type { InlinePlayback } from "./InlinePlayback.ts";
@@ -26,27 +29,9 @@ export function MediaActions({
   const ref = useRef<HTMLDivElement>(null);
   const [, render] = useReducer((value: number) => value + 1, 0);
   const state = useSyncExternalStore(playback.subscribe, playback.getState);
-  const reduceMotion = useReducedMotion();
   const selected = board.selection.get();
   const node = selected.length === 1 ? mediaNode(board, selected[0]) : undefined;
-  const place = () => {
-    const element = ref.current;
-    if (!element || !node) return;
-    const start = board.viewport.toScreen({ x: node.x, y: node.y });
-    const scale = board.viewport.get().scale,
-      size = element.getBoundingClientRect();
-    const bounds = host.getBoundingClientRect(),
-      parent = element.offsetParent?.getBoundingClientRect();
-    const left = Math.max(
-      size.width / 2 + 12,
-      Math.min(host.clientWidth - size.width / 2 - 12, start.x + (node.width * scale) / 2),
-    );
-    const below = start.y + node.height * scale + 6,
-      above = start.y - size.height - 8;
-    const top = below + size.height <= host.clientHeight - 12 ? below : Math.max(12, above);
-    element.style.left = `${left + bounds.left - (parent?.left ?? 0)}px`;
-    element.style.top = `${top + bounds.top - (parent?.top ?? 0)}px`;
-  };
+  const place = () => placeAbove(ref.current, board, node, host);
   useLayoutEffect(place);
   useEffect(() => {
     const update = () => {
@@ -98,28 +83,12 @@ export function MediaActions({
       ref={ref}
       data-selection-actions
       aria-label={t("media.actions")}
-      initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+      initial={{ opacity: 0, y: 4 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+      transition={quick}
       className="sky:absolute sky:z-12 sky:flex sky:items-center sky:gap-px sky:h-7 sky:px-[2px] sky:-translate-x-1/2 sky:text-secondary sky:bg-surface/90 sky:backdrop-blur-xl sky:border-[0.5px] sky:border-border sky:rounded-[7px] sky:shadow-sm sky:pointer-events-auto"
       onPointerDown={(event) => event.stopPropagation()}
-      onWheel={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        host.dispatchEvent(
-          new WheelEvent("wheel", {
-            bubbles: true,
-            cancelable: true,
-            clientX: event.clientX,
-            clientY: event.clientY,
-            deltaX: event.deltaX,
-            deltaY: event.deltaY,
-            deltaMode: event.deltaMode,
-            ctrlKey: event.ctrlKey,
-            metaKey: event.metaKey,
-          }),
-        );
-      }}
+      onWheel={(event) => forwardWheel(host)(event.nativeEvent)}
     >
       <button
         type="button"

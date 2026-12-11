@@ -7,7 +7,7 @@ import { beginOperation, notify } from "../canvases/feedback.ts";
 import { useCanvasState } from "../canvases/state.ts";
 
 const style =
-  "sky:flex sky:items-center sky:justify-center sky:gap-1 sky:h-[30px] sky:flex-1 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:cursor-pointer sky:text-[11px] sky:text-foreground sky:hover:bg-muted sky:disabled:opacity-40 sky:disabled:cursor-default";
+  "sky:flex sky:items-center sky:justify-center sky:min-w-0 sky:gap-[3px] sky:h-[30px] sky:px-1 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:cursor-pointer sky:text-foreground sky:hover:bg-muted sky:disabled:opacity-40 sky:disabled:cursor-default";
 export function useArchiveActions(
   canvas: { id: string; name: string } | undefined,
   save: (() => Promise<void>) | undefined,
@@ -89,45 +89,48 @@ export function useArchiveActions(
   };
   return {
     controls: (
-      <div className="sky:flex sky:border-t sky:border-border sky:mt-[3px] sky:pt-[3px]">
+      <div className="sky:grid sky:grid-cols-3 sky:border-t sky:border-border sky:mt-[3px] sky:pt-[3px]">
         <button
           type="button"
           disabled={!exportPng || !canvas}
           aria-label={t("archive.png")}
+          title={t("archive.png")}
           className={style}
           onClick={() => {
             close();
             void pngExport();
           }}
         >
-          <ImageDown size={14} />
-          {t("archive.png")}
+          <ImageDown size={14} className="sky:shrink-0" />
+          <span className="sky:truncate sky:text-[11px]">{t("archive.png")}</span>
         </button>
         <button
           type="button"
           disabled={!save || !canvas}
           aria-label={t("archive.export")}
+          title={t("archive.export")}
           className={style}
           onClick={() => {
             close();
             void perform("export");
           }}
         >
-          <Download size={14} />
-          {t("archive.export")}
+          <Download size={14} className="sky:shrink-0" />
+          <span className="sky:truncate sky:text-[11px]">{t("archive.export")}</span>
         </button>
         <button
           type="button"
           disabled={!save}
           aria-label={t("archive.import")}
+          title={t("archive.import")}
           className={style}
           onClick={() => {
             close();
             input.current?.click();
           }}
         >
-          <Upload size={14} />
-          {t("archive.import")}
+          <Upload size={14} className="sky:shrink-0" />
+          <span className="sky:truncate sky:text-[11px]">{t("archive.import")}</span>
         </button>
       </div>
     ),

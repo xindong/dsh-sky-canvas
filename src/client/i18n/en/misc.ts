@@ -12,6 +12,7 @@ export const misc: Record<keyof typeof zh, string> = {
   "host.retry": "Retry",
   "host.workbench": "Sky Canvas workbench",
   "host.chat": "Chat history",
+  "host.resizeChat": "Resize chat panel",
   "host.notReady": "The canvas is not ready",
   "host.standalone": "Open Sky Canvas from the DSH sidebar to use native conversations.",
   "host.selectionFailed": "Could not sync the canvas selection; select the nodes again",

@@ -17,4 +17,15 @@ export const composer = {
   "composer.tidy": "Tidy nodes",
   "composer.center": "Back to center",
   "composer.label": "Message the Agent",
+  "composer.polish": "Polish prompt",
+  "composer.polishing": "Polishing…",
+  "composer.polishNoModel": "Select an available model for this conversation first",
+  "composer.polishFailed": "Polishing failed. Try again.",
+  "composer.polishDraftChanged":
+    "The draft changed or contains content that cannot be replaced. Your draft was preserved.",
+  "composer.polishReferences":
+    "Whole-draft polishing is unavailable for drafts with playbooks, file references, or conversation references",
+  "composer.polishClose": "Close",
+  "composer.polishApply": "Replace draft",
+  "composer.playbookApply": "Apply to composer",
 };

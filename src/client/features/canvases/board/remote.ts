@@ -58,3 +58,13 @@ export function applyRemote(board: PixiBoard, remote: BoardDocument): boolean {
   );
   return true;
 }
+
+/** Preserve the viewport and selection when a document requires a full reload. */
+export async function applyRemoteDocument(board: PixiBoard, document: BoardDocument) {
+  if (applyRemote(board, document)) return;
+  const viewport = board.viewport.get();
+  const selection = board.selection.get();
+  await board.document.load(document);
+  board.viewport.set(viewport);
+  board.selection.set(selection.filter((id) => board.nodes.get(id)));
+}

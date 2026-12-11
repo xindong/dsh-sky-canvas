@@ -2,13 +2,15 @@ import { type RefObject, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { type BoardEngine, createEngine } from "./board/engine.ts";
 import { listenPaste } from "./board/paste.ts";
-import { arrangeImported } from "./board/reflow.ts";
-import { watchRemoteNodes } from "./board/remoteSettle.ts";
+import { revealNodes, stageImported } from "./board/reflow.ts";
+import { prepareRemoteMedia } from "./board/remoteSettle.ts";
 import { repairLegacyNodes } from "./board/settle.ts";
 import { syncBoard } from "./board/sync.ts";
+import { fitUncovered } from "./board/viewport.ts";
 import { DropHint } from "./DropHint.tsx";
+import { EmptyHint } from "./EmptyHint.tsx";
 import { useFeedback } from "./feedback.ts";
-import { useCanvasState } from "./state.ts";
+import { bindBoardSelection } from "./state.ts";
 import { useAgentImportLock } from "./useAgentImportLock.ts";
 import { type ImportFiles, useBoardImport } from "./useBoardImport.ts";
 
@@ -37,6 +39,7 @@ export function BoardSurface({
   const surface = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
+  const [boardForHint, setBoardForHint] = useState<BoardEngine["board"]>();
   const [error, setError] = useState("");
   const operation = useFeedback((state) => state.operation);
   const prepare = useRef<(() => Promise<void>) | undefined>(undefined);
@@ -49,6 +52,7 @@ export function BoardSurface({
     host.dataset.phase = "starting";
     const overlayHost = overlay.current;
     const textHost = text.current;
+    const opening = new AbortController();
     let disposed = false;
     let engine: BoardEngine | undefined;
     let sync: Awaited<ReturnType<typeof syncBoard>> | undefined;
@@ -58,15 +62,46 @@ export function BoardSurface({
     const initialized = (async () => {
       engine = await createEngine(host, overlayHost, textHost);
       if (disposed) return;
-      sync = await syncBoard(engine.board, canvasId, (text) => {
-        if (!disposed) setError(text);
-      });
+      const { board, service, materialize } = engine;
+      sync = await syncBoard(
+        board,
+        canvasId,
+        (text) => {
+          if (!disposed) setError(text);
+        },
+        undefined,
+        prepareRemoteMedia(board, service, host, (ids) => {
+          if (disposed) return;
+          requestAnimationFrame(() => {
+            if (!disposed) materialize(ids);
+          });
+        }),
+        () =>
+          fitUncovered(
+            board,
+            board.nodes.list().map((node) => node.id),
+            host,
+            { signal: opening.signal },
+          ),
+      );
       if (disposed) return;
-      const board = engine.board;
-      const service = engine.service;
       refresh.current = sync.refresh;
-      const arrange: ReadyBoard["arrange"] = (ids, options) =>
-        arrangeImported(board, service, ids, host, options);
+      const activeSync = sync;
+      const arrange: ReadyBoard["arrange"] = async (ids, options) => {
+        await activeSync.refresh(true, (document) =>
+          stageImported(document, service, ids, host, options),
+        );
+        if (disposed) return;
+        const present = ids.filter((id) => board.nodes.get(id));
+        if (!present.length) return;
+        board.selection.set(present);
+        revealNodes(board, present, host);
+        requestAnimationFrame(() => {
+          if (disposed) return;
+          engine?.materialize(present);
+          board.focus();
+        });
+      };
       arrangeRef.current = arrange;
       prepare.current = async () => {
         engine?.editor.close({ commit: true });
@@ -75,28 +110,8 @@ export function BoardSurface({
       };
       const commands = engine.commands;
       offPaste = listenPaste(commands, (files) => importRef.current(files));
-      const selected = () => {
-        const nodes = board.document.toJSON().nodes;
-        useCanvasState.getState().selectNodes(
-          board.selection.get().map((id) => {
-            const node = nodes.find((item) => item.id === id);
-            return { id, name: node?.name ?? id, type: node?.type ?? "" };
-          }),
-        );
-      };
-      const offSelection = board.on("selection:change", selected);
-      const offRemote = watchRemoteNodes(board, service, host);
-      off = () => {
-        offSelection();
-        offRemote();
-      };
-      board.selection.set(
-        useCanvasState
-          .getState()
-          .nodes.map((node) => node.id)
-          .filter((id) => board.nodes.get(id)),
-      );
-      selected();
+      off = bindBoardSelection(board);
+      setBoardForHint(board);
       host.dataset.phase = "ready";
       repairLegacyNodes(board, service);
       onReady({
@@ -118,6 +133,7 @@ export function BoardSurface({
     });
     return () => {
       disposed = true;
+      opening.abort();
       onReady(undefined);
       refresh.current = undefined;
       arrangeRef.current = async () => {};
@@ -184,6 +200,7 @@ export function BoardSurface({
         }}
       />
       {dropHint && <DropHint />}
+      {!dropHint && !operation && !error && boardForHint && <EmptyHint board={boardForHint} />}
       {(error || uploadError) && (
         <div
           role="alert"

@@ -18,7 +18,9 @@ export function createPlaybackElement(options: Options) {
   element.src = options.url;
   Object.assign(element.style, {
     position: "absolute",
-    pointerEvents: "auto",
+    pointerEvents: options.video ? "none" : "auto",
+    borderRadius: "2px",
+    background: "var(--dsw-alias-bg-layer-1)",
     objectFit: "contain",
     transformOrigin: "top left",
   });
@@ -33,19 +35,22 @@ export function createPlaybackElement(options: Options) {
   };
   element.addEventListener("loadeddata", reveal);
   element.addEventListener("seeked", () => {
+    if (!options.current(element)) return;
     reveal();
     options.persist();
     if (element.paused) options.capture(element);
   });
   element.addEventListener("pause", () => {
-    if (element.ended) return;
+    if (!options.current(element) || element.ended) return;
     options.persist(true);
     options.capture(element);
   });
-  element.addEventListener("ended", options.reset);
+  element.addEventListener("ended", () => {
+    if (options.current(element)) options.reset();
+  });
   element.addEventListener("timeupdate", () => {
     reveal();
-    if (!element.paused) options.persist(false, 2);
+    if (options.current(element) && !element.paused) options.persist(false, 2);
   });
   element.addEventListener("wheel", options.forwardWheel as EventListener, { passive: false });
   element.addEventListener("pointerdown", (event) => event.stopPropagation());
