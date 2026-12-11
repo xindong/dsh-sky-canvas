@@ -37,15 +37,18 @@ export async function verifyStartup() {
     "Canvas entry is missing",
   );
   const { items: existing } = await api("/canvases");
+  if (!button("切换画布", "Switch canvas")) button("无界画布", "Sky Canvas")?.click();
+  const menu = await waitFor(() => button("切换画布", "Switch canvas"), "Canvas menu did not load");
+  const original = existing.length
+    ? await waitFor(() => {
+        const id = document.querySelector('[data-sky-board][data-phase="ready"]')?.dataset.canvasId;
+        return existing.find((canvas) => canvas.id === id);
+      }, "The current canvas did not initialize")
+    : (await api("/canvases", json("POST", {}))).item;
   const name = `DSH startup check ${crypto.randomUUID()}`;
   const { item } = await api("/canvases", json("POST", { name }));
   const path = `/canvases/${item.id}`;
   try {
-    if (!button("切换画布", "Switch canvas")) button("无界画布", "Sky Canvas")?.click();
-    const menu = await waitFor(
-      () => button("切换画布", "Switch canvas"),
-      "Canvas menu did not load",
-    );
     menu.click();
     const fixture = await waitFor(() => button(name), "Test canvas is missing from the menu");
     fixture.click();
@@ -64,7 +67,6 @@ export async function verifyStartup() {
         !!board.closest('[role="application"]').querySelector(".pixiboard-handle")
       );
     }, "Imported image did not appear on the unlocked canvas");
-    const original = existing[0] ?? (await api("/canvases", json("POST", {}))).item;
     menu.click();
     (await waitFor(() => button(original.name), "Could not leave the test canvas")).click();
     await waitFor(

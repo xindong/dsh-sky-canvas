@@ -1,5 +1,16 @@
 import type { PixiBoard } from "pixiboardjs";
 import { create } from "zustand";
+
+const lastCanvasKey = "sky-canvas:last-canvas-id";
+
+function readLastCanvas() {
+  try {
+    return globalThis.localStorage?.getItem(lastCanvasKey) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export interface SelectedNode {
   id: string;
   name: string;
@@ -10,13 +21,22 @@ export interface SelectedNode {
 interface CanvasState {
   selectedId?: string;
   nodes: SelectedNode[];
-  select(id: string): void;
+  select(id?: string): void;
   selectNodes(nodes: SelectedNode[]): void;
   deselect?: (id: string) => void;
 }
 export const useCanvasState = create<CanvasState>((set) => ({
+  selectedId: readLastCanvas(),
   nodes: [],
-  select: (selectedId) => set({ selectedId, nodes: [] }),
+  select: (selectedId) => {
+    set({ selectedId, nodes: [] });
+    try {
+      if (selectedId) globalThis.localStorage?.setItem(lastCanvasKey, selectedId);
+      else globalThis.localStorage?.removeItem(lastCanvasKey);
+    } catch {
+      // Selection still works when browser storage is unavailable.
+    }
+  },
   selectNodes: (nodes) => set({ nodes }),
 }));
 

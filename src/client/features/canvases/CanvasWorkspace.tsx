@@ -36,8 +36,8 @@ export function CanvasWorkspace() {
   const items = canvases.data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? items[0];
   useEffect(() => {
-    if (current && current.id !== selectedId) select(current.id);
-  }, [current, selectedId, select]);
+    if (canvases.data && current?.id !== selectedId) select(current?.id);
+  }, [canvases.data, current?.id, selectedId, select]);
   return (
     <MotionConfig
       reducedMotion={motionMode === "reduce" ? "always" : motionMode === "full" ? "never" : "user"}
