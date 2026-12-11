@@ -1,14 +1,18 @@
-# DSH Sky Canvas
+# 无界画布 · Sky Canvas
 
-DeepSeek Harness 的无界画布工作台，MIT 开源。一个仓库、一个 npm 包，前端与进程内插件后端共享 TypeScript/Hono RPC 契约。
+在 DeepSeek Harness 里，和 Agent 共用一块无限画布。把素材铺开、连起来，选中几张参考图或便签就能继续对话。Agent 可以把草稿和结果写回画布，方便你放在一起比较。
 
-左侧只使用 DSH 原生会话列表，中间画布、底部原生输入框、右侧原生聊天记录。进入后入口变为“退出「无界画布」”。点会话只切换记录与输入框，当前会话显示选中底色；查看插件/自动化任务保留工作台模式，再点会话返回画布。显式退出恢复普通聊天。
+![在无界画布上组织品牌短片的创作简报、参考图和分镜，并从底部向 Agent 发出指令](assets/screenshots/storyboard.webp)
 
-画布与 Session 独立。支持画布创建、重名顺延、多格式文件导入、选择、平移和 SQLite 持久化。图片缩图、视频封面、音频波形、MD/TXT/HTML/PDF 分页及常见模型静态图已接入，格式与限制见 [预览说明](./docs/previews.md)。DSH 颜色 token 随宿主明暗切换。
+- **组织素材**。把图片、视频、音频、PDF、Markdown 和 3D 模型拖进画布，也可以加便签、用连线梳理关系。
+- **延续创作流程**。从「秘籍」应用可复用的流程，或在 DSH 输入框润色提示词。换会话时，画布和素材还在原位。
+- **保留和交付**。在素材库找原件与使用位置。导出 PNG，或将画布和原件打包成 ZIP。
+
+[English overview](docs/PLUGIN.md) · [多格式预览说明](docs/previews.md) · [MIT License](LICENSE)
 
 ## 安装和发布
 
-这是第三方 DSH bundle。当前验证的宿主版本是 `0.2.3-alpha.4`。首发版本为单包 `dsh-sky-canvas@1.0.0`，使用 npm 的 `latest` 标签。发布后，在使用 DSH Web 的 profile 中安装：
+这是第三方 DSH bundle。当前验证的宿主版本是 `0.2.3-alpha.4`。使用单个预构建 npm 包。在 DSH Web 的 profile 中安装：
 
 ```sh
 dsh plugin --profile web add dsh-sky-canvas@1.0.0
