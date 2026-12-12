@@ -1,6 +1,6 @@
 {
   "name": "dsh-sky-canvas",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "An infinite multimedia canvas for working with your DeepSeek Harness agent.",
   "license": "MIT",
   "type": "module",
@@ -9,7 +9,7 @@
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
     "bun": ">=1.3.13",
-    "dsh": "0.2.3-alpha.4"
+    "dsh": ">=0.2.3-alpha.4"
   },
   "repository": {
     "type": "git",

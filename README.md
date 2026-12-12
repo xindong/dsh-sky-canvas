@@ -15,7 +15,7 @@
 这是第三方 DSH bundle。当前验证的宿主版本是 `0.2.3-alpha.4`。使用单个预构建 npm 包。在 DSH Web 的 profile 中安装：
 
 ```sh
-dsh plugin --profile web add dsh-sky-canvas@1.0.0
+dsh plugin --profile web add dsh-sky-canvas
 dsh --profile web
 ```
 
