@@ -45,12 +45,16 @@ export function bindBoardSelection(board: PixiBoard) {
     useCanvasState.getState().selectNodes(
       board.selection.get().map((id) => {
         const node = board.nodes.get(id);
+        const props = node?.props;
         return {
           id,
           name: node?.name ?? id,
           type: node?.type ?? "",
           assetId: node?.assetRefs?.primary?.assetId,
-          text: typeof node?.props.text === "string" ? node.props.text.slice(0, 36) : undefined,
+          text:
+            props && typeof props === "object" && "text" in props && typeof props.text === "string"
+              ? props.text.slice(0, 36)
+              : undefined,
         };
       }),
     );

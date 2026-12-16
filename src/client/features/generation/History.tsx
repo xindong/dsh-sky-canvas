@@ -55,7 +55,7 @@ export function History() {
           </summary>
           <p className="sky:whitespace-pre-wrap">{j.prompt}</p>
           <p className="sky:text-secondary">
-            {j.canvasId} ·{" "}
+            {j.canvasId ?? (english ? "Chat" : "对话")} ·{" "}
             {Object.values({ ...j.params, ...j.compiled })
               .map(String)
               .join(" · ")}{" "}

@@ -8,7 +8,9 @@ import { listCanvases } from "../server/features/canvases/discovery.js";
 import { inspectFiles } from "../server/features/canvases/files.js";
 import type { ImportTracker } from "../server/features/canvases/importing.js";
 import type { SelectionRegistry } from "../server/features/conversations/selection.js";
+import type { Generation } from "../server/features/generation/service.js";
 import { jsonOutput, jsonValue } from "./playbook-tools.js";
+import { followInstructions, submitGeneration } from "./submission.js";
 import { readProperties, writeProperties } from "./tool-schema.js";
 
 const canvasId = {
@@ -22,6 +24,7 @@ export function installCanvasTools(
   selections: SelectionRegistry,
   exportDir: string,
   imports?: ImportTracker,
+  generation?: Generation,
 ) {
   const read = ctx.tools.register(
     defineTool({
@@ -56,7 +59,8 @@ export function installCanvasTools(
       name: "draw_canvas",
       environment: "independent",
       description:
-        "在画布上创建、更新、删除节点与连线，或一键整理布局、调整视角（type:view 平移、缩放、聚焦节点）；一次调用原子生效，要么全成要么全不改。create/update/delete/tidy/view 分开调用。选型：便签/标注用 text（正文放 content）；文档 markdown；自包含网页 html；代码/纯文本 text-file；PDF/Office 等 file；媒体 image/video/audio/model（用 source.url 或工作目录文件 path 导入）。不用算坐标：省略 x/y 自动避让，near 贴在某节点旁，connections 填「依据 → 结果」，同批新节点用 ref 互相引用。改图片/视频/3D 时新建节点并从原件连线，不覆盖原件；局部改文字用 update 的 edits。写入不会自动打开页面，用户要看时再调 open_canvas。批量铺放、改图、长文件、失败恢复等不熟的场景，先加载技能 sky-canvas。",
+        "在画布上创建、更新、删除节点与连线，或一键整理布局、调整视角（type:view 平移、缩放、聚焦节点）；一次调用原子生效，要么全成要么全不改。画布消息或指定画布生成媒体用 type:generate，传发送时的 canvas_id、intent、sourceNodeIds。可能收费，自动创建占位、连线并回填，勿另调 run_aigc。create/update/delete/tidy/view/generate 分开调用。选型：便签/标注用 text（正文放 content）；文档 markdown；自包含网页 html；代码/纯文本 text-file；PDF/Office 等 file；媒体 image/video/audio/model（用 source.url 或工作目录文件 path 导入）。不用算坐标：省略 x/y 自动避让，near 贴在某节点旁，connections 填「依据 → 结果」，同批新节点用 ref 互相引用。改图片/视频/3D 时新建节点并从原件连线，不覆盖原件；局部改文字用 update 的 edits。写入不会自动打开页面，用户要看时再调 open_canvas。批量铺放、改图、长文件、失败恢复等不熟的场景，先加载技能 sky-canvas。" +
+        followInstructions,
       parameters: writeProperties(canvasId),
       output: jsonOutput,
       async execute(args, exec) {
@@ -65,8 +69,16 @@ export function installCanvasTools(
           type?: string;
           [key: string]: unknown;
         };
-        const id = canvas_id ?? selections.get(exec.agent?.session.id ?? "")?.canvasId;
+        const lease = selections.get(exec.agent?.session.id ?? "");
+        const id = canvas_id ?? lease?.canvasId;
         if (!id) throw new Error("请传 canvas_id；用 inspect_canvas type:canvases 查询画布");
+        if (input.type === "generate") {
+          if (!generation) throw Error("AIGC unavailable");
+          return submitGeneration(generation, input, exec, {
+            canvasId: id,
+            selection: lease?.canvasId === id ? lease.nodeIds : [],
+          });
+        }
         const cwd =
           needsWorkdir(input) && exec.agent && !ctx.workingDirectory.environment(exec.agent.session)
             ? await ctx.workingDirectory.ensure(exec.agent, exec.signal)

@@ -29,7 +29,7 @@ test("same request once, image edit, link, originating canvas", async () => {
   const { input, service, requests, wait, api } = await setup();
   await Promise.all([service.start(input), api("start", input)]);
   const image = await wait(input.id);
-  if (!image) throw Error("no image");
+  if (!image?.nodeId) throw Error("no image");
   expect(image.status).toBe("succeeded");
   const edit = await service.start({ ...input, id: randomUUID(), sources: [image.nodeId] });
   expect((await wait(edit.id))?.assetId).toBeTruthy();

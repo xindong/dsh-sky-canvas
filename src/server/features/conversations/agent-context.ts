@@ -12,7 +12,13 @@ export async function agentContext(
   signal?: AbortSignal,
 ) {
   const selection = selections.get(sessionId);
-  if (!selection?.nodeIds.length) return undefined;
+  if (!selection) return undefined;
+  if (!selection.nodeIds.length)
+    return (
+      '本消息来自无界画布，无选区。媒体生成只用 draw_canvas(type="generate", canvas_id=' +
+      JSON.stringify(selection.canvasId) +
+      ")，不要另调 run_aigc。"
+    );
   const doc = await database.write((tx) => loadDocument(tx, selection.canvasId));
   if (!doc || signal?.aborted) return undefined;
   const preferences = resolvePreferences(selection.locale ?? "zh-CN", await readSend(database));

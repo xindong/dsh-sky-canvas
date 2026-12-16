@@ -1,3 +1,4 @@
+import type { InputState } from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { X } from "lucide-react";
 import { useContext, useLayoutEffect, useRef, useState } from "react";
@@ -18,7 +19,7 @@ export function PlaybookTags({ sessionId, useInput }: Props) {
 
 /** Display native draft quotes inside the card, outside its contenteditable. */
 function PlaybookTagRow({ useInput }: Pick<Props, "useInput">) {
-  const canEdit = useInput((input) => input.phase === "plain");
+  const canEdit = useInput((input: InputState) => input.phase === "plain");
   const anchor = useRef<HTMLSpanElement>(null);
   const [mount, setMount] = useState<HTMLDivElement>();
   const [tags, setTags] = useState<Quote[]>([]);

@@ -1,5 +1,11 @@
-import type { SessionSnapshot } from "@deepseek-ai/dsh-api-session-controller/client";
-import type { ConversationViewsProps } from "@deepseek-ai/dsh-client-ui-conversation/client";
+import type {
+  SessionListState,
+  SessionSnapshot,
+} from "@deepseek-ai/dsh-api-session-controller/client";
+import type {
+  ConversationViewsProps,
+  InputState,
+} from "@deepseek-ai/dsh-client-ui-conversation/client";
 import { useContext, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n/index.ts";
@@ -29,12 +35,14 @@ export function WorkbenchConversation({
   const phase = useSession((session: SessionSnapshot | undefined) =>
     !session ? "hero" : session.openState === "loading" ? "settling" : "active",
   );
-  const title = useSessions((list) => (sessionId ? list.byId[sessionId]?.displayTitle : undefined));
+  const title = useSessions((list: SessionListState) =>
+    sessionId ? list.byId[sessionId]?.displayTitle : undefined,
+  );
   useEffect(() => {
     useConversationTarget.setState({ title });
     return () => useConversationTarget.setState({ title: undefined });
   }, [title]);
-  const canEdit = useInput((input) => input?.phase === "plain");
+  const canEdit = useInput((input: InputState) => input?.phase === "plain");
   useEffect(() => {
     const id = sessionId;
     useConversationTarget.setState({

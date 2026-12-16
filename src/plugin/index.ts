@@ -49,7 +49,7 @@ export function apply(ctx: Context, config: Config) {
     );
     yield () => generation.dispose();
     await generation.recover();
-    yield installGeneration(ctx, generation, selections);
+    yield installGeneration(ctx, generation);
     const app = createApp({
       generation,
       database,
@@ -64,7 +64,14 @@ export function apply(ctx: Context, config: Config) {
     yield () => sync.dispose();
     yield () => commands.dispose();
     yield installCanvasContext(ctx, database, selections);
-    yield installCanvasTools(ctx, database, selections, join(config.dataDir, "exports"), imports);
+    yield installCanvasTools(
+      ctx,
+      database,
+      selections,
+      join(config.dataDir, "exports"),
+      imports,
+      generation,
+    );
     yield installCanvasSkill(ctx);
     yield installOpenTool(ctx, database, commands);
     yield installPlaybookTools(ctx, playbooks, sync);

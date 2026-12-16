@@ -1,3 +1,4 @@
+import type { InputState } from "@deepseek-ai/dsh-client-ui-conversation/client";
 import type { PropsRuntime } from "@deepseek-ai/dsh-client-ui-slots/client";
 import { WandSparkles } from "lucide-react";
 import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
@@ -18,7 +19,7 @@ const button =
 
 function PolishControl({ sessionId, useInput, inputActions }: Props) {
   const t = useT();
-  const input = useInput((state) => state);
+  const input = useInput((state: InputState) => state);
   const trigger = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<AbortController>(null);

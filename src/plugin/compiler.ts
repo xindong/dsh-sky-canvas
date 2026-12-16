@@ -7,8 +7,8 @@ import type { WorkbenchCommands } from "../server/features/workbench/commands.js
 
 /** Compiles with the model of the session looking at the canvas, else any model DSH offers. */
 export function createCompiler(ctx: Context, commands: WorkbenchCommands): Compiler {
-  async function selected(canvasId: string) {
-    const session = commands.sessionViewing(canvasId);
+  async function selected(canvasId?: string, sessionId?: string) {
+    const session = sessionId ?? (canvasId ? commands.sessionViewing(canvasId) : undefined);
     const agent = session ? ctx.agents.get(session as SessionId) : undefined;
     const current =
       agent?.model.current() ??
@@ -22,8 +22,8 @@ export function createCompiler(ctx: Context, commands: WorkbenchCommands): Compi
       if (first) return { provider: id, model: first.id };
     }
   }
-  return async (canvasId) => {
-    const model = await selected(canvasId);
+  return async (canvasId, sessionId) => {
+    const model = await selected(canvasId, sessionId);
     if (!model) return undefined;
     return createLlmClient("dsh", async ({ prompt, signal }) => {
       const parts: string[] = [];

@@ -73,10 +73,10 @@ export const voices = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 export { capability };
 
 const id = z.string().min(1).max(200);
-export const requestSchema = z
+const base = z
   .object({
     id: z.uuid(),
-    canvasId: id,
+    canvasId: id.optional(),
     /** An idle or failed generation node to run in place. */
     nodeId: id.optional(),
     providerId: z.uuid(),
@@ -90,19 +90,23 @@ export const requestSchema = z
     params: z.record(z.string(), z.string().trim().max(64)),
     at: z.object({ x: z.number().min(-1e7).max(1e7), y: z.number().min(-1e7).max(1e7) }).optional(),
   })
-  .strict()
-  .refine((r) => {
-    const { hints, maxImages, kind } = capability(r.model);
-    return (
-      r.sources.length <= maxImages &&
-      (kind !== "audio" || voices.safeParse(r.params.voice).success) &&
-      Object.keys(r.params).every((k) => Object.hasOwn(hints, k))
-    );
-  });
+  .strict();
+function valid(r: z.infer<typeof base>) {
+  if (!r.canvasId && (r.nodeId || r.at)) return false;
+  const { hints, maxImages, kind } = capability(r.model);
+  return (
+    r.sources.length <= maxImages &&
+    (kind !== "audio" || voices.safeParse(r.params.voice).success) &&
+    Object.keys(r.params).every((k) => Object.hasOwn(hints, k))
+  );
+}
+export const requestSchema = base.extend({ canvasId: id }).refine(valid);
+export const generationSchema = base.refine(valid);
 export type Input = z.infer<typeof requestSchema>;
-export type Job = Input & {
+export type GenerationInput = z.infer<typeof generationSchema>;
+export type Job = GenerationInput & {
   created: number;
-  nodeId: string;
+  referenceIds?: string[];
   status:
     | "submitting"
     | "running"

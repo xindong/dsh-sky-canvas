@@ -66,6 +66,7 @@ for (const protocol of ["Gemini", "Ark"] as const) {
       const done = await wait(job.id);
       expect(done?.assetId).toBeTruthy();
       expect(done?.model).toBe(model);
+      if (!job.nodeId) throw Error("missing canvas node");
       sources = [job.nodeId];
       const req = requests.at(-1);
       if (!req) throw Error("request missing");

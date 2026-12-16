@@ -13,6 +13,7 @@ import { PlaybookTags } from "../client/features/conversations/PlaybookTags.tsx"
 import { PromptPolish } from "../client/features/conversations/PromptPolish.tsx";
 import { SelectionDock } from "../client/features/conversations/SelectionDock.tsx";
 import { SidebarSelection } from "../client/features/conversations/SidebarSelection.tsx";
+import { ResultCard } from "../client/features/generation/ResultCard.tsx";
 import {
   disposeImageWorker,
   disposeModelRenderer,
@@ -42,6 +43,13 @@ export const inject = [
 ];
 export function apply(ctx: Context) {
   installLocale(ctx);
+  ctx.effect(
+    () =>
+      ctx.slots.inject("tool.call.toolview", () =>
+        ctx.slots.register({ name: "tool.call.toolview", key: "inspect_aigc" }, ResultCard),
+      ),
+    "sky-canvas: generation results",
+  );
   ctx.effect(
     () => () => {
       disposeImageWorker();

@@ -5,7 +5,7 @@ import { capability, definition, type Family } from "../../../shared/schemas/mod
 
 export type Params = Record<string, unknown>;
 /** Resolves the model that compiles parameters for work on one canvas. */
-export type Compiler = (canvasId: string) => Promise<LlmAdapter | undefined>;
+export type Compiler = (canvasId?: string, sessionId?: string) => Promise<LlmAdapter | undefined>;
 export class CompileError extends Error {}
 
 // Only settings are taken from the answer; prompt, pictures and model stay as the user chose them.

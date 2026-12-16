@@ -12,10 +12,14 @@ const content = `# 无界画布：常用做法与失败恢复
 3. **整理杂乱画布**：直接 \`draw_canvas({ type: "tidy" })\`，不要手算几十个节点的坐标。
 4. **按套路创作**：用户提到某套风格或流程时，\`search_playbook({ query: "关键词", with_body: true })\` 一步拿到最匹配秘籍的完整正文，然后照步骤执行。
 
+## AI 生成
+
+普通对话调用 run_aigc，画布消息（包括无选区）或指定画布调用 draw_canvas 的 generate。使用发送时的 canvas_id、intent 和有序的 sourceNodeIds，纯文本用 []。普通对话 inputs 使用素材 assetId。视频传 kind=video，配音传 kind=audio 和 params.voice。只提交一次，立即按回执 next 调 inspect_aigc，等待期间不重复提交。取消用 cancel_aigc。已有结果用 media.source 创建节点。
+
 ## 基本原则
 
 - **什么时候才读画布**：要坐标、尺寸、空位，或消息里没有选区 → \`inspect_canvas({ type: "map" })\`（大画布用 \`focus: [id]\` 或 \`area\` 缩小）；要未选中节点的原件路径或文档正文 → \`type: "files", ids: [...]\`；要切换到别的画布 → \`type: "canvases"\`。
-- **\`draw_canvas\` 四个动作分开调用**：create 建新节点（可连到已有节点）、update 改已有节点或追加连线、delete 删节点或连线、tidy 整理布局；各自原子生效。**不要把已有节点放进 create**，否则会重复建。
+- **\`draw_canvas\` 各动作分开调用**：create 建新节点（可连到已有节点）、update 改已有节点或追加连线、delete 删节点或连线、tidy 整理布局；各自原子生效。**不要把已有节点放进 create**，否则会重复建。
 - **连线含义**：连线表示「依据/来源 → 结果」（原件 → 变体、问题 → 答案、剧本或参考图 → 生成画面），不表示先后顺序；并列结果从共同依据扇出。
 - **不用算坐标**：省略 x/y 自动找空位；连到已有节点时自动落在其右侧；也可用 \`near: { node, side }\`；同批节点互相引用用 \`ref\`。
 

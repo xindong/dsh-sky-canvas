@@ -33,6 +33,7 @@ export async function prepareImports(raw: unknown, cwd?: string, signal?: AbortS
             }
           : undefined;
     if (!source) continue;
+    if (source.type === "url" && source.url.startsWith("sky-result:")) continue;
     const key = sourceKey(source);
     if (prepared.has(key)) continue;
     const value = await readSource(source, cwd, signal);
@@ -51,6 +52,25 @@ export function agentAssetServices(
 ) {
   const importer: AssetImportService = async (request, options): Promise<ImportedAsset> => {
     options.signal?.throwIfAborted();
+    if (request.source.type === "url" && request.source.url.startsWith("sky-result:")) {
+      const id = request.source.url.slice("sky-result:".length);
+      const result = await readAsset(tx, id);
+      if (
+        !result ||
+        result.row.kind !== request.nodeType ||
+        !["image", "audio", "video"].includes(request.nodeType)
+      )
+        throw Error("生成素材不存在或类型不符");
+      const asset = result.row;
+      return {
+        asset: assetRecord(asset),
+        assetRefs: { primary: { assetId: id, variant: "original" } },
+        width: asset.width ?? undefined,
+        height: asset.height ?? undefined,
+        props: { name: asset.name, mimeType: asset.mime, size: asset.size },
+        previewStatus: asset.kind === "image" ? "ready" : "unsupported",
+      };
+    }
     let value = prepared.get(sourceKey(request.source));
     // Asset text edits produce a new inline original after reading the existing original.
     if (!value && request.source.type === "content")

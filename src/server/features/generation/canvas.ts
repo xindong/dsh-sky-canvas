@@ -1,7 +1,7 @@
 import { createBoardCore } from "pixiboardjs/core";
 import { createBoardIdFactory, createNodeId } from "../../../shared/board/id.js";
 import { createNodeTypeRegistry } from "../../../shared/board/node-types.js";
-import { capability, type Input, type Job } from "../../../shared/schemas/generation.js";
+import { capability, type GenerationInput, type Job } from "../../../shared/schemas/generation.js";
 import { modelLabel } from "../../../shared/schemas/image-models.js";
 import { sniffImage } from "../assets/sniff.js";
 import { type AssetTransaction, assetRecord, readAsset, registerAsset } from "../assets/storage.js";
@@ -12,16 +12,18 @@ import type { Reference } from "./drivers.js";
 const withDraft = (props: Record<string, string>, draft?: unknown) =>
   (draft ? { ...props, draft } : props) as Record<string, string>;
 
-export async function prepare(tx: AssetTransaction, input: Input) {
-  const doc = await loadDocument(tx, input.canvasId);
-  if (!doc) throw Error("canvas");
+export async function prepare(tx: AssetTransaction, input: GenerationInput) {
+  const doc = input.canvasId ? await loadDocument(tx, input.canvasId) : undefined;
+  if (input.canvasId && !doc) throw Error("canvas");
   const refs: Reference[] = [];
   let total = 0;
   const sources = [];
+  const job: Job = { ...input, created: Date.now(), status: "submitting", referenceIds: [] };
   for (const id of input.sources) {
-    const node = doc.nodes.find((n) => n.id === id);
-    const ref = node?.assetRefs?.primary?.assetId;
-    if (node?.type !== "image" || !ref) throw Error("reference");
+    const node = doc?.nodes.find((n) => n.id === id);
+    const ref = doc ? node?.assetRefs?.primary?.assetId : id;
+    if (!ref || (doc && node?.type !== "image")) throw Error("reference");
+    job.referenceIds?.push(ref);
     const asset = await readAsset(tx, ref);
     if (asset?.row.kind !== "image" || total + asset.row.size > 32 * 1024 * 1024)
       throw Error("asset");
@@ -30,8 +32,9 @@ export async function prepare(tx: AssetTransaction, input: Input) {
     const mime = sniffImage(bytes)?.mime;
     if (!mime || !["image/png", "image/webp", "image/jpeg"].includes(mime)) throw Error("format");
     refs.push({ mime, bytes });
-    sources.push(node);
+    if (node) sources.push(node);
   }
+  if (!doc || !input.canvasId) return { job, refs };
   const draft = input.nodeId ? doc.nodes.find((n) => n.id === input.nodeId) : undefined;
   const state = draft?.props as { status?: string; draft?: unknown } | undefined;
   if (
@@ -40,7 +43,7 @@ export async function prepare(tx: AssetTransaction, input: Input) {
   )
     throw Error("node");
   const nodeId = draft?.id ?? createNodeId("processing", new Set(doc.nodes.map((n) => n.id)));
-  const job: Job = { ...input, created: Date.now(), nodeId, status: "submitting" };
+  job.nodeId = nodeId;
   const props = { generationId: job.id, status: job.status, label: job.model };
   if (draft) draft.props = withDraft(props, state?.draft);
   else {
@@ -116,6 +119,7 @@ async function archive(tx: AssetTransaction, j: Job, bytes: Buffer) {
 export async function project(tx: AssetTransaction, j: Job, bytes?: Buffer) {
   const asset = bytes ? await archive(tx, j, bytes) : undefined;
   if (asset) j.assetId = asset.id;
+  if (!j.canvasId) return;
   const doc = await loadDocument(tx, j.canvasId);
   const node = doc?.nodes.find((n) => n.id === j.nodeId && n.type === "processing");
   if (!doc || !node || (node.props as { generationId?: string })?.generationId !== j.id) return;

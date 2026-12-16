@@ -3,9 +3,9 @@ import { desc, eq } from "drizzle-orm";
 import {
   active,
   currentProvider,
-  type Input,
+  type GenerationInput,
+  generationSchema,
   type Job,
-  requestSchema,
 } from "../../../shared/schemas/generation.js";
 import { jobs, providers } from "../../db/schema.js";
 import { prepare, project } from "./canvas.js";
@@ -15,7 +15,9 @@ import { follow, submit } from "./executor.js";
 import { binding, type Providers } from "./providers.js";
 import { type Credentials, download, Rejected } from "./transport.js";
 
+import { JobUpdates } from "./updates.js";
 export class Generation {
+  private updates = new JobUpdates();
   private controllers = new Map<string, AbortController>();
   private stopped = false;
   constructor(
@@ -37,16 +39,14 @@ export class Generation {
   get(id: string) {
     return this.db.read((tx) => tx.select().from(jobs).where(eq(jobs.id, id)).get());
   }
-  async wait(id: string, signal: AbortSignal, seconds = 45) {
-    const end = Date.now() + seconds * 1000;
-    while (true) {
-      const job = (await this.get(id))?.data;
-      if (!job || !active(job) || Date.now() >= end) return job;
-      await delay(300, undefined, { signal });
-    }
+  poll(ids: string[], signal: AbortSignal, seconds: number) {
+    return this.updates.poll(this.db, ids, signal, seconds);
   }
-  async start(raw: Input) {
-    const input = requestSchema.parse(raw);
+  async wait(id: string, signal: AbortSignal, seconds = 45) {
+    return (await this.poll([id], signal, seconds))[0];
+  }
+  async start(raw: GenerationInput, sessionId?: string) {
+    const input = generationSchema.parse(raw);
     const result = await this.db.write(async (tx) => {
       const prior = await tx.select().from(jobs).where(eq(jobs.id, input.id)).get();
       if (prior) return { job: prior.data };
@@ -57,11 +57,11 @@ export class Generation {
       await tx.insert(jobs).values({ id: input.id, created: job.created, data: job });
       return { job, refs, creds };
     });
-    if (result.creds) this.launch(result.job, result.creds, result.refs);
+    if (result.creds) this.launch(result.job, result.creds, result.refs, sessionId);
     return result.job;
   }
-  private change(j: Job, patch: Partial<Job>, bytes?: Buffer, url?: string) {
-    return this.db.write(async (tx) => {
+  private async change(j: Job, patch: Partial<Job>, bytes?: Buffer, url?: string) {
+    const changed = await this.db.write(async (tx) => {
       const row = await tx.select().from(jobs).where(eq(jobs.id, j.id)).get();
       if (!row || row.data.status !== j.status || this.stopped) return false;
       const data = { ...row.data, ...patch };
@@ -74,6 +74,8 @@ export class Generation {
       await tx.update(jobs).set({ data, download: sealed }).where(eq(jobs.id, j.id));
       return true;
     });
+    if (changed) this.updates.notify(j.id);
+    return changed;
   }
   async recover() {
     for (const j of await this.history(-1)) {
@@ -83,6 +85,7 @@ export class Generation {
   }
   dispose() {
     this.stopped = true;
+    this.updates.close();
     for (const c of this.controllers.values()) c.abort();
   }
   async action(id: string, op: "cancel" | "download" | "resume") {
@@ -107,15 +110,21 @@ export class Generation {
     }
     return false;
   }
-  private launch(j: Job, c?: Credentials, refs?: Reference[]) {
+  private launch(j: Job, c?: Credentials, refs?: Reference[], sessionId?: string) {
     if (this.stopped || this.controllers.has(j.id)) return;
     const ctrl = new AbortController();
     this.controllers.set(j.id, ctrl);
-    void this.run(j, ctrl.signal, c, refs)
+    void this.run(j, ctrl.signal, c, refs, sessionId)
       .catch(() => {})
       .finally(() => this.controllers.delete(j.id));
   }
-  private async run(initial: Job, signal: AbortSignal, c?: Credentials, refs: Reference[] = []) {
+  private async run(
+    initial: Job,
+    signal: AbortSignal,
+    c?: Credentials,
+    refs: Reference[] = [],
+    sessionId?: string,
+  ) {
     let j = initial;
     const timed = (ms: number) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
     const move = async (patch: Partial<Job>, bytes?: Buffer, url?: string) => {
@@ -124,12 +133,15 @@ export class Generation {
     };
     try {
       if (j.status === "submitting" && c) {
-        const llm = await this.compiler(j.canvasId);
+        const llm = await this.compiler(j.canvasId, sessionId).catch(() => {
+          throw new CompileError("参数编译模型不可用");
+        });
         const params = await compile(llm, j, refs.length, timed(120000)).catch((e) => {
           // Nothing has been sent to the vendor yet, so this is a plain, repeatable failure.
           throw e instanceof CompileError ? e : new CompileError("参数编译失败，请重试");
         });
         await move({ compiled: params });
+        signal.throwIfAborted();
         const result = await submit(c, j, refs, params, timed(300000));
         if (result.bytes) return await move({ status: "succeeded" }, result.bytes);
         if (result.remote) await move({ status: "running", remote: result.remote });

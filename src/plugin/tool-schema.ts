@@ -1,6 +1,7 @@
 import type { ParameterSchemaSpec } from "@deepseek-ai/dsh-tools";
 import { createCanvasSchemas } from "pixiboardjs/agent-tools/schemas";
 import { NODE_TYPES } from "../shared/board/node-types.js";
+import { submitFields } from "./submission.js";
 import { FIELD_TEXT, HIDDEN, KIND_TEXT } from "./tool-text.js";
 
 type Node = Record<string, unknown>;
@@ -140,10 +141,17 @@ export const writeProperties = (canvasId: Node) => {
   const { properties } = flatten(variants("canvas.write"), {
     tidy: KIND_TEXT.tidy,
     view: KIND_TEXT.view,
+    generate: "异步生成，按回执 next 长轮询 inspect_aigc",
   });
   return {
     canvas_id: canvasId,
     ...properties,
     ...viewProperties,
+    ...submitFields,
+    sourceNodeIds: {
+      type: "array",
+      items: { type: "string" },
+      description: "生成参考图节点 ID，按序连线，纯文本传 []",
+    },
   } as unknown as ParameterSchemaSpec;
 };
