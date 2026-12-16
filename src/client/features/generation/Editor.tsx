@@ -15,6 +15,7 @@ import {
   useProviders,
 } from "./common.ts";
 import { Options } from "./Options.tsx";
+import { Select } from "./Select.tsx";
 
 const close = () => useGeneration.setState({ draft: undefined });
 export function Editor({ engine }: { engine: ReadyBoard }) {
@@ -79,7 +80,7 @@ export function Editor({ engine }: { engine: ReadyBoard }) {
         <div className={row}>
           <strong className="sky:flex-1">{english ? "Generate" : "生成"}</strong>
           <button type="button" className={btn} onClick={() => settings("providers")}>
-            {english ? "Providers" : "供应商"}
+            {english ? "AIGC Providers" : "AIGC 供应商"}
           </button>
           <button type="button" className={btn} onClick={close}>
             {english ? "Close" : "关闭"}
@@ -116,21 +117,16 @@ export function Editor({ engine }: { engine: ReadyBoard }) {
         )}
         {selected && spec ? (
           <>
-            <select
-              aria-label={english ? "Model" : "模型"}
-              className={field}
+            <Select
+              label={english ? "Model" : "模型"}
               value={selected.id}
-              onChange={(e) => {
-                choose(e.target.value);
+              choices={choices.map((x) => x.id)}
+              names={choices.map((x) => x.p.name + " · " + modelLabel(x.m))}
+              onChange={(id) => {
+                choose(id);
                 update(undefined);
               }}
-            >
-              {choices.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.p.name} · {modelLabel(x.m)}
-                </option>
-              ))}
-            </select>
+            />
             <textarea
               className={field}
               rows={4}
@@ -173,7 +169,7 @@ export function Editor({ engine }: { engine: ReadyBoard }) {
           </>
         ) : (
           !providers.isLoading &&
-          (english ? "Open Providers to enable a model." : "请在供应商设置中启用模型。")
+          (english ? "Open AIGC Providers to enable a model." : "请在「AIGC 供应商」中启用模型。")
         )}
         {error && <span role="alert">{error}</span>}
       </section>

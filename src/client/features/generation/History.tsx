@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { History as HistoryIcon } from "lucide-react";
 import { useState } from "react";
 import { active, type Job } from "../../../shared/schemas/generation.ts";
 import { btn, en, panel, read, row, rpc, status } from "./common.ts";
@@ -29,11 +30,20 @@ export function History() {
     }
   }
   return (
-    <div className={panel}>
+    <div
+      role="tabpanel"
+      aria-label={english ? "History" : "生成记录"}
+      className={panel + " sky:flex-1"}
+    >
       {(error || list.error) && (
         <span role="alert">{english ? "Please refresh history" : "操作失败，请刷新记录"}</span>
       )}
-      {!list.data?.length && !list.isLoading && (english ? "No generations yet" : "暂无生成记录")}
+      {!list.data?.length && !list.isLoading && !list.error && (
+        <div className="sky:m-auto sky:grid sky:justify-items-center sky:gap-3 sky:text-secondary">
+          <HistoryIcon size={24} />
+          {english ? "No generations yet" : "暂无生成记录"}
+        </div>
+      )}
       {list.data?.map((j) => (
         <details key={j.id} className="sky:border-b sky:border-border sky:pb-2 sky:break-all">
           <summary className="sky:cursor-pointer">

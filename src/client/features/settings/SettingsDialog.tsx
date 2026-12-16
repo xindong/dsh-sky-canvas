@@ -1,18 +1,4 @@
-import {
-  AlignCenterVertical,
-  CircleOff,
-  CirclePause,
-  Grid3x3,
-  Grip,
-  LayoutGrid,
-  MonitorCog,
-  Mouse,
-  SlidersHorizontal,
-  Sparkles,
-  Square,
-  Touchpad,
-  X,
-} from "lucide-react";
+import { SlidersHorizontal, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect } from "react";
 import { useT } from "../../i18n/index.ts";
@@ -52,9 +38,9 @@ export function SettingsDialog() {
         >
           <motion.div
             {...pop(6)}
-            className="sky:flex sky:flex-col sky:w-[min(520px,calc(100%-32px))] sky:max-h-[calc(100%-48px)] sky:rounded-lg sky:border-[0.5px] sky:border-border sky:bg-surface sky:shadow-lg"
+            className="sky:flex sky:flex-col sky:w-[min(560px,calc(100%-32px))] sky:h-[min(560px,calc(100%-32px))] sky:min-h-0 sky:overflow-hidden sky:rounded-xl sky:border-[0.5px] sky:border-border sky:bg-surface sky:shadow-lg"
           >
-            <header className="sky:flex sky:items-center sky:gap-2 sky:h-11 sky:px-4 sky:border-b sky:border-border">
+            <header className="sky:flex sky:items-center sky:gap-2 sky:h-12 sky:shrink-0 sky:px-5">
               <SlidersHorizontal size={14} />
               <span className="sky:flex-1 sky:text-[13px] sky:font-medium">
                 {t("settings.title")}
@@ -69,7 +55,10 @@ export function SettingsDialog() {
                 <X size={15} />
               </button>
             </header>
-            <div role="tablist" className="sky:flex sky:flex-wrap sky:gap-1 sky:px-4 sky:pt-2">
+            <div
+              role="tablist"
+              className="sky:flex sky:shrink-0 sky:gap-1 sky:px-5 sky:border-b sky:border-border sky:overflow-x-auto"
+            >
               {(["general", "send", "providers", "history"] as const).map((id) => (
                 <button
                   key={id}
@@ -77,12 +66,12 @@ export function SettingsDialog() {
                   role="tab"
                   aria-selected={tab === id}
                   onClick={() => useGeneration.setState({ tab: id })}
-                  className="sky:h-7 sky:px-2.5 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-xs sky:text-secondary sky:cursor-pointer sky:hover:bg-muted sky:aria-selected:bg-muted sky:aria-selected:text-foreground sky:aria-selected:font-medium"
+                  className="sky:h-9 sky:shrink-0 sky:px-2.5 sky:border-0 sky:border-b-2 sky:border-transparent sky:bg-transparent sky:text-xs sky:text-secondary sky:cursor-pointer sky:hover:text-foreground sky:aria-selected:border-primary sky:aria-selected:text-primary sky:aria-selected:font-medium"
                 >
                   {id === "providers"
                     ? en()
-                      ? "Providers"
-                      : "供应商"
+                      ? "AIGC Providers"
+                      : "AIGC 供应商"
                     : id === "history"
                       ? en()
                         ? "History"

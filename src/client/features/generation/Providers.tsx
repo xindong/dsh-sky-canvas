@@ -1,12 +1,9 @@
+import { Plug, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import {
-  auths,
-  type Protocol,
-  type Provider,
-  protocols,
-} from "../../../shared/schemas/generation.ts";
-import { btn, en, field, panel, read, row, rpc, useProviders } from "./common.ts";
-import { Models } from "./Models.tsx";
+import { type Protocol, type Provider, protocols } from "../../../shared/schemas/generation.ts";
+import { Button } from "../../components/ui/button.tsx";
+import { en, read, rpc, useProviders } from "./common.ts";
+import { ProviderFields } from "./ProviderFields.tsx";
 
 function initial(protocol: Protocol): Provider {
   const p = protocols[protocol];
@@ -74,123 +71,119 @@ export function Providers() {
     }
   }
   const existing = list.data?.some((p) => p.id === draft?.id);
+  const empty = !list.isLoading && !list.error && !list.data?.length;
   return (
-    <div className={panel}>
-      {!draft && (
-        <>
+    <section
+      role="tabpanel"
+      aria-label={english ? "AIGC Providers" : "AIGC 供应商"}
+      className="sky:flex sky:flex-1 sky:min-h-0 sky:flex-col sky:text-xs"
+    >
+      {draft ? (
+        <fieldset
+          disabled={busy}
+          className="sky:m-0 sky:flex-1 sky:min-h-0 sky:min-w-0 sky:border-0 sky:p-0 sky:overflow-y-auto"
+        >
+          <div className="sky:grid sky:gap-4 sky:p-5">
+            <ProviderFields
+              draft={draft}
+              set={set}
+              switchProtocol={(protocol) => edit({ ...initial(protocol), id: draft.id })}
+              existing={!!existing}
+              apiKey={key}
+              secret={secret}
+            />
+          </div>
+        </fieldset>
+      ) : (
+        <div className="sky:flex sky:min-h-0 sky:flex-1 sky:flex-col sky:overflow-y-auto sky:p-5 sky:gap-3">
           {list.data?.map((p) => (
-            <div key={p.id} className={row}>
-              <div className="sky:flex-1 sky:break-all">
-                <strong>{p.name}</strong> · {p.protocol}
-                <div className="sky:text-secondary">
-                  {p.base} · {p.models.length} {en() ? "models" : "个模型"}
-                </div>
+            <div
+              key={p.id}
+              className="sky:flex sky:flex-wrap sky:items-center sky:gap-2 sky:rounded-lg sky:border sky:border-border sky:p-3"
+            >
+              <div className="sky:flex-1 sky:min-w-32 sky:break-all">
+                <strong className="sky:text-[13px] sky:font-medium">{p.name}</strong>
+                <span className="sky:ml-2 sky:text-secondary">
+                  {p.protocol} · {p.models.length} {english ? "models" : "个模型"}
+                </span>
+                <div className="sky:mt-1 sky:text-secondary">{p.base}</div>
               </div>
-              <button type="button" className={btn} disabled={busy} onClick={() => edit(p)}>
-                {en() ? "Manage" : "管理"}
-              </button>
-              <button
-                type="button"
-                className={btn}
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => edit(p)}>
+                {english ? "Manage" : "管理"}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="sky:border-0 sky:bg-transparent"
                 disabled={busy}
                 onClick={() => run("remove", p)}
               >
-                {en() ? "Remove" : "移除"}
-              </button>
+                {english ? "Remove" : "移除"}
+              </Button>
             </div>
           ))}
-          <button type="button" className={btn} onClick={() => edit(initial("OpenAI"))}>
-            {en() ? "+ Add connection" : "＋ 添加连接"}
-          </button>
-        </>
-      )}
-      {draft && (
-        <fieldset
-          disabled={busy}
-          className="sky:m-0 sky:grid sky:min-w-0 sky:gap-2 sky:border-0 sky:p-0"
-        >
-          <label>
-            {en() ? "Connection name" : "连接名称"}{" "}
-            <input
-              className={field}
-              value={draft.name}
-              onChange={(e) => set({ ...draft, name: e.target.value })}
-            />
-          </label>
-
-          <div className={row}>
-            <label>
-              {english ? "Protocol" : "协议"}{" "}
-              <select
-                className={field}
-                value={draft.protocol}
-                onChange={(e) => edit({ ...initial(e.target.value as Protocol), id: draft.id })}
-              >
-                {Object.keys(protocols).map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              {english ? "Auth" : "认证"}{" "}
-              <select
-                className={field}
-                value={draft.auth}
-                onChange={(e) => set({ ...draft, auth: e.target.value as Provider["auth"] })}
-              >
-                {auths.map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </label>
+          <div
+            className={
+              empty
+                ? "sky:m-auto sky:grid sky:justify-items-center sky:gap-3 sky:text-center"
+                : "sky:self-end"
+            }
+          >
+            {empty && (
+              <>
+                <Plug size={24} className="sky:text-secondary" />
+                <strong className="sky:text-sm sky:font-medium">
+                  {english ? "No connections yet" : "尚未添加连接"}
+                </strong>
+                <span className="sky:text-secondary">
+                  {english
+                    ? "Connect a provider to generate images, video or speech."
+                    : "连接供应商后，即可在画布中生成图片、视频或语音。"}
+                </span>
+              </>
+            )}
+            <Button
+              size="sm"
+              className="sky:border-0"
+              disabled={busy}
+              onClick={() => edit(initial("OpenAI"))}
+            >
+              <Plus />
+              {english ? "Add connection" : "添加连接"}
+            </Button>
           </div>
-          <label>
-            Base URL · {english ? "Official or trusted proxy" : "官方或可信代理"}
-            <input
-              className={field + " sky:w-full"}
-              value={draft.base}
-              onChange={(e) => set({ ...draft, base: e.target.value })}
-            />
-          </label>
-          <label>
-            API Key
-            <input
-              className={field + " sky:w-full"}
-              type="password"
-              autoComplete="new-password"
-              value={key}
-              placeholder={
-                existing
-                  ? english
-                    ? "Keep blank to retain. Re-enter for endpoint changes."
-                    : "留空保留，地址或认证变化时请重填"
-                  : ""
-              }
-              onChange={(e) => secret(e.target.value)}
-            />
-          </label>
-          <Models draft={draft} set={set} />
-          <div className={row}>
-            <button type="button" className={btn} onClick={() => run("verify", draft)}>
-              {english ? "Test & refresh" : "测试连接并刷新模型"}
-            </button>
-            <button type="button" className={btn} onClick={() => edit()}>
+        </div>
+      )}
+      <span role="status" className="sky:px-5 sky:pb-2 sky:empty:hidden sky:text-secondary">
+        {list.error ? (english ? "Cannot load providers" : "无法加载 AIGC 供应商") : message}
+      </span>
+      {draft && (
+        <footer className="sky:flex sky:shrink-0 sky:flex-wrap sky:items-center sky:gap-2 sky:border-t sky:border-border sky:px-5 sky:py-3">
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => run("verify", draft)}>
+            <RefreshCw />
+            {english ? "Test & refresh" : "测试连接并刷新模型"}
+          </Button>
+          <div className="sky:ml-auto sky:flex sky:gap-2">
+            <Button
+              size="sm"
+              variant="ghost"
+              className="sky:border-0 sky:bg-transparent"
+              disabled={busy}
+              onClick={() => edit()}
+            >
               {english ? "Cancel" : "取消"}
-            </button>
-            <button
-              type="button"
-              className={btn}
-              disabled={!draft.name.trim() || (!existing && !key)}
+            </Button>
+            <Button
+              size="sm"
+              className="sky:min-w-16 sky:border-0"
+              disabled={busy || !draft.name.trim() || (!existing && !key)}
               onClick={() => run("save", draft)}
             >
               {english ? "Save" : "保存"}
-            </button>
+            </Button>
           </div>
-        </fieldset>
+        </footer>
       )}
-      <span role="status">
-        {list.error ? (english ? "Cannot load providers" : "无法加载供应商") : message}
-      </span>
-    </div>
+    </section>
   );
 }
