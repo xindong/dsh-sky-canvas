@@ -18,6 +18,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
+import { generateAction } from "../generation/menu.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
 import { hitNode } from "./board/pointer.ts";
 import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
@@ -154,6 +155,7 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
                 ? [{ label: t("ctx.reload"), icon: RefreshCw, run: () => engine.refresh?.() }]
                 : []),
             ];
+  if (engine && menu) actions.unshift(...generateAction(engine, menu));
   return (
     <AnimatePresence>
       {menu && engine && (
@@ -166,7 +168,7 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
             top: Math.max(8, menu.y),
             transformOrigin: "top left",
           }}
-          className="sky:fixed sky:z-50 sky:w-52 sky:p-[3px] sky:bg-surface sky:border-[0.5px] sky:border-border sky:rounded-lg sky:shadow-lg sky:backdrop-blur-xl"
+          className="sky:fixed sky:max-h-[90vh] sky:overflow-auto sky:z-50 sky:w-52 sky:p-[3px] sky:bg-surface sky:border-[0.5px] sky:border-border sky:rounded-lg sky:shadow-lg sky:backdrop-blur-xl"
           onContextMenu={(event) => event.preventDefault()}
         >
           {actions.map(({ label, icon: Icon, run, shortcut }) => (

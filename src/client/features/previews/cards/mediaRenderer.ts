@@ -1,3 +1,4 @@
+import { processing } from "../../generation/renderer.ts";
 // Adapted from Cindy sky-canvas board/mediaRenderer.ts (MIT).
 import { AudioCard } from "./audioCard.ts";
 import { Backdrop } from "./backdrop.ts";
@@ -137,6 +138,7 @@ export function registerMediaRenderers(
 ) {
   const host = options.host ?? document.documentElement;
   const theme = createCardTheme(host);
+  registry.register("processing", processing(theme), { replace: true });
   let sink = options.onInfo;
   for (const kind of MEDIA_KINDS)
     registry.register(

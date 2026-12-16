@@ -13,6 +13,8 @@ export const TABLE_TOPICS: Record<string, Topic | null> = {
   asset_previews: null, // Derived cache writes do not change the asset catalog.
   playbooks: "playbooks",
   playbook_cache: "playbooks",
+  generation_jobs: null, // History polls. Canvas and asset changes publish their own events.
+  generation_providers: "settings",
   plugin_settings: "settings",
 };
 

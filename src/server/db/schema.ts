@@ -9,6 +9,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/sqlite-core";
 import type { BoardDocument } from "pixiboardjs/core";
+import type { Job, Provider } from "../../shared/schemas/generation.js";
 
 export const canvases = sqliteTable(
   "canvases",
@@ -109,4 +110,16 @@ export const assetPreviews = sqliteTable(
 export const pluginSettings = sqliteTable("plugin_settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
+});
+
+export const providers = sqliteTable("generation_providers", {
+  id: text("id").primaryKey(),
+  config: text("config", { mode: "json" }).$type<Provider>().notNull(),
+  secret: text("secret").notNull(),
+});
+export const jobs = sqliteTable("generation_jobs", {
+  id: text("id").primaryKey(),
+  created: integer("created").notNull(),
+  data: text("data", { mode: "json" }).$type<Job>().notNull(),
+  download: text("download"),
 });

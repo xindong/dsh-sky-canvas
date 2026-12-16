@@ -13,7 +13,10 @@ export const TOPIC_QUERIES: Record<Topic, QueryKey[]> = {
     [ROOT, "images"],
   ],
   playbooks: [[ROOT, "playbooks"]],
-  settings: [[ROOT, "settings"]],
+  settings: [
+    [ROOT, "settings"],
+    ["generation", "providers"],
+  ],
 };
 
 /** Mount once under the QueryClientProvider: turns pushed hints into refetches of active queries. */

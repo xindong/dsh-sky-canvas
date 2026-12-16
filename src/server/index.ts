@@ -12,6 +12,8 @@ import { createPolishRoutes, type PolishPrompt } from "./features/conversations/
 import { SelectionRegistry } from "./features/conversations/selection.js";
 import { createSelectionRoutes } from "./features/conversations/selection.routes.js";
 import { createEventRoutes } from "./features/events/events.routes.js";
+import { generationRoutes } from "./features/generation/routes.js";
+import type { Generation } from "./features/generation/service.js";
 import { createImageRoutes } from "./features/images/images.routes.js";
 import type { PlaybookSync } from "./features/playbooks/cloud.js";
 import { createPlaybookRoutes } from "./features/playbooks/playbooks.routes.js";
@@ -32,12 +34,14 @@ export function createApp({
   imports = new ImportTracker(),
   playbooks,
   polish,
+  generation,
 }: {
   database: CanvasDatabase;
   selections?: SelectionRegistry;
   buildInfo?: BuildInfo;
   commands?: WorkbenchCommands;
   imports?: ImportTracker;
+  generation?: Generation;
   polish?: PolishPrompt;
   playbooks?: { store: PlaybookStore; sync?: PlaybookSync };
 }) {
@@ -53,6 +57,7 @@ export function createApp({
         events: { streams: hub.streams },
       }),
     )
+    .route("/generation", generationRoutes(generation))
     .route("/", createCanvasRoutes(database))
     .route("/", createImageRoutes(database))
     .route("/", createAssetRoutes(database))

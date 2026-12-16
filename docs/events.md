@@ -37,13 +37,15 @@ Cindy 的页面与常驻后台同源，用 `BroadcastChannel` 在进程内直连
 
 主题由**写入了哪张表**推导（`src/server/events/topics.ts`），不是各处手动发事件，所以不会"忘记发"。数据库层（`db/index.ts`）在执行语句时记录被 `insert/update/delete/replace` 的表，事务**提交后**才通知；读取与回滚不会通知。
 
-| 主题        | 表                            | 面板的反应                                                            |
-| ----------- | ----------------------------- | --------------------------------------------------------------------- |
-| `document`  | `canvas_documents`            | 画布同步先探测 `GET /canvases/:id/revision`，变了才拉整份并按节点应用 |
-| `canvases`  | `canvases`                    | 失效画布列表查询                                                      |
-| `assets`    | `canvas_images`、`asset_items`、`asset_objects`    | 失效素材与图片查询                                                    |
-| `playbooks` | `playbooks`、`playbook_cache` | 失效秘籍查询                                                          |
-| `settings`  | `plugin_settings`             | 失效设置查询                                                          |
+| 主题        | 表                                              | 面板的反应                                                            |
+| ----------- | ----------------------------------------------- | --------------------------------------------------------------------- |
+| `document`  | `canvas_documents`                              | 画布同步先探测 `GET /canvases/:id/revision`，变了才拉整份并按节点应用 |
+| `canvases`  | `canvases`                                      | 失效画布列表查询                                                      |
+| `assets`    | `canvas_images`、`asset_items`、`asset_objects` | 失效素材与图片查询                                                    |
+| `playbooks` | `playbooks`、`playbook_cache`                   | 失效秘籍查询                                                          |
+| `settings`  | `plugin_settings`, `generation_providers`       | 失效设置查询                                                          |
+
+`generation_jobs` 的状态由生成记录页轮询。占位、回填和素材入库沿用 document 和 assets 事件。
 
 `asset_previews` 是派生缓存，写入不发送主题，也不触发素材列表刷新。
 

@@ -57,3 +57,12 @@ CREATE TABLE IF NOT EXISTS plugin_settings (
   key TEXT PRIMARY KEY NOT NULL,
   value TEXT NOT NULL
 );
+
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS generation_providers (
+ id TEXT PRIMARY KEY NOT NULL, config TEXT NOT NULL, secret TEXT NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS generation_jobs (
+ id TEXT PRIMARY KEY NOT NULL, created INTEGER NOT NULL, data TEXT NOT NULL, download TEXT
+);

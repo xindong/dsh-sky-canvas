@@ -7,6 +7,8 @@ import { getRequestListener } from "@hono/node-server";
 import { createDatabase } from "../server/db/index.ts";
 import { ImportTracker } from "../server/features/canvases/importing.js";
 import { SelectionRegistry } from "../server/features/conversations/selection.js";
+import { masterKey, Providers } from "../server/features/generation/providers.js";
+import { Generation } from "../server/features/generation/service.js";
 import { PlaybookSync } from "../server/features/playbooks/cloud.js";
 import { PlaybookStore } from "../server/features/playbooks/store.js";
 import { WorkbenchCommands } from "../server/features/workbench/commands.js";
@@ -14,6 +16,7 @@ import { createApp } from "../server/index.ts";
 import { readBuildInfo } from "./build-info.js";
 import { installCanvasSkill } from "./canvas-skill.js";
 import { installCanvasContext } from "./context.js";
+import { installGeneration } from "./generation.js";
 import { installOpenTool } from "./open-tool.js";
 import { installPlaybookTools } from "./playbook-tools.js";
 import { createPromptPolisher } from "./polish.js";
@@ -36,7 +39,14 @@ export function apply(ctx: Context, config: Config) {
     const imports = new ImportTracker();
     const playbooks = new PlaybookStore(database);
     const sync = new PlaybookSync(database);
+    const generation = new Generation(
+      new Providers(database, await masterKey(join(config.dataDir, "generation.key"))),
+    );
+    yield () => generation.dispose();
+    await generation.recover();
+    yield installGeneration(ctx, generation, selections);
     const app = createApp({
+      generation,
       database,
       selections,
       commands,
