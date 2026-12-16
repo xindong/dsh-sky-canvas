@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Sky Canvas",
-    "description": "An infinite multimedia workbench for DeepSeek Harness. Arrange and connect notes and media, select nodes as context for your agent, and bring results back to the canvas for comparison.",
+    "description": "Generate images, videos, and voiceovers with AI in DeepSeek Harness. Start in chat or select a reference image on the infinite canvas and compare versions side by side.",
     "detail": "docs/PLUGIN.md"
   }
 }

@@ -2,7 +2,9 @@
 
 ## 产品与交付边界
 
-单仓库、单依赖树、一个 npm 包 `dsh-sky-canvas`（MIT）。产品是 DSH 内的画布工作台，不是独立网站或 SaaS。画布库独立于 Session；DSH 负责账号、权限、模型、会话、输入框和消息流，插件负责画布、图片与工作台布局。
+无界画布让你在 DeepSeek Harness 里用 AI 生成图片、视频和配音。普通对话中的生成结果进入对话和素材库，画布中的生成结果回填到节点并与参考图连线。画布独立于会话，切换会话时可继续对照和编辑作品。
+
+插件以单个 npm 包 `dsh-sky-canvas`（MIT）交付。DSH 负责账号、权限、会话和对话模型。插件负责画布、素材库、AIGC 供应商连接和生成任务。每个连接可独立设置一对一模型 ID 映射，任务与历史记录沿用内置模型 ID。
 
 适配基线：DSH 0.2.3-alpha.4、Cordis 4.2.0-alpha.3；参考同级 deepseek-harness 源码 da0d9842537f4ce472691d53ad9467eaa5a0b0a8。Cindy 版同级 sky-canvas 是画布视觉与动作的对齐来源，不复用旧插件协议。不得修改这两个参考仓库。
 
@@ -50,6 +52,7 @@ dsh-sky-canvas/
     │       ├── workbench/    # 主布局、边界、导航状态、宿主契约与样式桥
     │       ├── conversations/# 原生 Chat/Composer 组合、节点上下文、侧栏高亮
     │       ├── canvases/     # 画布切换、工具栏、Query 和本地选择状态
+    │       ├── generation/   # 生成节点、供应商配置、模型映射与生成记录
     │       ├── images/       # 图片兼容接口、尺寸读取和 Query
     │       └── previews/     # 多格式出图、卡片/分页/播放、每画布纹理租约
     ├── server/               # 插件进程内后端，不是独立网络服务
@@ -60,6 +63,7 @@ dsh-sky-canvas/
     │   │   └── schema.ts     # 集中表结构
     │   └── features/
     │       ├── canvases/     # 路由、判重与内存 HTTP 回归
+    │       ├── generation/   # 连接、参数编译、任务提交与进度跟踪、结果入库
     │       └── images/       # 路由、文件校验与内存 HTTP 回归
     └── shared/schemas/       # 无宿主依赖的纯 Zod 契约
 ```
@@ -70,7 +74,7 @@ dsh-sky-canvas/
 
 React → hc<AppType> 同源 HTTP → DSH webServer required 认证/owner 检查 → Hono → Drizzle → SQLite。
 
-HTTP 是宿主浏览器与宿主进程之间的插件传输方式，不意味着有一个独立部署的后端服务。插件工具 sky_canvas_list 及五个 Cindy 同名 Agent 工具 复用同一数据库和 SDK 文档；不绕过 Host 工具权限或创建第二份数据。
+插件在 DSH 宿主进程内提供 HTTP 接口。画布、秘籍和 AIGC 工具遵循宿主权限，共用插件数据库。画布写入和生成结果回填使用同一份 SDK 文档。
 
 后端是画布、素材及原件的唯一权威数据源。素材独立于画布存储，asset_objects 以 SHA-256 去重字节，asset_items 保留业务身份；详情见 docs/assets-archives.md。SQLite 连接开启 WAL（文件库）、foreign_keys、busy_timeout=5000、synchronous=NORMAL、cache_size=-64000。没有 Litestream，不能禁用自动 checkpoint。同一连接的读写进入串行队列，写事务 BEGIN IMMEDIATE；事务内不访问外部网络。名称唯一索引是最终约束。
 
@@ -90,7 +94,7 @@ main 工作台为 root scope，不绑定 Session；sky-canvas.conversation 为 s
 
 已接入：主工作台、原生会话组合、会话切换保留画布、退出模式、侧栏选中底色、画布创建/改名/删除及重名顺延。PixiBoard SDK 承担基础选择/移动/变换/连线/便签编辑；SQLite 保存 SDK 文档，revision 乐观锁避免静默覆盖，冲突在浏览器保留恢复副本。图片导入保留原件，PNG/JPEG/WebP/GIF 每张 ≤20MiB，BLOB 不随元数据列表返回。图片尺寸和贴图使用 createImageBitmap 解码，并在释放时关闭位图。
 
-素材库后端与 .skycanvas.zip 备份导入导出已接通；素材面板、PNG 导出、多格式卡片、秘籍面板、润色、完整快捷键/右键/整理动画和溶解动画仍按 docs/cindy-migration.md 逐项迁移。五工具后端与秘籍缓存已接通，范围见 docs/backend-tools.md。不得将灰色入口或基础 SDK 接入标为 Cindy 全功能对齐。当前只验证本地同源 Web profile，Electron file:// 与远程 Host 不宣称支持。prototype 只保留历史视觉参考。
+已接入素材库、PNG 导出、.skycanvas.zip 备份导入导出、多格式预览、秘籍、提示词润色和 AIGC 生成。工具范围见 docs/backend-tools.md，与 Cindy 版的交互差异见 docs/cindy-migration.md。当前只验证本地同源 Web profile，Electron file:// 与远程 Host 尚未验证。prototype 只保留历史视觉参考。
 
 ## 修改后的反馈闭环
 

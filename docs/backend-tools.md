@@ -1,6 +1,17 @@
-# Cindy Agent 工具迁移到 DSH
+# 无界画布的 DSH Agent 工具
 
-本轮迁移 MODEL_TOOLS 中的五个工具；早期的 sky_canvas_list 已移除（与 inspect_canvas type:canvases 重复，英文描述也会让模型多一个选择）。工具通过 DSH tools 注册、调用和销毁，不另起网络服务。画布与会话独立，省略 canvas_id 时只借当前在线页面选区租约发现画布，不持久绑定 Session。
+Agent 可以在普通对话或指定画布中生成图片、视频和配音。两种入口共用生成任务和素材库，每次请求只提交一次。
+
+## AIGC 生成与跟踪
+
+- `run_aigc` 用于普通对话，无需打开画布。可通过素材 ID 引用参考图。
+- `draw_canvas(type="generate")` 用于画布消息或指定画布的请求。传入画布 ID、创作意图和参考节点 ID，插件创建占位节点和连线，完成后回填结果。
+- `inspect_aigc` 查询可用模型、连接、进度和历史。结果状态不明时先核实供应商记录，避免重复提交和计费。
+- `cancel_aigc` 停止本地跟踪，供应商仍可能继续执行和计费。
+
+## 画布与秘籍
+
+工具由 DSH 注册、调用和销毁。画布与会话独立，省略 canvas_id 时通过当前在线页面的选区租约发现画布。
 
 - inspect_canvas：map/nodes/assets 继续使用 SDK；canvases 返回全部画布与节点数；files 按 1–50 个节点读取原件，返回本机只读副本路径。文字节点返回正文，文本原件 ≤2 MiB 时附最多 20,000 字符。不发送附件。页面提供多格式预览，工具 files 继续返回原件路径，不返回封面附件。
 - draw_canvas：create/update/delete 复用 SDK 原子写入；支持 content、HTTP(S) URL、会话本地工作目录内的 path/source.file，便签 content、文档 edits；支持 near、自动避让、连线和按 from/to 删线。tidy 移植 Cindy 的同一套网格/连线布局算法，跳过隐藏、锁定节点，指定缺失 ID 时拒绝整批操作。

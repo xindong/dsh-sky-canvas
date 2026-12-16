@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "无界画布",
-    "description": "在 DeepSeek Harness 里和 AI 共用一块无限画布。铺开并连接素材，选中节点就能在当前会话中引用，AI 也可以把结果放回画布供你对照。",
+    "description": "无界画布让你在 DeepSeek Harness 里用 AI 生成图片、视频和配音。直接在对话里生成，或在无限画布上选中参考图继续创作，对比不同版本。",
     "detail": "docs/PLUGIN.zh.md"
   }
 }

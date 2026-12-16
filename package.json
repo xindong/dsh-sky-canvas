@@ -1,7 +1,7 @@
 {
   "name": "dsh-sky-canvas",
   "version": "1.0.1",
-  "description": "An infinite multimedia canvas for working with your DeepSeek Harness agent.",
+  "description": "Generate AI images, videos, and voiceovers in DeepSeek Harness chat or on an infinite canvas with your agent.",
   "license": "MIT",
   "type": "module",
   "private": false,

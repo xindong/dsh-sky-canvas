@@ -1,18 +1,26 @@
 # 无界画布 · Sky Canvas
 
-在 DeepSeek Harness 里，和 Agent 共用一块无限画布。把素材铺开、连起来，选中几张参考图或便签就能继续对话。Agent 可以把草稿和结果写回画布，方便你放在一起比较。
+无界画布让你在 DeepSeek Harness 里用 AI 生成图片、视频和配音。你可以直接在对话里描述想法，也可以在无限画布上选中参考图继续创作。画布会用连线标出每个版本参考了哪张图，方便你回看和比较。
 
 ![在无界画布上组织品牌短片的创作简报、参考图和分镜，并从底部向 Agent 发出指令](assets/screenshots/storyboard.webp)
 
+- **在对话里生成**。直接告诉 Agent「生成一张金毛犬在雪地里奔跑的照片」。结果会出现在对话和素材库里，无需打开画布。
+- **在画布上接着创作**。右键点击参考图，选择「生成」，用支持图生视频的模型让金毛犬向镜头跑来。也可以右键点击空白处，从文字开始创作。
 - **组织素材**。把图片、视频、音频、PDF、Markdown 和 3D 模型拖进画布，也可以加便签、用连线梳理关系。
 - **延续创作流程**。从「秘籍」应用可复用的流程，或在 DSH 输入框润色提示词。换会话时，画布和素材还在原位。
 - **保留和交付**。在素材库找原件与使用位置。导出 PNG，或将画布和原件打包成 ZIP。
 
-[English overview](docs/PLUGIN.md) · [多格式预览说明](docs/previews.md) · [MIT License](LICENSE)
+## 开始使用 AIGC
+
+在「无界画布 → 设置 → AIGC 供应商」添加连接，填写服务地址和 API Key，勾选模型并保存。供应商使用不同的模型 ID 时，可为该连接开启一对一映射。通过对话生成时，还需要在 DSH 的「模型」页面配置对话模型。
+
+在「设置 → 生成记录」查看进度。提示词和参考图会发送给所选供应商，可能产生费用。
+
+[生成与配置指南](docs/PLUGIN.zh.md) · [English overview](docs/PLUGIN.md) · [多格式预览说明](docs/previews.md) · [MIT License](LICENSE)
 
 ## 安装和发布
 
-这是第三方 DSH bundle。当前验证的宿主版本是 `0.2.3-alpha.4`。使用单个预构建 npm 包。在 DSH Web 的 profile 中安装：
+无界画布是第三方 DSH 插件，提供预构建的 npm 包。在 DSH Web 的 profile 中运行以下命令。
 
 ```sh
 dsh plugin --profile web add dsh-sky-canvas
@@ -34,7 +42,7 @@ npm 包提供预构建产物，安装时无需构建。更换目标 profile 时�
 先读 [AGENTS.md](./AGENTS.md) 和 [ARCHITECTURE.md](./ARCHITECTURE.md)。
 
 - src/plugin：Host/客户端装配入口，不堆业务。
-- src/client/features：workbench、conversations、canvases、images、previews；功能、适配器和测试就近放置。
+- src/client/features：generation、workbench、conversations、canvases、images、previews。功能、适配器和测试就近放置。
 - src/server：进程内 Hono/Drizzle 后端，持久化业务与前端目录镜像命名。
 - src/shared/schemas：共享 Zod 契约；server/db/schema.ts 集中表结构。
 - prototype：历史 HTML 参考，不是正式行为依据，不随 npm 包分发。
