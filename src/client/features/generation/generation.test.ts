@@ -12,22 +12,29 @@ import { Providers } from "./Providers.tsx";
 
 test("context menu filters image references, provider and history tabs render offline", () => {
   const q = new QueryClient();
+  const created: unknown[] = [];
+  const linked: string[] = [];
   const engine = {
     board: {
+      transaction: (_: string, run: () => void) => run(),
+      connections: { create: (c: { source: string }) => linked.push(c.source) },
       nodes: {
+        list: () => [{ id: "img", type: "image", zIndex: 0 }],
+        create: (n: { type: string; props: unknown }) => created.push([n.type, n.props]),
         get: (id: string) => ({
           type: id === "img" ? "image" : "text",
           assetRefs: { primary: { assetId: "test" } },
         }),
       },
-      selection: { get: () => ["img", "note"] },
+      selection: { get: () => ["img", "note"], set: () => {} },
     },
   } as unknown as ReadyBoard;
   const original = useCanvasState.getState();
   try {
     useCanvasState.setState({ selectedId: "board" });
     generateAction(engine, { at: { x: 10, y: 10 }, nodeId: "img" })[0].run();
-    expect(useGeneration.getState().draft?.sources).toEqual(["img"]);
+    expect(created).toEqual([["processing", { status: "idle" }]]);
+    expect(linked).toEqual(["img"]);
     q.setQueryData(
       ["generation", "providers"],
       [
@@ -67,7 +74,7 @@ test("context menu filters image references, provider and history tabs render of
     q.clear();
     useCanvasState.setState(original);
     useSettings.getState().setOpen(false);
-    useGeneration.setState({ draft: undefined, tab: "general" });
+    useGeneration.setState({ tab: "general" });
   }
 });
 

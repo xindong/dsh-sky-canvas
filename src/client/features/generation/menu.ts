@@ -1,7 +1,7 @@
 import { Sparkles } from "lucide-react";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
-import { useCanvasState } from "../canvases/state.ts";
-import { en, settings, useGeneration } from "./common.ts";
+import { en, settings } from "./common.ts";
+import { createGenerationNode } from "./create.ts";
 
 export function generateAction(
   engine: ReadyBoard,
@@ -18,16 +18,15 @@ export function generateAction(
       },
     ];
   if (ref && node?.type !== "image") return [];
-  const canvasId = useCanvasState.getState().selectedId;
   const at = menu.at;
-  if (!canvasId || !at) return [];
+  if (!at) return [];
   const ids = menu.linkFrom ? [menu.linkFrom] : ref ? engine.board.selection.get() : [];
   const sources = ids.filter((id) => engine.board.nodes.get(id)?.type === "image");
   return [
     {
       label: en() ? "Generate" : "生成",
       icon: Sparkles,
-      run: () => useGeneration.setState({ draft: { canvasId, at, sources } }),
+      run: () => createGenerationNode(engine.board, { at, sources }),
     },
   ];
 }

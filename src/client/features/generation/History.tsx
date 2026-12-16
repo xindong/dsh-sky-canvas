@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { History as HistoryIcon } from "lucide-react";
 import { useState } from "react";
 import { active, type Job } from "../../../shared/schemas/generation.ts";
+import { modelLabel } from "../../../shared/schemas/image-models.js";
 import { btn, en, panel, read, row, rpc, status } from "./common.ts";
 export function History() {
   const english = en();
@@ -50,7 +51,7 @@ export function History() {
             <strong>
               {status(j.status)} {active(j) && j.progress !== undefined && j.progress + "%"}
             </strong>{" "}
-            · {j.model} · {new Date(j.created).toLocaleString()}
+            · {modelLabel(j.model)} · {new Date(j.created).toLocaleString()}
           </summary>
           <p className="sky:whitespace-pre-wrap">{j.prompt}</p>
           <p className="sky:text-secondary">

@@ -1,6 +1,8 @@
 /** Cindy card semantics mapped to the current DSH host; no independent theme. */
 const tokens: Record<string, string> = {
   "--sky-text": "--dsw-alias-label-primary",
+  "--sky-text-2": "--dsw-alias-label-secondary",
+  "--sky-danger": "--dsw-alias-state-error-primary",
   "--sky-surface": "--dsw-alias-bg-layer-1",
   "--sky-select": "--dsw-alias-button-info-fill",
   "--sky-cta-fg": "--dsw-alias-label-on-color",

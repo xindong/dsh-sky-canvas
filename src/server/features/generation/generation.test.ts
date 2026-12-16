@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 import { protocols } from "../../../shared/schemas/generation.js";
 import { providers } from "../../db/schema.js";
-import { loadDocument } from "../canvases/documents.js";
+import { loadDocument, persistDocument } from "../canvases/documents.js";
 import { cleanup, key, png, setup } from "./fixture.js";
 import { Generation } from "./service.js";
 
@@ -103,4 +103,33 @@ test("Gemini, Ark and ElevenLabs payloads and media", async () => {
     const auth = protocols[protocol].auth;
     expect(requests[0].headers.get(auth === "bearer" ? "authorization" : auth)).toContain(key);
   }
+});
+test("a draft node runs in place and keeps its panel input", async () => {
+  const { service, input, wait } = await setup();
+  const first = await service.start(input);
+  await wait(first.id);
+  const doc = () => service.db.write((tx) => loadDocument(tx, input.canvasId));
+  // A finished node is media now and must never be overwritten.
+  expect(service.start({ ...input, id: randomUUID(), nodeId: first.nodeId })).rejects.toThrow();
+  await service.db.write(async (tx) => {
+    const next = await loadDocument(tx, input.canvasId);
+    if (!next) throw Error("canvas");
+    next.nodes.push({
+      ...next.nodes[0],
+      id: "PRC_draft",
+      type: "processing",
+      x: 900,
+      assetRefs: undefined,
+      props: { status: "idle", draft: { intent: "hi" } },
+    });
+    await persistDocument(tx, input.canvasId, next);
+  });
+  const job = await service.start({ ...input, id: randomUUID(), nodeId: "PRC_draft" });
+  expect(job.nodeId).toBe("PRC_draft");
+  expect((await wait(job.id))?.status).toBe("succeeded");
+  expect((await doc())?.nodes.find((n) => n.id === "PRC_draft")).toMatchObject({
+    type: "image",
+    x: 900,
+    props: { generationId: job.id },
+  });
 });

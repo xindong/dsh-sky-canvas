@@ -51,3 +51,17 @@ test("SDK agent creates text and connections, applies edits and rolls back inval
   });
   expect((await callCanvasAgent(database, "board", "canvas.read", { type: "map" })).ok).toBe(true);
 });
+test("view requests only move the camera and reject unknown nodes", async () => {
+  database = await createDatabase(":memory:");
+  await database.write(async (tx) => {
+    await tx
+      .insert(canvases)
+      .values({ id: "board", name: "test", nameKey: "test", createdAt: "now", updatedAt: "now" });
+  });
+  const write = (input: object) => callCanvasAgent(database, "board", "canvas.write", input);
+  expect((await write({ type: "view", zoom: 2, center: { x: 10, y: 20 } })).ok).toBe(true);
+  const document = await database.write((tx) => loadDocument(tx, "board"));
+  expect(document?.metadata?.viewRequest).toMatchObject({ zoom: 2, center: { x: 10, y: 20 } });
+  expect(write({ type: "view", nodeIds: ["missing"] })).rejects.toThrow("missing");
+  expect(write({ type: "view" })).rejects.toThrow();
+});

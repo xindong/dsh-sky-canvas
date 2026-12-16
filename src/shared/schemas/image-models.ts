@@ -14,8 +14,22 @@ export function nativeId(raw: string) {
   const id = raw.trim().replace(/^models\//, "");
   return aliases.get(id) ?? id;
 }
+// Display names match Cindy sky-canvas modelOptions (MIT). Retired ids stay for old history.
+const names: Record<string, string> = {
+  "gpt-image-1": "GPT Image 1",
+  "gpt-image-1.5": "GPT Image 1.5",
+  "gpt-image-2.6-flare": "GPT 2.6 Flare",
+  "gpt-image-2.6-sunburst": "GPT 2.6 Sunburst",
+  "gemini-3.1-flash-image": "Gemini 3.1 Flash",
+  "gemini-3-pro-image": "Gemini 3 Pro",
+  [nano]: "Nano Banana 2.1",
+  [seed]: "Seedream 5.5",
+  "doubao-seedream-5-0-pro-260628": "Seedream 5.0 Pro",
+  "doubao-seedance-2-5-260628": "Seedance 2.5",
+  eleven_v4: "Eleven v4",
+};
 export function modelLabel(id: string) {
-  return id === nano ? "Google Nano Banana 2.1" : id === seed ? "Seedream 5.5" : id;
+  return names[id] ?? id;
 }
 export const nanoControls = {
   aspectRatio: [

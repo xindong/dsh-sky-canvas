@@ -20,9 +20,9 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { generateAction } from "../generation/menu.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
-import { hitNode } from "./board/pointer.ts";
 import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
 import { pop } from "./motion.ts";
+import { useMenuTriggers } from "./useMenuTriggers.ts";
 
 export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
   const t = useT();
@@ -32,33 +32,11 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
     nodeId?: string;
     at: { x: number; y: number };
     linkFrom?: string;
+    quick?: boolean;
   }>();
   useLinkDrop(engine, setMenu as (menu: LinkMenu) => void);
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!engine) return;
-    const host = document.querySelector<HTMLElement>("[data-sky-board]");
-    if (!host) return;
-    const open = (event: MouseEvent) => {
-      event.preventDefault();
-      const rect = host.getBoundingClientRect();
-      const at = engine.board.viewport.toWorld({
-        x: event.clientX - rect.left,
-        y: event.clientY - rect.top,
-      });
-      const node = hitNode(engine.board, at);
-      if (node && !engine.board.selection.get().includes(node.id))
-        engine.board.selection.set([node.id]);
-      setMenu({
-        x: Math.min(event.clientX, innerWidth - 220),
-        y: Math.min(event.clientY, innerHeight - (node ? 340 : 270)),
-        nodeId: node?.id,
-        at,
-      });
-    };
-    host.addEventListener("contextmenu", open);
-    return () => host.removeEventListener("contextmenu", open);
-  }, [engine]);
+  useMenuTriggers(engine, setMenu);
   useEffect(() => {
     if (!menu) return;
     const close = (event: PointerEvent) => {
@@ -155,6 +133,8 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
                 ? [{ label: t("ctx.reload"), icon: RefreshCw, run: () => engine.refresh?.() }]
                 : []),
             ];
+  // Double-clicking blank canvas offers only the two creation actions, like Cindy.
+  if (menu?.quick) actions.splice(1);
   if (engine && menu) actions.unshift(...generateAction(engine, menu));
   return (
     <AnimatePresence>

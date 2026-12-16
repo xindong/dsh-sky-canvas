@@ -14,6 +14,7 @@ import {
 import { createBoardIdFactory } from "../../../../shared/board/id.ts";
 import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import { translate } from "../../../i18n/index.ts";
+import { Aurora } from "../../generation/aurora.ts";
 import { registerMediaRenderers } from "../../previews/cards/mediaRenderer.ts";
 import { InlinePlayback } from "../../previews/controls/InlinePlayback.ts";
 import { createPreviewService } from "../../previews/service.ts";
@@ -27,6 +28,7 @@ import { attachMediaLabels } from "./labels.ts";
 import { wirePointer } from "./pointer.ts";
 import { beginNodeRename } from "./rename.ts";
 import { textTheme } from "./theme.ts";
+import { motion as tidy } from "./tidyMotion.ts";
 import { forwardWheel } from "./wheel.ts";
 
 export async function createEngine(host: HTMLElement, overlay: HTMLElement, text: HTMLElement) {
@@ -44,6 +46,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
   let media: ReturnType<typeof registerMediaRenderers> | undefined;
   let activeBoard: PixiBoard | undefined;
   const scope = createDisposalScope();
+  const aurora = new Aurora();
   scope.defer(() => service.destroy());
   scope.defer(() => media?.destroy());
   scope.defer(async () => {
@@ -76,6 +79,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
           options.registry ?? (renderer as unknown as { registry: unknown }).registry;
         media = registerMediaRenderers(registry as never, service, {
           host,
+          aurora,
           onInfo: (id, patch) => {
             const node = activeBoard?.nodes.get(id);
             if (!activeBoard || !node) return;
@@ -115,8 +119,9 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       app?.render?.();
     };
     if (app) scope.defer(attachDissolve(board, app, dissolve));
-    const offViewport = board.on("viewport:change", applyViewport);
-    scope.defer(offViewport);
+    scope.defer(board.on("viewport:change", applyViewport));
+    if (app) scope.defer(aurora.attach(app as never, () => tidy.nodes));
+    scope.defer(board.on("viewport:change", aurora.viewportChanged));
     applyViewport();
     const selection = attachSelectionOverlay(board, {
       container: overlay,
@@ -194,7 +199,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     const rename = (id: string) => beginNodeRename(board, overlay, labelHost, id, () => {});
     const commands = createCommands(board, editor, host, rename, connections);
     scope.defer(() => commands.destroy());
-    const offPointer = wirePointer(board, host, (at) => void commands.addNote(at), editor);
+    const offPointer = wirePointer(board, host, editor);
     scope.defer(offPointer);
     return {
       board,

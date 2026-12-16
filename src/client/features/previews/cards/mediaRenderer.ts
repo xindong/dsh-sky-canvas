@@ -1,3 +1,4 @@
+import { Aurora } from "../../generation/aurora.ts";
 import { processing } from "../../generation/renderer.ts";
 // Adapted from Cindy sky-canvas board/mediaRenderer.ts (MIT).
 import { AudioCard } from "./audioCard.ts";
@@ -134,11 +135,13 @@ function createRenderer(
 export function registerMediaRenderers(
   registry: Registry,
   service: PreviewService,
-  options: { host?: HTMLElement; onInfo?: InfoSink } = {},
+  options: { host?: HTMLElement; onInfo?: InfoSink; aurora?: Aurora } = {},
 ) {
   const host = options.host ?? document.documentElement;
   const theme = createCardTheme(host);
-  registry.register("processing", processing(theme), { replace: true });
+  registry.register("processing", processing(theme, options.aurora ?? new Aurora()), {
+    replace: true,
+  });
   let sink = options.onInfo;
   for (const kind of MEDIA_KINDS)
     registry.register(

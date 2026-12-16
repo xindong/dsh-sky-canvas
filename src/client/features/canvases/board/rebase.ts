@@ -12,6 +12,27 @@ function pick<T>(base: T, local: T, remote: T): { value: T } | undefined {
   return undefined;
 }
 
+type Node = BoardDocument["nodes"][number];
+const PLACEMENT = new Set(["x", "y", "rotation", "zIndex"]);
+/**
+ * A generation node changes on the server while the user moves it. Placement follows the user,
+ * everything else follows the job.
+ */
+function mergeGeneration(base?: Node, local?: Node, remote?: Node) {
+  if (base?.type !== "processing") return undefined;
+  // Deleting a running node wins over its status updates.
+  if (!local || !remote) return { value: local ? remote : undefined };
+  const [b, l, r] = [base, local, remote] as unknown as Metadata[];
+  const value: Metadata = {};
+  for (const key of new Set([...Object.keys(l), ...Object.keys(r)])) {
+    const chosen = pick(b[key], l[key], r[key]) ?? {
+      value: PLACEMENT.has(key) ? l[key] : r[key],
+    };
+    if (chosen.value !== undefined) value[key] = chosen.value;
+  }
+  return { value: value as unknown as Node };
+}
+
 /**
  * Three-way merge by node: `base` is what this page last synced, `local` its unsaved board,
  * `remote` what the server holds now. A node only one side touched keeps that side's version;
@@ -26,7 +47,8 @@ export function mergeDocuments(
   const [b, l, r] = [index(base), index(local), index(remote)];
   const nodes = new Map(r);
   for (const id of new Set([...b.keys(), ...l.keys()])) {
-    const chosen = pick(b.get(id), l.get(id), r.get(id));
+    const chosen =
+      pick(b.get(id), l.get(id), r.get(id)) ?? mergeGeneration(b.get(id), l.get(id), r.get(id));
     if (!chosen) return undefined;
     if (chosen.value) nodes.set(id, chosen.value);
     else nodes.delete(id);

@@ -17,12 +17,7 @@ export function hitNode(board: PixiBoard, point: { x: number; y: number }) {
     });
 }
 
-export function wirePointer(
-  board: PixiBoard,
-  host: HTMLElement,
-  addNote: (at: { x: number; y: number }) => void,
-  editor: TextEditorController,
-) {
+export function wirePointer(board: PixiBoard, host: HTMLElement, editor: TextEditorController) {
   let space = false;
   let gesture:
     | {
@@ -142,7 +137,12 @@ export function wirePointer(
   const double = (event: MouseEvent) => {
     const world = board.viewport.toWorld(point(event));
     const hit = hitNode(board, world);
-    if (!hit) addNote(world);
+    if (!hit)
+      host.dispatchEvent(
+        new CustomEvent("sky:quickmenu", {
+          detail: { x: event.clientX, y: event.clientY, at: world },
+        }),
+      );
     else if (hit.type === "text") editor.open(hit.id);
   };
   const blur = () => {

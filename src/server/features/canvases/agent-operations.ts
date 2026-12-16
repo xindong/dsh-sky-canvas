@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import type { BoardCore } from "pixiboardjs/core";
 import { planTidyMoves } from "../../../shared/board/tidy.js";
-import { deletePairsSchema, tidySchema } from "../../../shared/schemas/agent.schema.js";
+import { deletePairsSchema, tidySchema, viewSchema } from "../../../shared/schemas/agent.schema.js";
 export function tidyCanvas(core: BoardCore, raw: unknown) {
   const { nodeIds } = tidySchema.parse(raw);
   const nodes = core.document.toJSON().nodes;
@@ -25,6 +26,25 @@ export function tidyCanvas(core: BoardCore, raw: unknown) {
       moved: moves.length,
       revision: core.document.toJSON().revision,
       nodes: moves.map((m) => ({ id: m.id, ...m.to })),
+    },
+  };
+}
+/** Leave a one-shot view request in the document; the page applies it and clears it. */
+export function viewCanvas(core: BoardCore, raw: unknown) {
+  const request = viewSchema.parse(raw);
+  const document = core.document.toJSON();
+  const missing = request.nodeIds?.filter((id) => !document.nodes.some((n) => n.id === id));
+  if (missing?.length) throw new Error("调整视角失败，找不到节点：" + missing.join("、"));
+  const viewRequest = { ...request, id: randomUUID() };
+  return {
+    document: {
+      ...document,
+      revision: document.revision + 1,
+      metadata: { ...document.metadata, viewRequest: viewRequest as never },
+    },
+    result: {
+      ok: true as const,
+      data: { type: "view", requested: request, note: "画布页面打开时立即应用" },
     },
   };
 }

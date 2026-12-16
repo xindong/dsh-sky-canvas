@@ -7,6 +7,10 @@ type Props = {
   choices: readonly string[];
   names?: readonly string[];
   onChange: (value: string) => void;
+  /** Splits the list into tabs. */
+  tabs?: readonly { key: string; label: string }[];
+  group?: (value: string) => string;
+  chip?: boolean;
 };
 
 // Keep the custom list above scrolling forms without losing the workbench theme.
@@ -25,15 +29,28 @@ function position(button: HTMLButtonElement, menu: HTMLDivElement) {
   });
 }
 
-export function Select({ label, value, choices, names = choices, onChange }: Props) {
+export function Select(props: Props) {
+  const { label, value, choices: all, names = all, onChange, tabs, group, chip } = props;
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
+  const [picked, turn] = useState<string>();
+  const tab = group ? (picked ?? group(value)) : "";
+  const choices = group ? all.filter((x) => group(x) === tab) : all;
+  const name = (item: string) => names[all.indexOf(item)];
   const selected = choices.indexOf(value);
   const [cursor, highlight] = useState<number | null>(null);
   const open = cursor !== null;
   const active = Math.min(cursor ?? selected, choices.length - 1);
   const close = () => highlight(null);
+  const show = (index = all.indexOf(value)) => {
+    turn(undefined);
+    highlight(group ? all.filter((x) => group(x) === group(value)).indexOf(value) : index);
+  };
+  const flip = (key: string) => {
+    turn(key);
+    highlight(0);
+  };
   useLayoutEffect(() => {
     const trigger = button.current,
       list = menu.current;
@@ -59,12 +76,12 @@ export function Select({ label, value, choices, names = choices, onChange }: Pro
     };
   }, [open]);
   useLayoutEffect(() => {
-    if (open) menu.current?.children[active]?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
+    if (open) document.getElementById(id + "-" + active)?.scrollIntoView({ block: "nearest" });
+  }, [open, active, id]);
   function pick(index: number) {
     close();
     button.current?.focus({ preventScroll: true });
-    if (choices[index] !== undefined && index !== selected) onChange(choices[index]);
+    if (choices[index] !== undefined && choices[index] !== value) onChange(choices[index]);
   }
   function key(event: KeyboardEvent<HTMLButtonElement>) {
     const k = event.key;
@@ -73,19 +90,22 @@ export function Select({ label, value, choices, names = choices, onChange }: Pro
       return;
     }
     if (k === "Escape" && open) close();
-    else if (k === "Enter" || k === " ") open ? pick(active) : highlight(selected);
+    else if (k === "Enter" || k === " ") open ? pick(active) : show();
     else if (k === "ArrowDown" || k === "ArrowUp")
       highlight(
         open
           ? Math.min(choices.length - 1, Math.max(0, active + (k === "ArrowDown" ? 1 : -1)))
           : selected,
       );
-    else if (k === "Home") highlight(0);
+    else if (open && tabs && (k === "ArrowLeft" || k === "ArrowRight")) {
+      const step = k === "ArrowRight" ? 1 : tabs.length - 1;
+      flip(tabs[(tabs.findIndex((t) => t.key === tab) + step) % tabs.length].key);
+    } else if (k === "Home") highlight(0);
     else if (k === "End") highlight(choices.length - 1);
     else if (k.length === 1 && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      for (let i = 1; i <= names.length; i++) {
-        const next = (active + i) % names.length;
-        if (names[next].toLowerCase().startsWith(k.toLowerCase())) {
+      for (let i = 1; i <= choices.length; i++) {
+        const next = (active + i) % choices.length;
+        if (name(choices[next]).toLowerCase().startsWith(k.toLowerCase())) {
           highlight(next);
           break;
         }
@@ -105,11 +125,15 @@ export function Select({ label, value, choices, names = choices, onChange }: Pro
         aria-haspopup="listbox"
         aria-controls={open ? id : undefined}
         aria-activedescendant={open ? id + "-" + active : undefined}
-        onClick={() => (open ? close() : highlight(selected))}
+        onClick={() => (open ? close() : show())}
         onKeyDown={key}
-        className="sky:flex sky:items-center sky:justify-between sky:gap-2 sky:w-full sky:min-w-0 sky:shrink-0 sky:h-9 sky:rounded-md sky:border sky:border-border sky:bg-surface sky:pl-2.5 sky:pr-3 sky:text-[13px] sky:text-foreground sky:font-normal sky:cursor-pointer sky:transition-colors sky:hover:border-secondary sky:focus-visible:outline-2 sky:focus-visible:outline-primary sky:aria-expanded:border-primary sky:aria-expanded:ring-2 sky:aria-expanded:ring-primary/15"
+        className={
+          chip
+            ? "sky:flex sky:items-center sky:gap-1 sky:h-7 sky:min-w-0 sky:max-w-[52%] sky:shrink sky:rounded-md sky:border-0 sky:bg-transparent sky:px-2 sky:text-xs sky:font-medium sky:text-secondary sky:cursor-pointer sky:hover:bg-muted sky:hover:text-foreground sky:aria-expanded:bg-muted sky:aria-expanded:text-foreground"
+            : "sky:flex sky:items-center sky:justify-between sky:gap-2 sky:w-full sky:min-w-0 sky:shrink-0 sky:h-9 sky:rounded-md sky:border sky:border-border sky:bg-surface sky:pl-2.5 sky:pr-3 sky:text-[13px] sky:text-foreground sky:font-normal sky:cursor-pointer sky:transition-colors sky:hover:border-secondary sky:focus-visible:outline-2 sky:focus-visible:outline-primary sky:aria-expanded:border-primary sky:aria-expanded:ring-2 sky:aria-expanded:ring-primary/15"
+        }
       >
-        <span className="sky:truncate">{names[selected]}</span>
+        <span className="sky:truncate">{name(value)}</span>
         <ChevronDown
           aria-hidden
           size={15}
@@ -128,6 +152,25 @@ export function Select({ label, value, choices, names = choices, onChange }: Pro
           aria-label={label}
           className="sky:fixed sky:inset-auto sky:m-0 sky:box-border sky:rounded-lg sky:border sky:border-border sky:bg-surface sky:p-1 sky:shadow-lg sky:overflow-y-auto sky:overscroll-contain sky:text-foreground"
         >
+          {tabs && (
+            <div role="tablist" className="sky:flex sky:gap-0.5 sky:pb-1">
+              {tabs.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  role="tab"
+                  tabIndex={-1}
+                  aria-selected={t.key === tab}
+                  disabled={!all.some((x) => group?.(x) === t.key)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => flip(t.key)}
+                  className="sky:flex-1 sky:h-6 sky:rounded-md sky:border-0 sky:bg-transparent sky:text-xs sky:text-secondary sky:cursor-pointer sky:aria-selected:bg-muted sky:aria-selected:text-foreground sky:disabled:opacity-40 sky:disabled:cursor-default"
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+          )}
           {choices.map((item, i) => (
             <button
               type="button"
@@ -135,15 +178,15 @@ export function Select({ label, value, choices, names = choices, onChange }: Pro
               tabIndex={-1}
               key={item}
               id={id + "-" + i}
-              aria-selected={i === selected}
+              aria-selected={item === value}
               data-active={i === active}
               onMouseDown={(e) => e.preventDefault()}
               onPointerMove={() => highlight(i)}
               onClick={() => pick(i)}
               className="sky:flex sky:w-full sky:items-center sky:justify-between sky:gap-1.5 sky:rounded-md sky:bg-transparent sky:border-0 sky:px-2 sky:py-2 sky:text-[13px] sky:text-left sky:text-foreground sky:cursor-pointer sky:data-[active=true]:bg-muted sky:aria-selected:text-primary sky:aria-selected:font-medium"
             >
-              <span className="sky:min-w-0 sky:break-words">{names[i]}</span>
-              {i === selected && <Check size={14} aria-hidden className="sky:shrink-0" />}
+              <span className="sky:min-w-0 sky:break-words">{name(item)}</span>
+              {item === value && <Check size={14} aria-hidden className="sky:shrink-0" />}
             </button>
           ))}
         </div>

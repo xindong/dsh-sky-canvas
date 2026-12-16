@@ -103,6 +103,23 @@ export function flatten(variants: Variant[], extraTypes: Record<string, string> 
   };
 }
 
+const xy = (description: string) => ({
+  type: "object",
+  description,
+  additionalProperties: false,
+  properties: {
+    x: { type: "number", required: true },
+    y: { type: "number", required: true },
+  },
+});
+const viewProperties = {
+  scale: { type: "number", description: "type:view 绝对缩放倍率，1 为 100%（0.02–16）" },
+  zoom: { type: "number", description: "type:view 相对缩放，2 放大一倍，0.5 缩小一半" },
+  center: xy("type:view 把此画布坐标移到视口中央"),
+  pan: xy("type:view 视角相对平移的屏幕像素，x 正数向右看，y 正数向下看"),
+  fit: { type: "boolean", description: "type:view 缩放到显示全部节点" },
+};
+
 const nodeTypes = NODE_TYPES.filter((type) => type !== "processing");
 const schemas = createCanvasSchemas({
   nodeTypes,
@@ -120,6 +137,13 @@ export const readProperties = (canvasId: Node) => {
   return { canvas_id: canvasId, ...properties } as unknown as ParameterSchemaSpec;
 };
 export const writeProperties = (canvasId: Node) => {
-  const { properties } = flatten(variants("canvas.write"), { tidy: KIND_TEXT.tidy });
-  return { canvas_id: canvasId, ...properties } as unknown as ParameterSchemaSpec;
+  const { properties } = flatten(variants("canvas.write"), {
+    tidy: KIND_TEXT.tidy,
+    view: KIND_TEXT.view,
+  });
+  return {
+    canvas_id: canvasId,
+    ...properties,
+    ...viewProperties,
+  } as unknown as ParameterSchemaSpec;
 };

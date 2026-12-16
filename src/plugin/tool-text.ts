@@ -10,6 +10,7 @@ export const KIND_TEXT: Record<string, string> = {
   update: "批量修改已有节点的文字、位置、属性，或追加连线；局部改字用 nodes[].edits",
   delete: "删除节点和/或连线；素材原件仍归档保留",
   tidy: "一键整理：有连线的组从左到右分层排布，其余整齐成网格、零重叠；nodeIds（≥2）可限定范围，省略则整理全部未锁定可见节点",
+  view: "只改视角（位置、缩放），不改节点：scale/zoom/center/pan/fit，或用 nodeIds 聚焦这些节点",
 };
 export const FIELD_TEXT: Record<string, string> = {
   focus: "围绕这些节点 id 列出自身、相连节点及附近节点",

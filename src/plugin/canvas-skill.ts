@@ -105,6 +105,10 @@ const content = `# 无界画布：常用做法与失败恢复
 - 删节点：\`{ type: "delete", nodeIds: ["IMG_xxx"] }\`，关联连线一并删，素材原件归档保留。
 - 删连线：按起终点删，免查 id：\`{ type: "delete", connections: [{ from: "IMG_xxx", to: "TXT_xxx" }] }\`；也可传 connectionIds。
 
+## 调整视角
+
+移动或缩放用户看到的画面，不改节点：\`draw_canvas({ type: "view", ... })\`。放大一倍 \`zoom: 2\`；回到 100% \`scale: 1\`；看某几个节点 \`nodeIds: [...]\`；看全部 \`fit: true\`；定位到坐标 \`center: {x, y}\`；向右看 300 像素 \`pan: {x: 300, y: 0}\`。当前视角见 \`inspect_canvas\` 返回的 viewport。
+
 ## 9. 失败恢复
 
 单次调用原子生效：任何一项出错，整批不生效，画布没有改动。

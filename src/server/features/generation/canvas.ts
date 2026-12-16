@@ -2,10 +2,15 @@ import { createBoardCore } from "pixiboardjs/core";
 import { createBoardIdFactory, createNodeId } from "../../../shared/board/id.js";
 import { createNodeTypeRegistry } from "../../../shared/board/node-types.js";
 import { capability, type Input, type Job } from "../../../shared/schemas/generation.js";
+import { modelLabel } from "../../../shared/schemas/image-models.js";
 import { sniffImage } from "../assets/sniff.js";
 import { type AssetTransaction, assetRecord, readAsset, registerAsset } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import type { Reference } from "./drivers.js";
+
+/** The panel's saved input survives status changes so a failed node can be edited and retried. */
+const withDraft = (props: Record<string, string>, draft?: unknown) =>
+  (draft ? { ...props, draft } : props) as Record<string, string>;
 
 export async function prepare(tx: AssetTransaction, input: Input) {
   const doc = await loadDocument(tx, input.canvasId);
@@ -27,37 +32,55 @@ export async function prepare(tx: AssetTransaction, input: Input) {
     refs.push({ mime, bytes });
     sources.push(node);
   }
-  const nodeId = createNodeId("processing", new Set(doc.nodes.map((n) => n.id)));
+  const draft = input.nodeId ? doc.nodes.find((n) => n.id === input.nodeId) : undefined;
+  const state = draft?.props as { status?: string; draft?: unknown } | undefined;
+  if (
+    input.nodeId &&
+    (draft?.type !== "processing" || !["idle", "failed", "cancelled"].includes(state?.status ?? ""))
+  )
+    throw Error("node");
+  const nodeId = draft?.id ?? createNodeId("processing", new Set(doc.nodes.map((n) => n.id)));
   const job: Job = { ...input, created: Date.now(), nodeId, status: "submitting" };
-  const x = input.at
-    ? input.at.x - 160
-    : sources.length
-      ? Math.max(...sources.map((n) => n.x + n.width)) + 120
-      : 80;
-  let y = input.at ? input.at.y - 120 : (sources[0]?.y ?? 80);
-  for (const n of [...doc.nodes].sort((a, b) => a.y - b.y)) {
-    if (x < n.x + n.width + 32 && x + 352 > n.x && y < n.y + n.height + 48 && y + 288 > n.y)
-      y = n.y + n.height + 48;
+  const props = { generationId: job.id, status: job.status, label: job.model };
+  if (draft) draft.props = withDraft(props, state?.draft);
+  else {
+    const x = input.at
+      ? input.at.x - 160
+      : sources.length
+        ? Math.max(...sources.map((n) => n.x + n.width)) + 120
+        : 80;
+    let y = input.at ? input.at.y - 120 : (sources[0]?.y ?? 80);
+    for (const n of [...doc.nodes].sort((a, b) => a.y - b.y)) {
+      if (x < n.x + n.width + 32 && x + 352 > n.x && y < n.y + n.height + 48 && y + 288 > n.y)
+        y = n.y + n.height + 48;
+    }
+    doc.nodes.push({
+      id: nodeId,
+      type: "processing",
+      name: modelLabel(job.model),
+      x,
+      y,
+      width: 320,
+      height: 240,
+      rotation: 0,
+      zIndex: doc.nodes.length,
+      typeVersion: 1,
+      props: withDraft(props),
+    });
   }
-  doc.nodes.push({
-    id: nodeId,
-    type: "processing",
-    name: job.model,
-    x,
-    y,
-    width: 320,
-    height: 240,
-    rotation: 0,
-    zIndex: doc.nodes.length,
-    typeVersion: 1,
-    props: { generationId: job.id, status: job.status },
-  });
   const core = createBoardCore({
     nodeTypes: createNodeTypeRegistry(),
     document: doc,
     idFactory: createBoardIdFactory(),
   });
-  for (const source of sources) core.connections.create({ source: source.id, target: nodeId });
+  const linked = new Set(
+    core.connections
+      .list()
+      .filter((c) => c.target === nodeId)
+      .map((c) => c.source),
+  );
+  for (const source of sources)
+    if (!linked.has(source.id)) core.connections.create({ source: source.id, target: nodeId });
   const next = core.document.toJSON();
   next.revision = doc.revision + 1;
   await persistDocument(tx, input.canvasId, next);
@@ -80,7 +103,7 @@ async function archive(tx: AssetTransaction, j: Job, bytes: Buffer) {
   return registerAsset(
     tx,
     {
-      name: j.model + "-" + j.id.slice(0, 8) + "." + ext,
+      name: modelLabel(j.model) + " " + j.id.slice(0, 8) + "." + ext,
       kind,
       mime,
       width: info?.width,
@@ -96,7 +119,8 @@ export async function project(tx: AssetTransaction, j: Job, bytes?: Buffer) {
   const doc = await loadDocument(tx, j.canvasId);
   const node = doc?.nodes.find((n) => n.id === j.nodeId && n.type === "processing");
   if (!doc || !node || (node.props as { generationId?: string })?.generationId !== j.id) return;
-  node.props = { generationId: j.id, status: j.status };
+  const previous = node.props as { draft?: unknown };
+  node.props = withDraft({ generationId: j.id, status: j.status, label: j.model }, previous.draft);
   if (asset) {
     doc.assets.push(assetRecord(asset));
     const width = asset.width ?? 320,

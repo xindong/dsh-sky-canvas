@@ -7,6 +7,7 @@ import { prepareRemoteMedia } from "./board/remoteSettle.ts";
 import { repairLegacyNodes } from "./board/settle.ts";
 import { syncBoard } from "./board/sync.ts";
 import { fitUncovered } from "./board/viewport.ts";
+import { attachViewRequests } from "./board/viewRequest.ts";
 import { DropHint } from "./DropHint.tsx";
 import { EmptyHint } from "./EmptyHint.tsx";
 import { useFeedback } from "./feedback.ts";
@@ -110,7 +111,12 @@ export function BoardSurface({
       };
       const commands = engine.commands;
       offPaste = listenPaste(commands, (files) => importRef.current(files));
-      off = bindBoardSelection(board);
+      const offSelection = bindBoardSelection(board);
+      const offView = attachViewRequests(board, host);
+      off = () => {
+        offSelection();
+        offView();
+      };
       setBoardForHint(board);
       host.dataset.phase = "ready";
       repairLegacyNodes(board, service);

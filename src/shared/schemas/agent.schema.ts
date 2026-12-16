@@ -14,3 +14,19 @@ export const tidySchema = z.object({
 export const deletePairsSchema = z
   .array(z.object({ from: z.string().min(1), to: z.string().min(1) }))
   .max(500);
+const point = z.object({
+  x: z.number().min(-1e7).max(1e7),
+  y: z.number().min(-1e7).max(1e7),
+});
+/** A one-shot camera move for the open panel. */
+export const viewSchema = z
+  .object({
+    scale: z.number().min(0.02).max(16).optional(),
+    zoom: z.number().min(0.01).max(100).optional(),
+    center: point.optional(),
+    pan: point.optional(),
+    nodeIds: z.array(z.string().min(1)).min(1).max(500).optional(),
+    fit: z.boolean().optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined && x !== false), "视角参数为空");
+export type ViewRequest = z.infer<typeof viewSchema> & { id: string };

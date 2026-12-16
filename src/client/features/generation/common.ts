@@ -39,9 +39,7 @@ export function status(s: Job["status"]) {
     }[s]?.[en() ? 1 : 0] ?? s
   );
 }
-type Draft = { canvasId: string; at: { x: number; y: number }; sources: string[] };
 export const useGeneration = create<{
-  draft?: Draft;
   tab: "general" | "send" | "providers" | "history";
 }>(() => ({ tab: "general" }));
 export function settings(tab: "providers" | "history") {

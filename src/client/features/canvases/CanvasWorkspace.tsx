@@ -4,8 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { AssetPanel } from "../assets/AssetPanel.tsx";
 import { useAssetPanel } from "../assets/state.ts";
-import { useGeneration } from "../generation/common.ts";
-import { Editor } from "../generation/Editor.tsx";
+import { NodeEditor } from "../generation/NodeEditor.tsx";
 import { PlaybookPanel } from "../playbooks/PlaybookPanel.tsx";
 import { usePlaybookPanel } from "../playbooks/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
@@ -25,7 +24,6 @@ const button =
   "sky:flex sky:items-center sky:justify-center sky:gap-[5px] sky:h-7 sky:px-2 sky:border-0 sky:rounded-[5px] sky:bg-transparent sky:text-foreground sky:text-xs sky:font-medium sky:cursor-pointer sky:transition-colors sky:duration-160 sky:enabled:hover:bg-muted sky:disabled:text-secondary sky:disabled:cursor-default";
 export function CanvasWorkspace() {
   const t = useT();
-  const draft = useGeneration((s) => s.draft);
   const motionMode = useSettings((state) => state.general.motion);
   const canvases = useCanvases();
   useSettingsSync();
@@ -129,7 +127,7 @@ export function CanvasWorkspace() {
           onJump={jump}
         />
         <PlaybookPanel />
-        {engine && draft && draft.canvasId === current?.id && <Editor engine={engine} />}
+        {engine && current && <NodeEditor engine={engine} canvasId={current.id} />}
         <SettingsDialog />
         <Feedback />
         {canvases.error && (

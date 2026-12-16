@@ -109,6 +109,8 @@ export const requestSchema = z
   .object({
     id: z.uuid(),
     canvasId: id,
+    /** An idle or failed generation node to run in place. */
+    nodeId: id.optional(),
     providerId: z.uuid(),
     model: id
       .transform(nativeId)

@@ -5,7 +5,7 @@ import { createBoardIdFactory } from "../../../shared/board/id.js";
 import { createNodeTypeRegistry, NODE_TYPES } from "../../../shared/board/node-types.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { agentAssetServices, prepareImports } from "../assets/agent-import.js";
-import { resolveDeletePairs, tidyCanvas } from "./agent-operations.js";
+import { resolveDeletePairs, tidyCanvas, viewCanvas } from "./agent-operations.js";
 import { loadDocument, persistDocument } from "./documents.js";
 import { hasImportSources, type ImportTracker } from "./importing.js";
 
@@ -63,6 +63,11 @@ async function runCanvasAgent(
         Array.isArray(payload.connections) &&
         !(resolved.input.connectionIds as unknown[] | undefined)?.length &&
         !(resolved.input.nodeIds as unknown[] | undefined)?.length;
+      if (operation === "canvas.write" && payload.type === "view") {
+        const view = viewCanvas(core, payload);
+        await persistDocument(tx, canvasId, view.document);
+        return view.result;
+      }
       const result = noop
         ? {
             ok: true as const,
@@ -75,7 +80,13 @@ async function runCanvasAgent(
       // Throwing rolls back assets imported by a batch that later fails validation.
       if (!result.ok) throw new AgentBatchError(result);
       if (operation === "canvas.write") await persistDocument(tx, canvasId, core.document.toJSON());
-      return { ...result, ...(resolved.warnings.length ? { warnings: resolved.warnings } : {}) };
+      return {
+        ...result,
+        ...(operation === "canvas.read" && document.viewport
+          ? { viewport: document.viewport }
+          : {}),
+        ...(resolved.warnings.length ? { warnings: resolved.warnings } : {}),
+      };
     })
     .catch((error: unknown) => {
       if (error instanceof AgentBatchError) return error.result;
