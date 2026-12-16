@@ -41,6 +41,31 @@ export const endpoint = z
     );
   })
   .transform((raw) => raw.replace(/\/+$/, ""));
+const mappingEntry = z.strictObject({
+  model: z.string(),
+  id: z.string().trim().min(1).max(512).regex(/^\S+$/u),
+});
+const mapping = z.strictObject({ enabled: z.boolean(), entries: z.array(mappingEntry).max(16) });
+export function mappingError({ protocol, mapping }: Pick<Provider, "protocol" | "mapping">) {
+  if (!mapping) return;
+  const allowed = supported(protocol);
+  const ids = new Map<string, string>();
+  for (const entry of mapping.entries) {
+    const { model, id } = entry;
+    if (!allowed.includes(model) || ids.has(model)) return "model";
+    const value = id.trim();
+    if (
+      !mappingEntry.safeParse(entry).success ||
+      (protocol === "Gemini" && value.split("/").some((s) => !s || s === "." || s === ".."))
+    )
+      return "id";
+    ids.set(model, value);
+  }
+  if (new Set(allowed.map((m) => ids.get(m) ?? m)).size !== allowed.length) return "duplicate";
+}
+export function mappedId(p: Provider, model: string) {
+  if (p.mapping?.enabled) return p.mapping.entries.find((entry) => entry.model === model)?.id;
+}
 const storedProvider = z
   .object({
     id: z.uuid(),
@@ -49,10 +74,11 @@ const storedProvider = z
     base: endpoint,
     auth: z.enum(auths),
     models: z.array(z.string()).max(16),
+    mapping: mapping.optional(),
   })
   .strict();
 export type Provider = z.infer<typeof storedProvider>;
-export const provider = storedProvider.transform(currentProvider);
+export const provider = storedProvider.refine((p) => !mappingError(p)).transform(currentProvider);
 export function currentProvider(p: Provider): Provider {
   const allowed = supported(p.protocol);
   const models = [...new Set(p.models.map(nativeId).filter((m) => allowed.includes(m)))];

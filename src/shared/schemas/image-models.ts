@@ -18,8 +18,8 @@ export function nativeId(raw: string) {
 const names: Record<string, string> = {
   "gpt-image-1": "GPT Image 1",
   "gpt-image-1.5": "GPT Image 1.5",
-  "gpt-image-2.6-flare": "GPT 2.6 Flare",
-  "gpt-image-2.6-sunburst": "GPT 2.6 Sunburst",
+  "gpt-image-2.6-flare": "GPT Image 2.6 Flare",
+  "gpt-image-2.6-sunburst": "GPT Image 2.6 Sunburst",
   "gemini-3.1-flash-image": "Gemini 3.1 Flash",
   "gemini-3-pro-image": "Gemini 3 Pro",
   [nano]: "Nano Banana 2.1",

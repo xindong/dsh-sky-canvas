@@ -5,6 +5,7 @@ import {
   protocols,
 } from "../../../shared/schemas/generation.ts";
 import { en } from "./common.ts";
+import { ModelMapping } from "./ModelMapping.tsx";
 import { Models } from "./Models.tsx";
 import { Select } from "./Select.tsx";
 
@@ -83,6 +84,7 @@ export function ProviderFields({ draft, set, switchProtocol, apiKey, secret, exi
           onChange={(e) => secret(e.target.value)}
         />
       </label>
+      <ModelMapping draft={draft} set={set} field={field} />
       <Models draft={draft} set={set} />
     </>
   );

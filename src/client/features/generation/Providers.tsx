@@ -1,6 +1,11 @@
 import { Plug, Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
-import { type Protocol, type Provider, protocols } from "../../../shared/schemas/generation.ts";
+import {
+  mappingError,
+  type Protocol,
+  type Provider,
+  protocols,
+} from "../../../shared/schemas/generation.ts";
 import { Button } from "../../components/ui/button.tsx";
 import { en, read, rpc, useProviders } from "./common.ts";
 import { ProviderFields } from "./ProviderFields.tsx";
@@ -71,6 +76,7 @@ export function Providers() {
     }
   }
   const existing = list.data?.some((p) => p.id === draft?.id);
+  const blocked = busy || !!(draft && mappingError(draft));
   const empty = !list.isLoading && !list.error && !list.data?.length;
   return (
     <section
@@ -159,7 +165,12 @@ export function Providers() {
       </span>
       {draft && (
         <footer className="sky:flex sky:shrink-0 sky:flex-wrap sky:items-center sky:gap-2 sky:border-t sky:border-border sky:px-5 sky:py-3">
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => run("verify", draft)}>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={blocked}
+            onClick={() => run("verify", draft)}
+          >
             <RefreshCw />
             {english ? "Test & refresh" : "测试连接并刷新模型"}
           </Button>
@@ -176,7 +187,7 @@ export function Providers() {
             <Button
               size="sm"
               className="sky:min-w-16 sky:border-0"
-              disabled={busy || !draft.name.trim() || (!existing && !key)}
+              disabled={blocked || !draft.name.trim() || (!existing && !key)}
               onClick={() => run("save", draft)}
             >
               {english ? "Save" : "保存"}

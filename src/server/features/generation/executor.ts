@@ -1,18 +1,39 @@
 // Requests go through the official executor. Job state, billing safety and recovery stay with us.
 import {
+  type BuiltRequest,
   type CapabilityDef,
   createExecutor,
   MemoryStore,
   type Task,
 } from "@miragari/async-exec/core";
-import type { Job } from "../../../shared/schemas/generation.js";
+import { type Job, mappedId } from "../../../shared/schemas/generation.js";
 import { definition } from "../../../shared/schemas/model-spec.js";
 import { type Params, scenario } from "./compile.js";
 import { media, type Reference, request } from "./drivers.js";
 import { authHeaders, type Credentials, guardedFetch, Rejected } from "./transport.js";
 
+// Keep the canonical capability and task intact. Only submit uses the provider's ID.
+function mapSubmission(req: BuiltRequest, protocol: string, model: string, id: string) {
+  if (protocol === "Gemini") {
+    const suffix = "/models/" + model + ":generateContent";
+    if (!req.url.endsWith(suffix)) throw Error("unexpected model URL");
+    const path = id.split("/").map(encodeURIComponent).join("/");
+    return {
+      ...req,
+      url: req.url.slice(0, -suffix.length) + "/models/" + path + ":generateContent",
+    };
+  }
+  const field = protocol === "ElevenLabs" ? "model_id" : "model";
+  const body = JSON.parse(req.body ?? "{}");
+  if (body[field] !== model) throw Error("unexpected model field");
+  body[field] = id;
+  return { ...req, body: JSON.stringify(body) };
+}
+
 async function open({ config, key }: Credentials, def: CapabilityDef, signal: AbortSignal) {
   const store = new MemoryStore();
+  const model = String(def["x-model"]);
+  const id = mappedId(config, model);
   // ElevenLabs definitions append /v1 themselves.
   const base = config.protocol === "ElevenLabs" ? config.base.replace(/\/v1$/, "") : config.base;
   const executor = await createExecutor(
@@ -25,7 +46,10 @@ async function open({ config, key }: Credentials, def: CapabilityDef, signal: Ab
       validateUrl: (url) => {
         if (url.origin !== new URL(config.base).origin) throw Error("origin");
       },
-      transformRequest: (req) => ({ ...req, headers: authHeaders(req.headers, config.auth, key) }),
+      transformRequest: (req, { phase }) => ({
+        ...(id && phase === "submit" ? mapSubmission(req, config.protocol, model, id) : req),
+        headers: authHeaders(req.headers, config.auth, key),
+      }),
     },
     // One submit per job: a second attempt could be billed twice.
     [{ ...def, policy: { ...def.policy, maxSubmitAttempts: 1 } }],

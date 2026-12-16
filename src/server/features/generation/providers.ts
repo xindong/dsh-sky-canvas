@@ -5,6 +5,7 @@ import type { z } from "zod";
 import {
   type connection,
   currentProvider,
+  mappedId,
   type Provider,
   supported,
 } from "../../../shared/schemas/generation.js";
@@ -75,8 +76,12 @@ export class Providers {
       const data = await models({ config, key }, AbortSignal.timeout(15000));
       const list = Array.isArray(data) ? data : (data.data ?? data.models);
       if (!Array.isArray(list)) throw Error("catalog");
-      const ids = list.map((m) => nativeId(String(m?.id ?? m?.model_id ?? m?.name ?? m)));
-      return supported(config.protocol).filter((id) => ids.includes(id));
+      const ids = list.map((m) => String(m?.id ?? m?.model_id ?? m?.name ?? m));
+      const native = new Set(ids.map(nativeId));
+      return supported(config.protocol).filter((model) => {
+        const id = mappedId(config, model);
+        return id === undefined ? native.has(model) : ids.includes(id);
+      });
     }
     const row = { id: config.id, config, secret: this.seal(key, binding(config)) };
     await this.db.write(async (tx) => {
