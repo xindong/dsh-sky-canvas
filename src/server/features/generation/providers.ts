@@ -11,7 +11,7 @@ import {
 import { nativeId } from "../../../shared/schemas/image-models.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { providers } from "../../db/schema.js";
-import { call } from "./transport.js";
+import { models } from "./transport.js";
 
 export async function masterKey(path: string) {
   try {
@@ -72,10 +72,10 @@ export class Providers {
       key = prev.key;
     }
     if (op === "verify") {
-      const data = await call({ config, key }, "/models", AbortSignal.timeout(15000));
-      const models = Array.isArray(data) ? data : (data.data ?? data.models);
-      if (!Array.isArray(models)) throw Error("catalog");
-      const ids = models.map((m) => nativeId(String(m?.id ?? m?.model_id ?? m?.name ?? m)));
+      const data = await models({ config, key }, AbortSignal.timeout(15000));
+      const list = Array.isArray(data) ? data : (data.data ?? data.models);
+      if (!Array.isArray(list)) throw Error("catalog");
+      const ids = list.map((m) => nativeId(String(m?.id ?? m?.model_id ?? m?.name ?? m)));
       return supported(config.protocol).filter((id) => ids.includes(id));
     }
     const row = { id: config.id, config, secret: this.seal(key, binding(config)) };

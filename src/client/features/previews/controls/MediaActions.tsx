@@ -3,8 +3,8 @@ import { motion } from "motion/react";
 import type { PixiBoard } from "pixiboardjs";
 import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { useT } from "../../../i18n/index.ts";
+import { downloadAsset } from "../../assets/download.ts";
 import { forwardWheel } from "../../canvases/board/wheel.ts";
-import { notify } from "../../canvases/feedback.ts";
 import { quick } from "../../canvases/motion.ts";
 import { placeAbove } from "../../canvases/placeAbove.ts";
 import { isPagedNode } from "../cards/mediaRenderer.ts";
@@ -69,15 +69,6 @@ export function MediaActions({
     playable = canPlay(node.type);
   const duration = mine ? state.duration : Number(node.props.duration ?? info?.duration ?? 0);
   const current = mine ? state.current : Number(node.props.playbackTime ?? 0);
-  const download = async () => {
-    if (!assetId) return;
-    const anchor = document.createElement("a");
-    anchor.href = await service.originalUrl(assetId);
-    anchor.download = String(node.props.name ?? node.name ?? assetId);
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-  };
   return (
     <motion.div
       ref={ref}
@@ -97,9 +88,7 @@ export function MediaActions({
         aria-label={t("media.download")}
         disabled={!assetId}
         onClick={() =>
-          void download().catch((error) =>
-            notify(t("media.downloadFailed", { error: String(error) }), true),
-          )
+          assetId && downloadAsset(assetId, String(node.props.name ?? node.name ?? "") || undefined)
         }
       >
         <Download size={13} />

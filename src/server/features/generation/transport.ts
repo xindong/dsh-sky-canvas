@@ -18,35 +18,38 @@ async function collect(stream: AsyncIterable<Uint8Array>, limit: number) {
   }
   return Buffer.concat(chunks);
 }
-export async function call(
-  { config, key }: Credentials,
-  path: string,
-  signal: AbortSignal,
-  payload?: unknown,
-) {
-  const headers = new Headers();
-  if (config.auth === "bearer") headers.set("Authorization", "Bearer " + key);
-  else headers.set(config.auth, key);
-  const form = payload instanceof FormData;
-  if (payload && !form) headers.set("Content-Type", "application/json");
-  const result = await fetch(config.base + path, {
-    method: payload ? "POST" : "GET",
-    headers,
-    body: form ? payload : JSON.stringify(payload),
-    signal,
-    redirect: "error",
-  });
-  if (!result.ok || !result.body) {
-    await result.body?.cancel();
-    if (result.status >= 400 && result.status < 500 && result.status !== 408)
-      throw new Rejected(result.status);
-    throw Error("uncertain");
-  }
-  const body = await collect(
-    result.body as unknown as AsyncIterable<Uint8Array>,
-    (payload ? 96 : 4) * 1024 * 1024,
+const authNames = /^(authorization|x-goog-api-key|xi-api-key|x-api-key|api-key)$/i;
+/** Replaces whatever the definition sends with the provider's chosen authentication header. */
+export function authHeaders(headers: Record<string, string>, auth: Provider["auth"], key: string) {
+  const rest = Object.fromEntries(
+    Object.entries(headers).filter(([name]) => !authNames.test(name)),
   );
-  return JSON.parse(body.toString());
+  return auth === "bearer" ? { ...rest, Authorization: "Bearer " + key } : { ...rest, [auth]: key };
+}
+const stream = (body: ReadableStream) => body as unknown as AsyncIterable<Uint8Array>;
+/** Refuses redirects, follows the job's cancellation and bounds the response size. */
+export function guardedFetch(signal: AbortSignal) {
+  return (async (url: string | URL | Request, init?: RequestInit) => {
+    const result = await fetch(url, {
+      ...init,
+      redirect: "error",
+      signal: init?.signal ? AbortSignal.any([init.signal, signal]) : signal,
+    });
+    const limit = (init?.method === "POST" ? 96 : 4) * 1024 * 1024;
+    const body = result.body ? await collect(stream(result.body), limit) : null;
+    return new Response(body && new Uint8Array(body), {
+      status: result.status,
+      headers: result.headers,
+    });
+  }) as typeof fetch;
+}
+/** Reads the provider's model catalog. */
+export async function models({ config, key }: Credentials, signal: AbortSignal) {
+  const result = await guardedFetch(signal)(config.base + "/models", {
+    headers: authHeaders({}, config.auth, key),
+  });
+  if (!result.ok) throw Error("catalog");
+  return result.json();
 }
 // No auth forwarding, redirects or second DNS resolution for provider-generated URLs.
 const denied = new BlockList();

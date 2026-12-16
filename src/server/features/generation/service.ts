@@ -9,9 +9,11 @@ import {
 } from "../../../shared/schemas/generation.js";
 import { jobs, providers } from "../../db/schema.js";
 import { prepare, project } from "./canvas.js";
-import { type Reference, submit, tasks } from "./drivers.js";
+import { CompileError, type Compiler, compile } from "./compile.js";
+import type { Reference } from "./drivers.js";
+import { follow, submit } from "./executor.js";
 import { binding, type Providers } from "./providers.js";
-import { type Credentials, call, download, Rejected } from "./transport.js";
+import { type Credentials, download, Rejected } from "./transport.js";
 
 export class Generation {
   private controllers = new Map<string, AbortController>();
@@ -20,6 +22,7 @@ export class Generation {
     readonly catalog: Providers,
     private retrieve = download,
     private interval = 3000,
+    private compiler: Compiler = async () => undefined,
   ) {}
   get db() {
     return this.catalog.db;
@@ -121,7 +124,13 @@ export class Generation {
     };
     try {
       if (j.status === "submitting" && c) {
-        const result = await submit(c, j, refs, timed(300000));
+        const llm = await this.compiler(j.canvasId);
+        const params = await compile(llm, j, refs.length, timed(120000)).catch((e) => {
+          // Nothing has been sent to the vendor yet, so this is a plain, repeatable failure.
+          throw e instanceof CompileError ? e : new CompileError("参数编译失败，请重试");
+        });
+        await move({ compiled: params });
+        const result = await submit(c, j, refs, params, timed(300000));
         if (result.bytes) return await move({ status: "succeeded" }, result.bytes);
         if (result.remote) await move({ status: "running", remote: result.remote });
         else if (result.url) await move({ status: "downloading" }, undefined, result.url);
@@ -130,32 +139,27 @@ export class Generation {
       if (j.status === "running") {
         const credentials = c ?? (await this.catalog.lookup(j.providerId));
         if (credentials.config.protocol !== "Ark") throw Error("provider changed");
-        let failures = 0;
-        const deadline = Date.now() + 3600000;
-        while (Date.now() < deadline) {
-          signal.throwIfAborted();
-          let data: Awaited<ReturnType<typeof call>>;
-          try {
-            data = await call(credentials, tasks + "/" + j.remote, timed(30000));
-            failures = 0;
-          } catch (e) {
-            if (++failures >= 5) throw e;
-            await delay(this.interval * failures, undefined, { signal });
-            continue;
+        const tracked = await follow(credentials, j, signal);
+        try {
+          const deadline = Date.now() + 3600000;
+          while (Date.now() < deadline) {
+            signal.throwIfAborted();
+            const task = await tracked.poll();
+            if (task.status === "succeeded") {
+              const url = (task.result as { video_url?: unknown } | undefined)?.video_url;
+              if (typeof url !== "string" || !url || url.length > 8192) throw Error("url");
+              await move({ status: "downloading" }, undefined, url);
+              break;
+            }
+            if (task.status === "failed" || task.status === "cancelled")
+              return await move({ status: task.status });
+            if (task.status === "unknown") throw Error("uncertain");
+            const progress = Math.round(Math.min(1, Math.max(0, task.progress ?? 0)) * 100);
+            if (progress && progress !== j.progress) await move({ progress });
+            await delay(this.interval, undefined, { signal });
           }
-          if (data.status === "succeeded") {
-            const url = data.content?.video_url;
-            if (typeof url !== "string" || !url || url.length > 8192) throw Error("url");
-            await move({ status: "downloading" }, undefined, url);
-            break;
-          }
-          if (["failed", "expired", "cancelled", "canceled"].includes(data.status))
-            return await move({
-              status: data.status.startsWith("cancel") ? "cancelled" : "failed",
-            });
-          if (Number.isFinite(data.progress) && data.progress !== j.progress)
-            await move({ progress: Math.min(100, Math.max(0, data.progress)) });
-          await delay(this.interval, undefined, { signal });
+        } finally {
+          tracked.stop();
         }
       }
       if (j.status !== "downloading") throw Error("timeout");
@@ -166,6 +170,8 @@ export class Generation {
     } catch (e) {
       if (signal.aborted) return;
       if (j.status === "downloading") await move({ status: "retry" });
+      else if (j.status === "submitting" && e instanceof CompileError)
+        await move({ status: "failed", error: e.message.slice(0, 300) });
       else if (j.status === "submitting" && e instanceof Rejected)
         await move({ status: "failed", http: e.status });
       else await move({ status: "unknown" });

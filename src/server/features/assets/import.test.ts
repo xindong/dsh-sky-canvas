@@ -136,3 +136,12 @@ test("images are classified by their bytes: a mislabelled JPEG is a JPEG, undraw
   expect(damaged.type).toBe("file");
   expect(damaged.name).toBe("broken.png");
 });
+
+test("content responses name the file, including non-ASCII names", () => {
+  const header = assetContent(new Uint8Array([1]), "image/png", undefined, "生成 图").headers.get(
+    "content-disposition",
+  );
+  expect(header).toBe(
+    `inline; filename="__ _.png"; filename*=UTF-8''%E7%94%9F%E6%88%90%20%E5%9B%BE.png`,
+  );
+});

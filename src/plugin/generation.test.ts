@@ -31,7 +31,7 @@ test("DSH registered tool uses session selection and follows through delivery", 
   expect(JSON.stringify(list)).toContain("gpt-image-2.6-flare");
   expect(JSON.stringify(list)).toContain("gpt-image-2.6-sunburst");
   const { id, model, providerId, prompt } = input;
-  const args = { op: "generate", id, model, providerId, prompt, params: { quality: "low" } };
+  const args = { op: "generate", id, model, providerId, prompt, params: {} };
   expect(await tool.execute(args, exec)).toMatchObject({ status: "succeeded", canvasId: "a" });
   expect(await tool.execute({ op: "inspect", id }, exec)).toMatchObject({ status: "succeeded" });
   expect(requests).toHaveLength(1);

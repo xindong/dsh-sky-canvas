@@ -88,6 +88,12 @@ export class WorkbenchCommands {
     if (!entry) throw new Error("请先在 DSH 页面打开当前会话，再调用 open_canvas");
     return { clientId: entry[0], canvasId: entry[1].canvasId };
   }
+  /** The session of the page most recently viewing a canvas. */
+  sessionViewing(canvasId: string) {
+    return [...this.clients.values()]
+      .filter((c) => c.canvasId === canvasId && c.sessionId)
+      .sort((a, b) => Number(b.visible) - Number(a.visible) || b.order - a.order)[0]?.sessionId;
+  }
   open(clientId: string, canvasId: string, signal?: AbortSignal) {
     signal?.throwIfAborted();
     const command = { id: randomUUID(), canvasId };

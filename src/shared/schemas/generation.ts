@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { nano, nanoControls, nativeId, seed } from "./image-models.js";
+import { nano, nativeId, seed } from "./image-models.js";
+import { capability } from "./model-spec.js";
 
 export const protocols = {
   OpenAI: {
@@ -69,41 +70,8 @@ export const connection = z
   })
   .strict();
 export const voices = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
-export const controls: Record<string, Record<string, string[]>> = {
-  OpenAI: {
-    size: ["auto", "1024x1024", "1536x1024", "1024x1536"],
-    quality: ["auto", "low", "medium", "high"],
-  },
-  [nano]: nanoControls,
-  [seed]: { size: ["2K", "1K", "1.5K", "4K"] },
-  Gemini: { aspectRatio: ["1:1", "16:9", "9:16", "3:2", "2:3"] },
-  image: { size: ["2K", "1K", "1.5K"] },
-  video: { duration: ["5", "10", "15"], ratio: ["16:9", "9:16", "1:1"] },
-  audio: { voice: [] },
-};
-export function capability(model: string) {
-  const kind = model.startsWith("eleven_")
-    ? "audio"
-    : model.includes("seedance")
-      ? "video"
-      : "image";
-  const options =
-    controls[
-      model === nano || model === seed
-        ? model
-        : model.startsWith("gpt-")
-          ? "OpenAI"
-          : model.startsWith("gemini-")
-            ? "Gemini"
-            : kind
-    ];
-  return {
-    kind,
-    options,
-    maxImages:
-      kind === "audio" ? 0 : kind === "video" ? 1 : model === nano ? 14 : model === seed ? 10 : 4,
-  } as const;
-}
+export { capability };
+
 const id = z.string().min(1).max(200);
 export const requestSchema = z
   .object({
@@ -119,18 +87,16 @@ export const requestSchema = z
       ),
     prompt: z.string().trim().min(1).max(8000),
     sources: z.array(id).max(14),
-    params: z.record(z.string(), z.string().max(128)),
+    params: z.record(z.string(), z.string().trim().max(64)),
     at: z.object({ x: z.number().min(-1e7).max(1e7), y: z.number().min(-1e7).max(1e7) }).optional(),
   })
   .strict()
   .refine((r) => {
-    const { options, maxImages, kind } = capability(r.model);
+    const { hints, maxImages, kind } = capability(r.model);
     return (
       r.sources.length <= maxImages &&
       (kind !== "audio" || voices.safeParse(r.params.voice).success) &&
-      Object.entries(r.params).every(
-        ([k, v]) => Object.hasOwn(options, k) && (k === "voice" || options[k].includes(v)),
-      )
+      Object.keys(r.params).every((k) => Object.hasOwn(hints, k))
     );
   });
 export type Input = z.infer<typeof requestSchema>;
@@ -150,6 +116,9 @@ export type Job = Input & {
   assetId?: string;
   progress?: number;
   http?: number;
+  /** Vendor parameters the AI wrote for this job. */
+  compiled?: Record<string, unknown>;
+  error?: string;
 };
 export const active = (j: Job) => ["submitting", "running", "downloading"].includes(j.status);
 export const actionSchema = z.object({

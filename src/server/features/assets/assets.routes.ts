@@ -62,7 +62,8 @@ export function createAssetRoutes(database: CanvasDatabase) {
     .get("/assets/:id/content", async (c) => {
       const item = await database.write((tx) => readAsset(tx, c.req.param("id")));
       if (!item) return c.json({ error: "asset_not_found" }, 404);
-      return assetContent(item.bytes, item.row.mime, c.req.header("range"));
+      const name = c.req.query("download")?.slice(0, 200) || item.row.name;
+      return assetContent(item.bytes, item.row.mime, c.req.header("range"), name);
     })
     .post("/canvases/:canvasId/assets/:id", zValidator("json", assetPlaceSchema), async (c) => {
       const result = await database.write(async (tx) => {

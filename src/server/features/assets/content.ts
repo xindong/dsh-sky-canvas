@@ -1,6 +1,24 @@
+import { downloadName } from "../../../shared/schemas/download-name.js";
+
+// Browsers prefer this name over the URL, so saved files are never a bare identifier.
+function disposition(name: string) {
+  const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
+  const encoded = encodeURIComponent(name).replace(
+    /['()*]/g,
+    (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
+  );
+  return `inline; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
 /** Native audio/video seeking requires byte ranges; document sources remain sandboxed. */
-export function assetContent(bytes: Uint8Array, mime: string, range: string | undefined) {
+export function assetContent(
+  bytes: Uint8Array,
+  mime: string,
+  range: string | undefined,
+  name?: string,
+) {
   const headers: Record<string, string> = {
+    ...(name ? { "Content-Disposition": disposition(downloadName(name, mime)) } : {}),
     "Content-Type": mime,
     "X-Content-Type-Options": "nosniff",
     "Cache-Control": "private, no-store",

@@ -66,10 +66,12 @@ export function Select(props: Props) {
       highlight(null);
     };
     window.addEventListener("pointerdown", dismiss, true);
+    window.addEventListener("wheel", dismiss, true);
     window.addEventListener("scroll", dismiss, true);
     window.addEventListener("resize", dismiss);
     return () => {
       window.removeEventListener("pointerdown", dismiss, true);
+      window.removeEventListener("wheel", dismiss, true);
       window.removeEventListener("scroll", dismiss, true);
       window.removeEventListener("resize", dismiss);
       list.hidePopover();
@@ -150,6 +152,7 @@ export function Select(props: Props) {
           id={id}
           role="listbox"
           aria-label={label}
+          onWheel={(event) => event.stopPropagation()}
           className="sky:fixed sky:inset-auto sky:m-0 sky:box-border sky:rounded-lg sky:border sky:border-border sky:bg-surface sky:p-1 sky:shadow-lg sky:overflow-y-auto sky:overscroll-contain sky:text-foreground"
         >
           {tabs && (

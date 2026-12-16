@@ -1,11 +1,13 @@
 import { afterEach, expect } from "bun:test";
 import { randomBytes, randomUUID } from "node:crypto";
+import { createLlmClient } from "@miragari/aigc-router";
 
 import { type Protocol, type Provider, protocols } from "../../../shared/schemas/generation.js";
 import { createDatabase } from "../../db/index.js";
 import { canvases } from "../../db/schema.js";
 import { createApp } from "../../index.js";
 
+import type { Compiler } from "./compile.js";
 import { Providers } from "./providers.js";
 import { Generation } from "./service.js";
 
@@ -16,7 +18,16 @@ export const cleanup: Array<() => void> = [];
 afterEach(() => {
   for (const fn of cleanup.splice(0)) fn();
 });
-export async function setup(protocol: Protocol = "OpenAI") {
+/** A stand-in for the DSH model: records what it was asked and answers with fixed parameters. */
+export function compilerModel(reply: unknown = { status: "ready", input: {} }) {
+  const asked: string[] = [];
+  const llm = createLlmClient("test", async ({ prompt }) => {
+    asked.push(prompt);
+    return JSON.stringify(reply);
+  });
+  return { asked, compiler: async () => llm };
+}
+export async function setup(protocol: Protocol = "OpenAI", compiler?: Compiler) {
   const requests: Request[] = [];
   let response = (req: Request) =>
     Response.json(
@@ -53,6 +64,7 @@ export async function setup(protocol: Protocol = "OpenAI") {
       throw Error("offline");
     },
     10,
+    compiler,
   );
   cleanup.push(() => {
     service.dispose();

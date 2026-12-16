@@ -18,6 +18,7 @@ import {
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
+import { downloadAsset } from "../assets/download.ts";
 import { generateAction } from "../generation/menu.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
 import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
@@ -89,10 +90,7 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
                       run: () => {
                         const assetId = node.assetRefs?.primary?.assetId;
                         if (!assetId) return;
-                        const link = document.createElement("a");
-                        link.href = `/sky-canvas/api/assets/${encodeURIComponent(assetId)}/content`;
-                        link.download = node.name ?? "image";
-                        link.click();
+                        downloadAsset(assetId, node.name ?? undefined);
                       },
                     },
                   ]

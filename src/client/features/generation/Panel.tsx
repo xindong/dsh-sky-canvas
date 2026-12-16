@@ -8,7 +8,7 @@ import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { pop } from "../canvases/motion.ts";
 import { en, read, rpc, settings, useProviders } from "./common.ts";
 import { editable } from "./NodeEditor.tsx";
-import { Options } from "./Options.tsx";
+import { chosen, Options } from "./Options.tsx";
 import { References } from "./References.tsx";
 import { Select } from "./Select.tsx";
 
@@ -37,7 +37,9 @@ export function Panel({
   const [busy, lock] = useState(false);
   const [error, fail] = useState("");
   const props = (board.nodes.get(id)?.props ?? {}) as Record<string, unknown>;
-  const draft = (props.draft ?? {}) as Draft;
+  // The panel owns the text while it is open. Board events arrive later than the keystroke, and a
+  // textarea rewritten in between drops an unfinished pinyin composition.
+  const [draft, setDraft] = useState<Draft>(() => (props.draft ?? {}) as Draft);
   const sources = board.connections
     .list()
     .filter((c) => c.target === id)
@@ -47,9 +49,12 @@ export function Panel({
     providers.data?.flatMap((p) => p.models.map((m) => ({ p, m, id: p.id + "/" + m }))) ?? [];
   const selected = choices.find((x) => x.id === draft.target) ?? choices[0];
   const spec = selected && capability(selected.m);
-  const params = draft.options ?? {};
   const intent = draft.intent ?? "";
   const tooMany = !!spec && sources.length > spec.maxImages;
+  // Videos that start from pictures take their shape.
+  const fixed = spec?.kind === "video" && sources.length > 0 && sources.length < 3;
+  const fields = Object.entries(spec?.hints ?? {}).filter(([k]) => !(fixed && k === "ratio"));
+  const params = chosen(fields, draft.options ?? {});
   const ready = !busy && !!selected && !!intent.trim() && !tooMany;
   useEffect(() => prompt.current?.focus({ preventScroll: true }), []);
 
@@ -57,13 +62,15 @@ export function Panel({
   function change(patch: Draft) {
     const node = board.nodes.get(id);
     if (!node || sending.current || !editable(board, id)) return;
+    const next = { ...draft, ...patch };
+    setDraft(next);
     fail("");
     request.current = crypto.randomUUID();
     board.transaction(
       "Generation draft",
       () =>
         board.nodes.update(id, {
-          props: { ...(node.props as object), draft: { ...draft, ...patch } },
+          props: { ...(node.props as object), draft: next },
         } as never),
       { origin: "ui", recordHistory: false } as never,
     );
@@ -78,9 +85,7 @@ export function Panel({
       providerId: selected.p.id,
       model: selected.m,
       prompt: intent,
-      params: Object.fromEntries(
-        Object.entries(spec.options).map(([k, v]) => [k, params[k] ?? v[0] ?? ""]),
-      ),
+      params,
     });
     if (!result.success) {
       fail(english ? "Check the text, references and options." : "请检查文本、参考图和参数。");
@@ -153,7 +158,8 @@ export function Panel({
               onChange={(target) => change({ target, options: {} })}
             />
             <Options
-              options={spec.options}
+              key={selected.id}
+              options={Object.fromEntries(fields)}
               params={params}
               change={(options) => change({ options })}
             />

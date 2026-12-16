@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { protocols } from "../../../shared/schemas/generation.js";
 import { providers } from "../../db/schema.js";
 import { loadDocument, persistDocument } from "../canvases/documents.js";
-import { cleanup, key, png, setup } from "./fixture.js";
+import { cleanup, compilerModel, key, png, setup } from "./fixture.js";
 import { Generation } from "./service.js";
 
 test("provider verify, edit, remove, no key disclosure or redirection", async () => {
@@ -132,4 +132,38 @@ test("a draft node runs in place and keeps its panel input", async () => {
     x: 900,
     props: { generationId: job.id },
   });
+});
+
+test("a refusal fails once and an uncertain answer is never resubmitted", async () => {
+  for (const [status, expected] of [
+    [429, "failed"],
+    [400, "failed"],
+    [500, "unknown"],
+  ] as const) {
+    const { service, input, requests, respond, wait } = await setup();
+    respond(() => Response.json({ error: { message: "no" } }, { status }));
+    const before = requests.length;
+    const job = await service.start(input);
+    expect((await wait(job.id))?.status).toBe(expected);
+    expect(requests.length - before).toBe(1);
+  }
+});
+
+test("typed wishes are compiled; a failed compile never reaches the vendor", async () => {
+  const good = compilerModel({ status: "ready", input: { prompt: "$PROMPT", size: "1280x720" } });
+  const ok = await setup("OpenAI", good.compiler);
+  const sent = await ok.service.start({ ...ok.input, params: { ratio: "16:9" } });
+  const done = await ok.wait(sent.id);
+  expect(done).toMatchObject({ status: "succeeded", compiled: { size: "1280x720" } });
+  expect(await ok.requests.at(-1)?.json()).toMatchObject({ prompt: "test", size: "1280x720" });
+  // Outside the definition's pixel limits on every repair attempt.
+  const bad = compilerModel({ status: "ready", input: { prompt: "$PROMPT", size: "64x64" } });
+  for (const compiler of [bad.compiler, undefined]) {
+    const run = await setup("OpenAI", compiler);
+    const before = run.requests.length;
+    const job = await run.service.start({ ...run.input, params: { resolution: "4K" } });
+    expect((await run.wait(job.id))?.status).toBe("failed");
+    expect(run.requests.length).toBe(before);
+  }
+  expect(bad.asked.length).toBeGreaterThan(1);
 });

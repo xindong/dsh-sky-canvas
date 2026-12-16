@@ -55,8 +55,11 @@ export function History() {
           </summary>
           <p className="sky:whitespace-pre-wrap">{j.prompt}</p>
           <p className="sky:text-secondary">
-            {j.canvasId} · {Object.values(j.params).join(" · ")} {j.http && "HTTP " + j.http}{" "}
-            {j.remote}
+            {j.canvasId} ·{" "}
+            {Object.values({ ...j.params, ...j.compiled })
+              .map(String)
+              .join(" · ")}{" "}
+            {j.http && "HTTP " + j.http} {j.remote} {j.error}
           </p>
           <div className={row}>
             {active(j) && (
@@ -83,7 +86,7 @@ export function History() {
               <a
                 className="sky:text-primary"
                 href={"/sky-canvas/api/assets/" + encodeURIComponent(j.assetId) + "/content"}
-                download={j.model}
+                download=""
               >
                 {english ? "Download result" : "下载结果"}
               </a>

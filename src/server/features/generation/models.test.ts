@@ -2,12 +2,28 @@ import { expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { capability, requestSchema } from "../../../shared/schemas/generation.js";
 import { jobs, providers } from "../../db/schema.js";
-import { png, setup } from "./fixture.js";
+import { compilerModel, png, setup } from "./fixture.js";
 
 for (const protocol of ["Gemini", "Ark"] as const) {
   test(protocol + " discovers aliases and sends native text and reference requests", async () => {
-    const { service, config, api, respond, input, requests, wait } = await setup(protocol);
     const google = protocol === "Gemini";
+    const settings: Record<string, string> = google
+      ? { imageSize: "4K", aspectRatio: "4:5" }
+      : { size: "4K" };
+    // Required fields are placeholders: only the settings reach the vendor.
+    const answer = compilerModel({
+      status: "ready",
+      input: google
+        ? {
+            contents: [{ parts: [{ text: "$PROMPT" }] }],
+            generationConfig: { responseModalities: ["IMAGE"], imageConfig: settings },
+          }
+        : { prompt: "$PROMPT", ...settings },
+    });
+    const { service, config, api, respond, input, requests, wait } = await setup(
+      protocol,
+      answer.compiler,
+    );
     const model = google ? "gemini-nano-banana-2.1" : "doubao-seedream-5-5-261028";
     const alias = google ? "google/gemini-nano-banana-2.1" : "bytedance-seed/seedream-5-5";
     const mivo = google ? "GEMINI_NANO_BANANA_2_1" : "Seedream_5_5";
@@ -19,9 +35,7 @@ for (const protocol of ["Gemini", "Ark"] as const) {
         models: [model],
       });
     }
-    const params: Record<string, string> = google
-      ? { imageSize: "4K", aspectRatio: "4:5" }
-      : { size: "4K" };
+    const params = { ratio: "4:5", resolution: "4K" };
     let sources: string[] = [];
     for (const edit of [false, true]) {
       respond(() =>
@@ -58,7 +72,7 @@ for (const protocol of ["Gemini", "Ark"] as const) {
       const body = await req.json();
       if (google) {
         expect(req.url).toEndWith("/models/" + model + ":generateContent");
-        expect(body.generationConfig.imageConfig).toEqual(params);
+        expect(body.generationConfig.imageConfig).toEqual(settings);
         expect(body.contents[0].parts).toEqual([
           ...(edit ? [{ inlineData: { mimeType: "image/png", data: png } }] : []),
           { text: "test" },
@@ -70,10 +84,13 @@ for (const protocol of ["Gemini", "Ark"] as const) {
           prompt: "test",
           size: "4K",
           response_format: "b64_json",
+          watermark: false,
           ...(edit ? { image: ["data:image/png;base64," + png] } : {}),
         });
       }
     }
+    expect(answer.asked[0]).toContain("期望画幅比例：4:5");
+    expect(answer.asked[0]).toContain("期望分辨率/清晰度：4K");
     const limit = google ? 14 : 10;
     expect(capability(model).maxImages).toBe(limit);
     expect(

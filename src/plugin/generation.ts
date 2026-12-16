@@ -27,7 +27,7 @@ export function installGeneration(
       name: "sky_generate",
       environment: "independent",
       description:
-        "画布生图、选图改图、视频、语音。先 catalog 查可用连接与参数，空时引导设置→AIGC 供应商。仅用户明确要求时 generate，会向选定供应商发送提示及引用图片并可能收费。每次新请求指定唯一 UUID id，重试保持同 id。自动落回原画布并存素材。未结束立即继续 inspect 同 id 长轮询直到终态，不询问、不重提。unknown 有 remote 用 resume，否则先核实账单。retry 只用 download。cancel 仅停止本地跟踪。",
+        "画布生图、选图改图、视频、语音。画面要求全部写进 prompt，供应商参数由 AI 按官方定义编译。先 catalog 查可用连接，空时引导设置→AIGC 供应商。仅用户明确要求时 generate，会向选定供应商发送提示及引用图片并可能收费。每次新请求指定唯一 UUID id，重试保持同 id。自动落回原画布并存素材。未结束立即继续 inspect 同 id 长轮询直到终态，不询问、不重提。unknown 有 remote 用 resume，否则先核实账单。retry 只用 download。cancel 仅停止本地跟踪。",
       parameters: {
         op: {
           type: "string",
@@ -46,7 +46,8 @@ export function installGeneration(
         params: {
           type: "object",
           additionalProperties: true,
-          description: "catalog 所列参数，值为字符串",
+          description:
+            "可选偏好：ratio、resolution、duration（视频）、voice（语音必填），值为字符串",
         },
       },
       output: jsonOutput,
