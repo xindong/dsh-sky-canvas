@@ -6,6 +6,7 @@ import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { btn, en, field, row, settings, useProviders } from "../generation/common.ts";
 import { chosen, Options } from "../generation/Options.tsx";
 import { Select } from "../generation/Select.tsx";
+import { outputAssetKeys, switchNodeCover } from "../previews/controls/pagination.ts";
 import { stepActions } from "./author.ts";
 import { PlaybookPicker } from "./PlaybookPicker.tsx";
 
@@ -18,10 +19,12 @@ type Draft = {
 export function StepEditor({
   engine,
   node,
+  locked,
   preview,
 }: {
   engine: ReadyBoard;
   node: BoardNode;
+  locked?: boolean;
   preview: () => void;
 }) {
   const { board } = engine;
@@ -40,7 +43,8 @@ export function StepEditor({
   const providers = useProviders();
   const media = node.type === "processing",
     llm = node.type === "llm";
-  const writable = ["idle", "succeeded", "failed", "cancelled"].includes(props.status ?? "idle");
+  const writable =
+    !locked && ["idle", "succeeded", "failed", "cancelled"].includes(props.status ?? "idle");
   const choices =
     providers.data?.flatMap((p) =>
       p.models.map((m) => ({ id: p.id + "/" + m, name: p.name + " · " + modelLabel(m), model: m })),
@@ -48,7 +52,7 @@ export function StepEditor({
   const selected = choices.find((c) => c.id === draft.target);
   const hints = selected ? capability(selected.model).hints : {};
   const refs = node.assetRefs ?? {};
-  const outputs = Object.keys(refs).filter((k) => k.startsWith("output:"));
+  const outputs = outputAssetKeys(refs);
   const playbookIds = cleanPlaybookIds(media ? draft.playbookIds : props.playbookIds);
   const change = (patch: Record<string, JsonValue>) => {
     const current = board.nodes.get(id);
@@ -154,15 +158,7 @@ export function StepEditor({
               value={outputs.find((k) => refs[k].assetId === refs.primary?.assetId) ?? outputs[0]}
               choices={outputs}
               names={outputs.map((_, i) => (english ? "Result " : "结果 ") + (i + 1))}
-              onChange={(k) =>
-                board.nodes.update(id, {
-                  assetRefs: {
-                    ...refs,
-                    primary: refs[k],
-                    preview: { assetId: refs[k].assetId, variant: "preview" },
-                  },
-                })
-              }
+              onChange={(k) => switchNodeCover(board, id, outputs.indexOf(k))}
             />
           )}
         </>
@@ -175,7 +171,13 @@ export function StepEditor({
         )}
         {frame &&
           stepActions(engine, frame, id).map((a) => (
-            <button type="button" className={btn} key={a.label} onClick={a.run}>
+            <button
+              type="button"
+              className={btn}
+              key={a.label}
+              disabled={!writable}
+              onClick={a.run}
+            >
               + {a.label}
             </button>
           ))}

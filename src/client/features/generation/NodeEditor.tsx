@@ -28,9 +28,11 @@ const hasResultMedia = (board: PixiBoard, id: string) => {
 /** The input panel follows the one selected draft, failed, or explicitly edited generation node. */
 export function NodeEditor({
   engine,
+  busyNodes,
   previewStep,
 }: {
   engine: ReadyBoard;
+  busyNodes?: ReadonlySet<string>;
   previewStep: (id: string) => void;
 }) {
   const { board, host } = engine;
@@ -50,7 +52,7 @@ export function NodeEditor({
     };
   }, [board]);
   const [id, ...rest] = board.selection.get();
-  if (!id || rest.length || !editable(board, id)) return null;
+  if (!id || rest.length || busyNodes?.has(id) || !editable(board, id)) return null;
   if (hasResultMedia(board, id) && editingId !== id) return null;
   return (
     <NodeOverlay key={id} board={board} host={host} id={id}>

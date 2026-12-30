@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Download, SlidersHorizontal } from "lucide-react";
+import { Download, SlidersHorizontal } from "lucide-react";
 import { motion } from "motion/react";
 import type { PixiBoard } from "pixiboardjs";
 import { useEffect, useLayoutEffect, useReducer, useRef, useSyncExternalStore } from "react";
@@ -19,19 +19,22 @@ import {
   type PlaybackService,
   primaryAsset,
 } from "./media-utils.ts";
+import { Pager } from "./Pager.tsx";
 import { PlaybackActions } from "./PlaybackActions.tsx";
-import { pagePosition, setNodePage } from "./pagination.ts";
+import { outputCoverPosition, pagePosition, setNodePage, switchNodeCover } from "./pagination.ts";
 
 export function MediaActions({
   board,
   playback,
   host,
   service,
+  isBusy,
 }: {
   board: PixiBoard;
   playback: InlinePlayback;
   host: HTMLElement;
   service: PlaybackService;
+  isBusy?: (nodeId: string) => boolean;
 }) {
   const t = useT();
   const english = en();
@@ -41,8 +44,7 @@ export function MediaActions({
   const editingId = useGenerationEdit((s) => s.editingId);
   const selected = board.selection.get();
   const node = selected.length === 1 ? mediaNode(board, selected[0]) : undefined;
-  const place = () => placeAbove(ref.current, board, node, host);
-  useLayoutEffect(place);
+  useLayoutEffect(() => placeAbove(ref.current, board, node, host));
   useEffect(() => {
     const update = () => {
       const ids = board.selection.get();
@@ -70,13 +72,16 @@ export function MediaActions({
   }, [board, playback, host]);
   const kind = node ? effectiveMediaKind(node) : undefined;
   const status = String(node?.props.status ?? "");
-  const busy = node?.type === "processing" && ["running", "submitting"].includes(status);
+  const busy =
+    Boolean(node && isBusy?.(node.id)) ||
+    (node?.type === "processing" && ["running", "submitting"].includes(status));
   const canModify = Boolean(
     node && node.type === "processing" && !node.parentId && kind && status !== "retry",
   );
   if (!node || (!kind && !canModify)) return null;
   const assetId = primaryAsset(node),
     info = assetId ? service.knownInfo(assetId) : undefined;
+  const cover = outputCoverPosition(node);
   const { page, count } = pagePosition(
     node.props.page,
     isPagedNode(node) ? (node.props.pageCount ?? info?.pageCount) : 1,
@@ -136,35 +141,26 @@ export function MediaActions({
           {t("media.download")}
         </button>
       )}
+      {cover.total > 1 && !busy && (
+        <Pager
+          cover
+          label={english ? "Switch primary result" : "切换主结果"}
+          prev={english ? "Previous result" : "上一张结果"}
+          next={english ? "Next result" : "下一张结果"}
+          page={cover.index + 1}
+          count={cover.total}
+          onStep={(nextPage) => switchNodeCover(board, node.id, nextPage - 1)}
+        />
+      )}
       {count > 1 && (
-        <fieldset
-          aria-label={t("media.pages")}
-          className="sky:flex sky:items-center sky:gap-px sky:pl-[2px] sky:ml-[2px] sky:border-0 sky:border-l sky:border-solid sky:border-border sky:m-0 sky:py-0 sky:pr-0"
-        >
-          <button
-            type="button"
-            className={actionButton}
-            title={t("pb.prev")}
-            aria-label={t("pb.prev")}
-            disabled={page <= 1}
-            onClick={() => setNodePage(board, node.id, page - 1, count)}
-          >
-            <ChevronLeft size={14} />
-          </button>
-          <span className="sky:min-w-10 sky:text-center sky:text-secondary sky:text-xs sky:tabular-nums sky:whitespace-nowrap">
-            {page} / {count}
-          </span>
-          <button
-            type="button"
-            className={actionButton}
-            title={t("pb.next")}
-            aria-label={t("pb.next")}
-            disabled={page >= count}
-            onClick={() => setNodePage(board, node.id, page + 1, count)}
-          >
-            <ChevronRight size={14} />
-          </button>
-        </fieldset>
+        <Pager
+          label={t("media.pages")}
+          prev={t("pb.prev")}
+          next={t("pb.next")}
+          page={page}
+          count={count}
+          onStep={(nextPage) => setNodePage(board, node.id, nextPage, count)}
+        />
       )}
       {playable && (
         <PlaybackActions

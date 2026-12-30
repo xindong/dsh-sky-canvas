@@ -58,7 +58,19 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
   let provider = false;
   window.fetch = async (input, options) => {
     const path = typeof input === "string" ? input : "";
-    if (path.endsWith("/workflows/confirm")) confirms++;
+    if (path.endsWith("/workflows/confirm")) {
+      const ticketId = JSON.parse(options?.body ?? "{}").id;
+      const matched = previews.find((p) => p.id === ticketId);
+      assert(
+        matched &&
+          safeCompiler(matched) &&
+          matched.steps
+            .filter((s) => s.state === "pending")
+            .every((s) => s.type === "llm" || s.generation?.providerId === providerId),
+        "Refusing to confirm non-fixture provider in workflow page check",
+      );
+      confirms++;
+    }
     const response = await originalFetch(input, options);
     if (path.endsWith("/workflows/preview")) {
       const value = await response.clone().json();
@@ -112,7 +124,7 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       solid("upstream", "processing", 70, 100, draft("fixture upstream"), "frame"),
       solid("target", "processing", 228, 100, draft("fixture target"), "frame"),
       solid("other", "processing", 70, 220, draft("fixture unrelated"), "frame"),
-      solid("root", "processing", 70, 360, draft("fixture root")),
+      solid("root", "processing", 70, 360, draft("fixture root multi-2")),
       solid("fresh", "processing", 228, 360, {
         status: "idle",
         draft: { intent: "fixture default only" },
@@ -195,10 +207,10 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
           : /仅运行此节点|Run This Step/;
       const run = await waitFor(
         () =>
-          [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
-            pattern.test(el.textContent),
+          [...document.querySelectorAll('[role="menuitem"]')].find(
+            (el) => pattern.test(el.textContent) && !el.disabled,
           ),
-        "Workflow step context action missing",
+        "Workflow step context action missing or disabled",
       );
       if (mode === "editor") {
         document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
@@ -212,10 +224,22 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     const section = () =>
       document.querySelector('[aria-label="单节点执行"], [aria-label="Step run"]');
     const count = (list, status) => list.filter((s) => s.state === status).length;
+    const settled = async (id) =>
+      waitFor(async () => {
+        if (!accepted.has(id)) return;
+        const run = await request(`/workflows/${id}`);
+        if (run.status === "running") return;
+        assert(run.status === "succeeded", JSON.stringify(run.steps.map((s) => [s.id, s.state])));
+        return run;
+      }, "Run did not settle");
     await menu(275, 140);
     await waitFor(
-      () => previews.length === 1 && button(/^(确认执行|Confirm and run)$/),
-      "Node preview missing",
+      () => previews.length === 1 && accepted.has(previews[0].id),
+      "1-click single-node run did not auto-confirm",
+    );
+    assert(
+      !button(/^(确认执行|Confirm and run)$/),
+      "Single-node run should not require manual confirm click",
     );
     const first = previews[0];
     assert(first.nodeId === "target" && first.frameId === "frame", "Wrong target preview");
@@ -228,20 +252,11 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
         count(first.steps, "pending") === 2,
       "First preview must include the missing upstream only",
     );
-    assert((await calls()) === initialCalls, "Preview reached mock provider");
-    const confirm = await click(/^(确认执行|Confirm and run)$/);
-    confirm.click();
-    const settled = async (id) =>
-      waitFor(async () => {
-        if (!accepted.has(id)) return;
-        const run = await request(`/workflows/${id}`);
-        if (run.status === "running") return;
-        assert(run.status === "succeeded", JSON.stringify(run.steps.map((s) => [s.id, s.state])));
-        return run;
-      }, "Run did not settle");
     const completed = await settled(first.id);
     await waitFor(
-      () => /已完成|succeeded/.test(section()?.textContent ?? ""),
+      () =>
+        !document.querySelector("[data-run-progress]") &&
+        /· (已完成|succeeded)/.test(section()?.textContent ?? ""),
       "Run state was not shown",
     );
     assert(confirms === 1 && (await calls()) === initialCalls + 2, "Duplicate submission");
@@ -255,8 +270,8 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     await write(updated);
     await menu(275, 140);
     await waitFor(
-      () => previews.length === 2 && button(/^(确认执行|Confirm and run)$/),
-      "Second preview missing",
+      () => previews.length === 2 && accepted.has(previews[1].id),
+      "Second 1-click single-node run did not auto-confirm",
     );
     const next = previews[1];
     assert(
@@ -267,11 +282,10 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
         next.steps[1].generation?.providerId === providerId,
       "Second preview must reuse the original upstream asset",
     );
-    await click(/^(确认执行|Confirm and run)$/);
     await settled(next.id);
     assert((await calls()) === initialCalls + 3, "Upstream was submitted again");
     checks.push(
-      "frame node context menu, confirmation, exact once, existing result reuse, unrelated node skipped",
+      "frame node 1-click execution, exact once, existing result reuse, unrelated node skipped",
     );
 
     await menu(110, 140, "downstream");
@@ -279,7 +293,23 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       () => previews.length === 3 && button(/^(确认执行|Confirm and run)$/),
       "Downstream preview missing",
     );
-    const downstream = previews[2];
+    assert((await calls()) === initialCalls + 3, "Downstream preview reached mock provider");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await waitFor(
+      () => !button(/^(确认执行|Confirm and run)$/),
+      "Escape did not close downstream preview",
+    );
+    assert(
+      confirms === 2 && (await calls()) === initialCalls + 3,
+      "Escape unexpectedly confirmed downstream preview",
+    );
+
+    await menu(110, 140, "downstream");
+    await waitFor(
+      () => previews.length === 4 && button(/^(确认执行|Confirm and run)$/),
+      "Re-opened downstream preview missing",
+    );
+    const downstream = previews[3];
     assert(
       downstream.nodeId === "upstream" &&
         downstream.mode === "downstream" &&
@@ -287,21 +317,77 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
         count(downstream.steps, "pending") === 2,
       "Downstream preview must schedule anchor and reachable target",
     );
-    await click(/^(确认执行|Confirm and run)$/);
+    const confirm = await click(/^(确认执行|Confirm and run)$/);
+    confirm.click();
+    await waitFor(
+      () => document.querySelector("[data-run-progress]") && button(/^(取消执行|Cancel)$/),
+      "Active run progress bar or Cancel button missing during execution",
+    );
+    openContext(275, 140);
+    await waitFor(() => {
+      const item = [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+        /仅运行此节点|Run This Step/.test(el.textContent),
+      );
+      return item?.disabled === true;
+    }, "Running step context action was not disabled while frame busy");
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await waitFor(
+      () => !document.querySelector('[role="menu"]'),
+      "Escape did not close context menu",
+    );
     await settled(downstream.id);
-    assert((await calls()) === initialCalls + 5, "Downstream steps did not execute once");
+    assert(
+      confirms === 3 && (await calls()) === initialCalls + 5,
+      "Downstream steps did not execute once",
+    );
     assert(
       (await read()).nodes.find((n) => n.id === "other")?.props.status === "idle",
       "Unrelated node ran during downstream execution",
     );
-    checks.push("downstream context menu re-runs reachable descendants only");
+
+    const frameHead = toClient(90, 32);
+    board().dispatchEvent(
+      new PointerEvent("pointerdown", {
+        bubbles: true,
+        button: 0,
+        buttons: 1,
+        pointerId: 1,
+        ...frameHead,
+      }),
+    );
+    board().dispatchEvent(
+      new PointerEvent("pointerup", {
+        bubbles: true,
+        button: 0,
+        buttons: 0,
+        pointerId: 1,
+        ...frameHead,
+      }),
+    );
+    await click(/^(预览执行|Preview)$/);
+    await waitFor(
+      () => previews.length === 5 && button(/^(确认执行|Confirm and run)$/),
+      "Whole-frame preview missing",
+    );
+    assert(
+      previews[4].frameId === "frame" && !previews[4].nodeId,
+      "Whole-frame preview scope mismatch",
+    );
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await waitFor(
+      () => !button(/^(确认执行|Confirm and run)$/) && button(/^(预览执行|Preview)$/),
+      "Escape did not close whole-frame preview while keeping frame selected",
+    );
+    checks.push(
+      "downstream and whole-frame previews, Escape dismiss, live progress/stop, and busy disable feedback",
+    );
 
     await menu(110, 398, "editor");
     await waitFor(
-      () => previews.length === 4 && button(/^(确认执行|Confirm and run)$/),
-      "Root preview missing",
+      () => previews.length === 6 && accepted.has(previews[5].id),
+      "Root 1-click run did not auto-confirm",
     );
-    const root = previews[3];
+    const root = previews[5];
     assert(
       root.nodeId === "root" &&
         !root.frameId &&
@@ -310,7 +396,6 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
         root.steps[0].generation?.providerId === providerId,
       "Invalid free-canvas scope",
     );
-    await click(/^(确认执行|Confirm and run)$/);
     await settled(root.id);
     const history = await request(`/workflows/history/${fixture}`);
     assert(
@@ -322,40 +407,63 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       () =>
         document.querySelector('.media-label[data-node-id="root"]')?.textContent?.includes("IMG") &&
         document.querySelector("[data-selection-actions] [data-edit-generation]") &&
+        document.querySelector("[data-cover-pager]")?.textContent?.includes("1 / 2") &&
         button(/^(下载|Download)$/),
-      "Completed free-canvas processing node did not render media label or actions",
+      "Completed multi-output processing node did not render media label, cover pager, or actions",
     );
+    const rootDocBefore = await read();
+    const rootBefore = rootDocBefore.nodes.find((n) => n.id === "root");
+    const out0 = rootBefore?.assetRefs?.["output:0"]?.assetId;
+    const out1 = rootBefore?.assetRefs?.["output:1"]?.assetId;
+    assert(
+      out0 && out1 && out0 !== out1 && rootBefore.assetRefs?.primary?.assetId === out0,
+      "Multi-output generation node did not persist distinct output:0 and output:1 refs",
+    );
+    await click(/^(下一张结果|Next result)$/);
+    await waitFor(
+      () => document.querySelector("[data-cover-pager]")?.textContent?.includes("2 / 2"),
+      "Cover pager did not advance to 2 / 2",
+    );
+    await waitFor(async () => {
+      const rootAfter = (await read()).nodes.find((n) => n.id === "root");
+      return rootAfter?.assetRefs?.primary?.assetId === out1 && rootAfter?.props?.coverIndex === 1;
+    }, "Cover pager did not persist updated primary asset and coverIndex");
     assert(
       !document.querySelector("[data-generation-editor]"),
       "Completed processing node should stay in media view until Edit is clicked",
     );
     document.querySelector("[data-selection-actions] [data-edit-generation]").click();
     await waitFor(
-      () => document.querySelector("[data-generation-editor] textarea")?.value === "fixture root",
+      () =>
+        document.querySelector("[data-generation-editor] textarea")?.value ===
+        "fixture root multi-2",
       "Clicking Edit on completed processing node did not reopen generation editor",
     );
     document.querySelector("[data-selection-actions] [data-edit-generation]").click();
-    checks.push("free-canvas editor, media display/actions, re-edit toggle, and run history");
+    checks.push(
+      "free-canvas 1-click editor, multi-output < 1 / N > cover paging, re-edit toggle, and run history",
+    );
 
     await menu(294, 398, "only");
     await waitFor(
-      () => previews.length === 5 && button(/^(确认执行|Confirm and run)$/),
-      "Default-model single-node preview missing",
+      () => previews.length === 7 && accepted.has(previews[6].id),
+      "Default-model 1-click single-node run did not auto-confirm",
     );
     assert(
-      previews[4].nodeId === "fresh" &&
-        previews[4].steps.length === 1 &&
-        previews[4].steps[0].generation?.providerId === providerId,
+      previews[6].nodeId === "fresh" &&
+        previews[6].steps.length === 1 &&
+        previews[6].steps[0].generation?.providerId === providerId,
       "Default-model single-node menu run did not populate draft.target",
     );
-    await click(/^(返回|Back)$/);
+    await settled(previews[6].id);
+    assert((await calls()) === initialCalls + 7, "Default-model single-node run did not settle");
 
     await menu(294, 398, "downstream");
     await waitFor(
-      () => previews.length === 6 && button(/^(确认执行|Confirm and run)$/),
+      () => previews.length === 8 && button(/^(确认执行|Confirm and run)$/),
       "Default-model downstream preview missing",
     );
-    const freshDown = previews[5];
+    const freshDown = previews[7];
     assert(
       freshDown.nodeId === "fresh" &&
         freshDown.mode === "downstream" &&
@@ -365,8 +473,8 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     );
     await click(/^(确认执行|Confirm and run)$/);
     await settled(freshDown.id);
-    assert((await calls()) === initialCalls + 8, "Default-model downstream chain did not run once");
-    checks.push("default-model context menu runs work for both single-node and downstream");
+    assert((await calls()) === initialCalls + 9, "Default-model downstream chain did not run once");
+    checks.push("default-model context menu runs work for both 1-click single-node and downstream");
 
     board().dispatchEvent(new MouseEvent("dblclick", { bubbles: true, ...toClient(310, 270) }));
     const quickItems = await waitFor(() => {

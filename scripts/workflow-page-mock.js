@@ -44,8 +44,13 @@ const server = Bun.serve({
       );
     if (req.method === "POST" && /^\/images\/(generations|edits)$/.test(path)) {
       calls++;
-      await Bun.sleep(500);
-      return Response.json({ data: [{ b64_json: png() }] });
+      const body = await req.json().catch(() => ({}));
+      const prompt = String(body?.prompt ?? "");
+      await Bun.sleep(prompt.includes("slow-hold") ? 1800 : 450);
+      const count = prompt.includes("multi-2") ? 2 : 1;
+      return Response.json({
+        data: Array.from({ length: count }, () => ({ b64_json: png() })),
+      });
     }
     if (req.method === "POST" && path === "/chat/completions") {
       llmCalls++;

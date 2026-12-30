@@ -15,6 +15,7 @@ import { installReducedMotion, useSettings, useSettingsSync } from "../settings/
 import { FlowPanel, type StepPreview } from "../workflows/FlowPanel.tsx";
 import { Library as FlowLibrary } from "../workflows/Library.tsx";
 import { placeInFrame } from "../workflows/placement.ts";
+import { isNodeFlowBusy, useActiveRuns } from "../workflows/useActiveRuns.ts";
 import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
 import { CanvasMenu } from "./CanvasMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -43,6 +44,7 @@ export function CanvasWorkspace() {
   const jump = useAssetJump(engine, selectedId, select);
   const items = canvases.data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? items[0];
+  const flowState = useActiveRuns(current?.id, engine);
   const previewStep = (nodeId: string, mode: "only" | "downstream" = "only") => {
     if (!engine || !current || engine.host.dataset.canvasId !== current.id) return;
     ensureStepDrafts(engine.board, nodeId, mode, providers.data);
@@ -120,12 +122,19 @@ export function CanvasWorkspace() {
           </nav>
         </div>
         <ViewportActions engine={engine} toolbar={toolbar} button={button} />
-        <ContextMenu engine={engine} previewStep={previewStep} />
+        <ContextMenu
+          engine={engine}
+          busy={{ frames: flowState.busyFrames, nodes: flowState.busyNodes }}
+          previewStep={previewStep}
+        />
         {engine && (
           <NoteActions
             board={engine.board}
             host={engine.host}
-            edit={(id) => engine.editor.open(id)}
+            edit={(id) =>
+              !isNodeFlowBusy(engine.board, id, flowState.busyFrames, flowState.busyNodes) &&
+              engine.editor.open(id)
+            }
           />
         )}
         {engine && (
@@ -134,6 +143,9 @@ export function CanvasWorkspace() {
             host={engine.host}
             playback={engine.playback}
             service={engine.service}
+            isBusy={(id) =>
+              isNodeFlowBusy(engine.board, id, flowState.busyFrames, flowState.busyNodes)
+            }
           />
         )}
         <AssetPanel
@@ -143,7 +155,9 @@ export function CanvasWorkspace() {
           onJump={jump}
         />
         <PlaybookPanel />
-        {engine && current && <NodeEditor engine={engine} previewStep={previewStep} />}
+        {engine && current && (
+          <NodeEditor engine={engine} busyNodes={flowState.busyNodes} previewStep={previewStep} />
+        )}
         {engine && current && engine.host.dataset.canvasId === current.id && (
           <FlowPanel
             key={`flow:${current.id}`}
@@ -151,6 +165,7 @@ export function CanvasWorkspace() {
             canvasId={current.id}
             stepPreview={stepPreview}
             previewStep={previewStep}
+            flowState={flowState}
             consumePreview={(trigger) =>
               setStepPreview((value) => (value === trigger ? undefined : value))
             }

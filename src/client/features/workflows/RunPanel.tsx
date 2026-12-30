@@ -1,23 +1,19 @@
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
-import type { Plan, Run } from "../../../shared/schemas/workflow.ts";
+import type { Plan } from "../../../shared/schemas/workflow.ts";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { btn, en } from "../generation/common.ts";
-import { request, WorkflowRequestError } from "./api.ts";
 import type { StepPreview } from "./FlowPanel.tsx";
 import { FrameActions } from "./FrameActions.tsx";
 import { panel } from "./Library.tsx";
+import { executeRunAction, type RunActionKind } from "./run-actions.ts";
+import {
+  type ActiveRunsState,
+  isNodeFlowBusy,
+  matchScopeRun,
+  workflowStateNames as names,
+  runProgress,
+} from "./useActiveRuns.ts";
 
-const names: Record<string, string> = {
-  pending: "待执行",
-  input: "输入",
-  cached: "复用",
-  succeeded: "已完成",
-  running: "执行中",
-  cancelled: "已取消",
-  unknown: "结果待核实",
-  failed: "失败",
-  blocked: "依赖未完成",
-};
 export function RunPanel({
   engine,
   canvasId,
@@ -25,6 +21,7 @@ export function RunPanel({
   nodeId,
   trigger,
   consumePreview,
+  flowState,
   children,
 }: {
   engine: ReadyBoard;
@@ -33,92 +30,77 @@ export function RunPanel({
   nodeId?: string;
   trigger?: StepPreview;
   consumePreview?: (trigger: StepPreview) => void;
+  flowState: ActiveRunsState;
   children?: ReactNode;
 }) {
   const pending = useRef(false);
   const lastTrigger = useRef<StepPreview>(undefined);
   const [plan, preview] = useState<Plan>();
-  const [run, update] = useState<Run>();
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const english = en();
-  const [offline, setOffline] = useState(false);
-  const runId = run?.id;
+  const run = matchScopeRun(flowState.runs, frameId, nodeId);
   const active = run?.status === "running";
+  const locked = isNodeFlowBusy(
+    engine.board,
+    frameId ?? nodeId,
+    flowState.busyFrames,
+    flowState.busyNodes,
+  );
+
   useEffect(() => {
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout>;
-    async function read() {
-      try {
-        const found = runId
-          ? await request<Run>(runId)
-          : (await request<Run[]>(`history/${encodeURIComponent(canvasId)}`)).find(
-              (r) => r.nodeId === nodeId && (!!nodeId || r.frameId === frameId),
-            );
-        if (stopped) return;
-        setOffline(false);
-        if (found) update(found);
-        if (found?.status === "running") timer = setTimeout(read, 1000);
-      } catch {
-        if (!stopped) {
-          setOffline(true);
-          timer = setTimeout(read, 3000);
-        }
-      }
-    }
-    void read();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
+    if (!plan) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || pending.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      preview(undefined);
     };
-  }, [canvasId, frameId, nodeId, runId]);
-  async function action(
-    kind: "preview" | "confirm" | "cancel",
-    rerun = false,
-    mode: "only" | "downstream" = "only",
-  ) {
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [plan]);
+
+  async function action(kind: RunActionKind, rerun = false, mode: "only" | "downstream" = "only") {
     if (pending.current) return;
     pending.current = true;
     lock(true);
-    fail("");
     try {
-      if (kind === "preview") {
-        await engine.save();
-        preview(
-          await request<Plan>(
-            kind,
-            nodeId ? { canvasId, nodeId, mode } : { canvasId, frameId, rerun },
-          ),
-        );
-      } else if (kind === "confirm" && plan) {
-        await engine.save();
-        update(await request<Run>(kind, { id: plan.id, signature: plan.signature, confirm: true }));
-        preview(undefined);
-      } else if (kind === "cancel" && run) update(await request<Run>(kind, { id: run.id }));
-    } catch (e) {
-      const retry = kind === "confirm" && !(e instanceof WorkflowRequestError);
-      if (!retry) preview(undefined);
-      const text = retry
-        ? ["Confirm again to check this run", "再次确认可查询本次执行"]
-        : ["Check inputs and preview again", "请检查节点和模型后重新预览"];
-      fail(`${text[english ? 0 : 1]} (${e instanceof Error ? e.message : "error"})`);
+      await executeRunAction({
+        kind,
+        rerun,
+        mode,
+        english,
+        engine,
+        canvasId,
+        frameId,
+        nodeId,
+        plan,
+        run,
+        flowState,
+        setPlan: preview,
+        setError: fail,
+      });
     } finally {
       pending.current = false;
       lock(false);
     }
   }
-  const startPreview = useEffectEvent((next: StepPreview) => {
+
+  const startTrigger = useEffectEvent((next: StepPreview) => {
     consumePreview?.(next);
-    void action("preview", false, next.mode ?? "only");
+    const mode = next.mode ?? "only";
+    void action(mode === "downstream" ? "preview" : "runOnly", false, mode);
   });
   useEffect(() => {
     if (trigger && trigger !== lastTrigger.current) {
       lastTrigger.current = trigger;
-      startPreview(trigger);
+      startTrigger(trigger);
     }
   }, [trigger]);
+
   if (nodeId && !children && !plan && !run && !busy && !error) return null;
   const shown = plan ?? run;
+  const progress = run ? runProgress(run) : undefined;
   const down = (shown?.mode ?? trigger?.mode) === "downstream";
   const labels = nodeId
     ? down
@@ -126,10 +108,29 @@ export function RunPanel({
       : ["Step run", "单节点执行"]
     : ["Workflow", "创作流"];
   const title = labels[english ? 0 : 1];
+  const actionBtn = (label: [string, string], onClick: () => void, disabled = busy) => (
+    <button type="button" className={btn} disabled={disabled} onClick={onClick}>
+      {label[english ? 0 : 1]}
+    </button>
+  );
   return (
     <section className={panel} aria-label={nodeId ? title : undefined}>
       {(shown || frameId || error) && <strong>{title}</strong>}
       {run && !plan && <span> · {english ? run.status : names[run.status]}</span>}
+      {active && !plan && progress && (
+        <div data-run-progress className="sky:my-2">
+          <div className="sky:flex sky:justify-between sky:text-muted-foreground">
+            <span>{english ? "Running…" : "创作流执行中…"}</span>
+            <span>{`${progress.completed}/${progress.total}`}</span>
+          </div>
+          <div className="sky:mt-1 sky:h-1.5 sky:w-full sky:overflow-hidden sky:rounded-full sky:bg-muted">
+            <div
+              className="sky:h-full sky:bg-primary sky:transition-all"
+              style={{ width: `${Math.max(8, progress.percent)}%` }}
+            />
+          </div>
+        </div>
+      )}
       {run?.status === "unknown" && !plan && (
         <p>
           {english
@@ -139,11 +140,9 @@ export function RunPanel({
       )}
       {!active &&
         !plan &&
-        (frameId ? (
-          <FrameActions engine={engine} canvasId={canvasId} frameId={frameId} />
-        ) : (
-          children
-        ))}
+        (frameId
+          ? !locked && <FrameActions engine={engine} canvasId={canvasId} frameId={frameId} />
+          : children)}
       {shown?.steps.map((s) => (
         <div key={s.id} className="sky:my-2 sky:break-words">
           {s.generation?.model ?? (s.type === "llm" ? shown.model?.model : s.type)} ·{" "}
@@ -159,37 +158,27 @@ export function RunPanel({
           {plan.steps.filter((s) => s.state === "pending").length}
         </p>
       )}
-      {offline && <p role="alert">{english ? "Retrying status…" : "正在重试读取状态…"}</p>}
+      {flowState.offline && (
+        <p role="alert">{english ? "Retrying status…" : "正在重试读取状态…"}</p>
+      )}
       {error && <p role="alert">{error}</p>}
       <div className="sky:mt-3 sky:flex sky:flex-wrap sky:gap-2">
         {active ? (
-          <button type="button" className={btn} disabled={busy} onClick={() => action("cancel")}>
-            {english ? "Cancel" : "取消执行"}
-          </button>
+          actionBtn(["Cancel", "取消执行"], () => action("cancel"))
         ) : plan ? (
           <>
-            <button type="button" className={btn} disabled={busy} onClick={() => action("confirm")}>
-              {english ? "Confirm and run" : "确认执行"}
-            </button>
-            <button type="button" className={btn} onClick={() => preview(undefined)}>
-              {english ? "Back" : "返回"}
-            </button>
+            {actionBtn(["Confirm and run", "确认执行"], () => action("confirm"))}
+            {actionBtn(["Back", "返回"], () => preview(undefined))}
           </>
         ) : frameId ? (
           <>
-            <button type="button" className={btn} disabled={busy} onClick={() => action("preview")}>
-              {english ? "Preview" : "预览执行"}
-            </button>
-            {run && (
-              <button
-                type="button"
-                className={btn}
-                disabled={busy}
-                onClick={() => action("preview", true)}
-              >
-                {english ? "Preview full rerun" : "预览全部重跑"}
-              </button>
-            )}
+            {actionBtn(["Preview", "预览执行"], () => action("preview"), busy || locked)}
+            {run &&
+              actionBtn(
+                ["Preview full rerun", "预览全部重跑"],
+                () => action("preview", true),
+                busy || locked,
+              )}
           </>
         ) : null}
       </div>
