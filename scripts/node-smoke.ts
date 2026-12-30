@@ -72,6 +72,31 @@ try {
     (await callCanvasAgent(database, value.item.id, "canvas.write", { type: "tidy" })).ok,
     true,
   );
+  const { authorFlow } = await load("server/features/workflows/author.js");
+  const { inspectFlows } = await load("server/features/workflows/inspect.js");
+  const flow = (args: object) =>
+    authorFlow(database, value.item.id, { type: "flow", ...args }, AbortSignal.timeout(5000));
+  const graph = await flow({
+    op: "create",
+    name: "Node frame",
+    steps: [
+      { ref: "note", kind: "text", text: "Bird" },
+      { ref: "writer", kind: "llm", prompt: "Describe", from: ["note"] },
+    ],
+  });
+  const template = await flow({ op: "save", frameId: graph.frameId });
+  assert.equal(
+    (await inspectFlows(database, { type: "flows", id: template.id })).item.graph.edges.length,
+    1,
+  );
+  const copy = await flow({ op: "deploy", flowId: template.id });
+  assert.notEqual(copy.frameId, graph.frameId);
+  assert.equal(
+    (await callCanvasAgent(database, value.item.id, "canvas.read", { type: "map" })).data.flows
+      .length,
+    2,
+  );
+  console.log("Node workflow draft, template and inspection passed");
   const { PlaybookStore } = await load("server/features/playbooks/store.js");
   const store = new PlaybookStore(database);
   const saved = await store.edit({ op: "create", name: "Node playbook", body: "Node steps" });

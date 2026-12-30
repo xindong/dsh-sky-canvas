@@ -42,3 +42,29 @@ Agent 可以在普通对话或指定画布中生成图片、视频和配音。�
 现有 DSH 记录和外部显式指定的节点 ID 保持可读写；本轮未对持久化旧 ID 做全库改号。临时命令、页面租约和导出临时文件继续使用 UUID，与业务语义 ID 分开。官方精选保持稳定 pb_c_* ID。润色 ID 生成/校验函数已提供，润色业务尚未迁移。
 
 ID 阶段验收：build 06519173bcad；51 tests / 0 fail / 305 expect。真实 Node smoke、192 文件包清单通过；受管页面的 7 项工作台回归通过，并额外检查真实页面生成的 CVS/TXT/IMG/AIMG ID。页面测试自己的画布和素材已清理，无模型消息或付费调用。
+
+## 创作流
+
+`inspect_canvas` 的 `map` 返回框和内部依赖，`nodes` 返回归属、成员和数据边。`type="flows"` 浏览已存模板，可按 `query` 搜索或按 `id` 看结构。
+
+用 `draw_canvas` 创建未执行的草稿。以下示例在当前会话所显示的画布上建立一张便签和一步推理。
+
+```json
+{
+  "type": "flow",
+  "op": "create",
+  "name": "分镜描述",
+  "steps": [
+    { "ref": "idea", "kind": "text", "text": "雨后的海边" },
+    { "ref": "writer", "kind": "llm", "prompt": "写一段镜头说明", "from": ["idea"] }
+  ]
+}
+```
+
+- `edit` 带 `frameId`，使用 `addSteps`、`updateSteps`、`removeNodeIds`、`addConnections`、`removeConnections` 修改框内内容。数据边使用 `{from,to}`。跨框引用和环会拒绝整批修改。
+- 图片输入使用 `kind="image"` 和 `assetId` 或 `fromNodeId`。先导入外部文件。生成步骤使用 `kind="generate"`、`connectionId`、`model`、`intent` 和 `params`。模型与连接取自 `inspect_aigc`。更新时可用 `primaryAssetId` 选择该步骤已有结果。
+- `save` 带 `frameId` 保存模板。将返回的模板编号作为 `deploy` 的 `flowId` 展开，可指定 `x`、`y`。展开会分配新编号且不提交生成。
+
+`run_flow` 使用当前会话的模型。先用 `action="preview"` 与 `frame_id` 核对整框计划。向用户说明步骤、缓存与可能计费的操作。取得明确同意后才在同一会话和画布用 `action="confirm"` 回传 `confirmation_id`、`signature` 及 `confirm=true`，并经宿主批准。预览五分钟有效，草稿、模型或连接有变需重新预览。重复确认同一编号只返回已有运行。
+
+`status` 省略 `run_id` 返回该画布最近记录，指定编号可传 `wait_seconds` 等待最多 30 秒。`cancel` 带 `run_id` 取消本地执行，已提交到供应商的请求仍可能计费。未知结果只能先核对原任务。工具不提供从头自动重试。

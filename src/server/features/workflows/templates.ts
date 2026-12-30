@@ -11,7 +11,7 @@ import type { CanvasDatabase } from "../../db/index.js";
 import { assetItems, workflowTemplates as table } from "../../db/schema.js";
 import { type AssetTransaction, assetRecord } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
-import { reject } from "./compile.js";
+import { order, reject } from "./compile.js";
 
 async function inputs(tx: AssetTransaction, graph: TemplateGraph) {
   const assets = new Map<string, ReturnType<typeof assetRecord>>();
@@ -40,9 +40,14 @@ export class Templates {
     return this.db.write(async (tx) => {
       const doc = await loadDocument(tx, canvasId);
       if (!doc) reject("canvas");
+      order(doc, frameId);
       const graph = snapshot(doc, frameId);
       await inputs(tx, graph);
-      const info = { id: randomUUID(), created: Date.now(), name };
+      const info = {
+        id: randomUUID(),
+        created: Date.now(),
+        name: name ?? (graph.nodes[0].name?.trim().slice(0, 100) || "创作流"),
+      };
       await tx.insert(table).values({ ...info, graph });
       return info;
     });
@@ -56,15 +61,15 @@ export class Templates {
     });
   }
   expand(raw: unknown) {
-    const { id, canvasId } = expandTemplate.parse(raw);
+    const { id, canvasId, x, y } = expandTemplate.parse(raw);
     return this.db.write(async (tx) => {
       const doc = await loadDocument(tx, canvasId);
       if (!doc) reject("canvas");
       const item = await tx.select().from(table).where(eq(table.id, id)).get();
       if (!item) reject("missing_template");
       const assets = await inputs(tx, item.graph);
-      const x = doc.nodes.reduce((m, n) => Math.max(m, n.x + n.width + 96), 80);
-      const { nodes, connections, frameId } = instantiate(item.graph, doc.nodes, x, 80);
+      const left = x ?? doc.nodes.reduce((m, n) => Math.max(m, n.x + n.width + 96), 80);
+      const { nodes, connections, frameId } = instantiate(item.graph, doc.nodes, left, y ?? 80);
       const existing = doc.metadata?.connections ?? [];
       if (!Array.isArray(existing)) reject("connections");
       doc.metadata = { ...doc.metadata, connections: [...existing, ...connections] };
@@ -73,7 +78,7 @@ export class Templates {
       doc.revision++;
       documentSchema.parse(doc);
       await persistDocument(tx, canvasId, validateDocument(doc));
-      return { frameId, revision: doc.revision };
+      return { frameId, nodeIds: nodes.slice(1).map((n) => n.id), revision: doc.revision };
     });
   }
 }

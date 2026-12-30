@@ -9,7 +9,7 @@ import { compileFrame, reject } from "./compile.js";
 import { projectText, record, save } from "./store.js";
 
 export type Language = {
-  current: (canvasId: string) => FlowModel | undefined;
+  current: (canvasId: string, sessionId?: string) => FlowModel | undefined;
   complete: (model: FlowModel, prompt: string, signal: AbortSignal) => Promise<string>;
 };
 
