@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import {
   assetItems,
   canvasDocuments,
@@ -35,23 +35,24 @@ export async function assetCatalog(tx: AssetTransaction) {
       uses.set(id, [...(uses.get(id) ?? []), { canvasId: canvas.id, name: canvas.name, count }]);
   }
   const rows = await tx.select().from(assetItems).orderBy(desc(assetItems.createdAt)).all();
-  // Keep input assets and every generation result independently of canvas edits.
-  const retained = new Set<string>();
-  for (const { graph } of await tx
-    .select({ graph: workflowTemplates.graph })
-    .from(workflowTemplates)) {
-    for (const node of graph.nodes) {
-      const id = node.assetRefs?.primary?.assetId;
-      if (id) retained.add(id);
-    }
-  }
-  for (const { data } of await tx.select({ data: workflowRuns.data }).from(workflowRuns))
-    for (const step of data.steps) if (step.asset) retained.add(step.asset);
-  for (const { data } of await tx.select({ data: jobs.data }).from(jobs)) {
-    if (!data.flow) continue;
-    for (const id of [...(data.assetIds ?? []), ...(data.referenceIds ?? [])]) retained.add(id);
-    if (data.assetId) retained.add(data.assetId);
-  }
+  // Return only distinct asset IDs. Never hydrate prompts, outputs or unrelated jobs.
+  const refs = await tx
+    .selectDistinct({ id: sql<string>`asset_id` })
+    .from(sql`(
+    SELECT json_extract(n.value,'$.assetRefs.primary.assetId') AS asset_id
+    FROM ${workflowTemplates} t, json_each(t.graph,'$.nodes') n
+    UNION ALL
+    SELECT json_extract(s.value,'$.asset')
+    FROM ${workflowRuns} r, json_each(r.data,'$.steps') s
+    UNION ALL
+    SELECT ref.value
+    FROM ${jobs} j, json_each(j.data) field, json_each(
+      CASE WHEN field.key = 'assetId' THEN json_array(field.value) ELSE field.value END
+    ) ref
+    WHERE json_type(j.data,'$.flow')='object' AND field.key IN ('assetIds','referenceIds','assetId')
+  )`)
+    .where(sql`asset_id IS NOT NULL`);
+  const retained = new Set(refs.map((r) => r.id));
   const seen = new Set<string>();
   let totalBytes = 0;
   const assets = rows.map((row) => {

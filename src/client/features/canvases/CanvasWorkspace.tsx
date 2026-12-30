@@ -129,7 +129,7 @@ export function CanvasWorkspace() {
         <AssetPanel
           canvasId={current?.id}
           beforePlace={async () => engine?.save()}
-          afterPlace={async (ids) => engine && placeInFrame(engine, ids)}
+          afterPlace={async (ids, frameId) => engine && placeInFrame(engine, ids, frameId)}
           onJump={jump}
         />
         <PlaybookPanel />

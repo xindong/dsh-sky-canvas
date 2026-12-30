@@ -3,9 +3,11 @@ import { createBoardCore } from "pixiboardjs/core";
 import { frameLinks } from "../../../shared/board/flow-links.ts";
 import { createBoardIdFactory } from "../../../shared/board/id.ts";
 import { createNodeTypeRegistry } from "../../../shared/board/node-types.ts";
+import { useAssetPanel } from "../assets/state.ts";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { addStep, group } from "./author.ts";
 import { copySelection, pasteSelection } from "./clipboard.ts";
+import { placeInFrame } from "./placement.ts";
 
 function engine() {
   const board = createBoardCore({
@@ -64,4 +66,27 @@ test("group internal connections as data and refuse partial groups with external
   expect(b.nodes.list()).toHaveLength(4);
   expect(frameLinks(b.document.toJSON())).toEqual([{ source: "a", target: "b", kind: "data" }]);
   expect(b.nodes.get("c")?.parentId).toBeUndefined();
+});
+
+test("an in-flight image keeps its frame after the picker closes", async () => {
+  const e = engine();
+  group(e, [], point);
+  const [id] = e.board.selection.get();
+  useAssetPanel.setState({ open: true, canvasId: "a", frameId: id });
+  const target = useAssetPanel.getState().frameId;
+  useAssetPanel.getState().setOpen(false);
+  expect(useAssetPanel.getState().frameId).toBeUndefined();
+  Object.assign(e.host, { isConnected: true });
+  e.arrange = async () => {
+    await e.board.nodes.create({
+      id: "input",
+      type: "image",
+      ...point,
+      width: 50,
+      height: 50,
+      props: {},
+    });
+  };
+  await placeInFrame(e, ["input"], target);
+  expect(e.board.nodes.get("input")?.parentId).toBe(id);
 });
