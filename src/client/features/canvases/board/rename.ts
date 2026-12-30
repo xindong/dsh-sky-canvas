@@ -2,7 +2,7 @@
 import type { PixiBoard } from "pixiboardjs";
 import { translate } from "../../../i18n/index.ts";
 import { mediaContentRect } from "../../previews/cards/media-state.ts";
-import { mediaNode } from "../../previews/controls/media-utils.ts";
+import { isMedia, mediaNode } from "../../previews/controls/media-utils.ts";
 import { nodeName } from "./labels.ts";
 
 /** 名称就地编辑：输入框盖在媒体名称标签的位置，类型标签保留。 */
@@ -44,10 +44,14 @@ export function beginNodeRename(
     const scale = board.viewport.get().scale,
       content = mediaContentRect(node);
     const host = overlay.getBoundingClientRect();
-    const left = host.left + origin.x + content.x * scale;
+    const isFrame = node.type === "frame";
+    const left = host.left + origin.x + (isFrame ? 12 : content.x) * scale;
     const width = Math.min(Math.max(180, content.width * scale), 360);
+    const top = isFrame
+      ? host.top + origin.y + 10 * scale
+      : host.top + origin.y + content.y * scale - 24;
     input.style.left = `${Math.max(12, Math.min(innerWidth - width - 12, left))}px`;
-    input.style.top = `${Math.max(12, Math.min(innerHeight - 42, host.top + origin.y + content.y * scale - 24))}px`;
+    input.style.top = `${Math.max(12, Math.min(innerHeight - 42, top))}px`;
     input.style.width = `${width}px`;
   };
   const offChange = board.on("change", reposition);
@@ -91,7 +95,11 @@ export function beginNodeRename(
     if (!cancelled && node && next && next !== nodeName(node))
       board.transaction(
         "Rename node",
-        () => board.nodes.update(nodeId, { name: next, props: { ...node.props, name: next } }),
+        () =>
+          board.nodes.update(nodeId, {
+            name: next,
+            ...(isMedia(node.type) ? { props: { ...node.props, name: next } } : {}),
+          }),
         { origin: "ui" },
       );
     close();

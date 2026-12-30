@@ -69,6 +69,8 @@ async function runCanvasAgent(
         if (lockedFrames.size) {
           const byId = new Map(document.nodes.map((node) => [node.id, node]));
           const hits = new Set<string>();
+          if (payload.type === "tidy" && !Array.isArray(payload.nodeIds))
+            for (const id of lockedFrames) hits.add(id);
           for (const id of Array.isArray(payload.nodeIds) ? payload.nodeIds : [])
             if (typeof id === "string") hits.add(id);
           for (const item of Array.isArray(payload.updates) ? payload.updates : [])

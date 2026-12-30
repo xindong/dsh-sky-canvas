@@ -177,7 +177,7 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     const rename = (id: string) => beginNodeRename(board, overlay, labelHost, id, () => {});
     const commands = createCommands(board, editor, host, rename, connections);
     scope.defer(() => commands.destroy());
-    scope.defer(wirePointer(board, host, editor));
+    scope.defer(wirePointer(board, host, editor, rename));
     return {
       board,
       host,

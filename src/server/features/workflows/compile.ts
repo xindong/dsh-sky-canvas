@@ -61,6 +61,7 @@ export async function compile(
   const doc = await loadDocument(tx, scope.canvasId);
   if (!doc) reject("canvas");
   const steps: Step[] = [];
+  const v8Keys = new Map<string, string>();
   const outputKind = new Map<string, string>();
   const subgraph = Boolean(scope.nodeId || scope.nodeIds?.length);
   const { ordered, frameId } = subgraph
@@ -70,6 +71,7 @@ export async function compile(
     const { id, type } = node;
     if (cached && kind) {
       steps.push(cached);
+      v8Keys.set(id, cached.key);
       outputKind.set(id, kind);
       continue;
     }
@@ -131,6 +133,11 @@ export async function compile(
       };
       outputKind.set(id, spec.kind);
     } else reject("unsupported_node");
+    const { id: stepId, ...restStep } = step;
+    const v8Step = node.parentId
+      ? { id: stepId, frameId: node.parentId, ...restStep, key: "" }
+      : { ...step, key: "" };
+    v8Keys.set(id, hash([v8Step, model, inputs.map((i) => v8Keys.get(i))]));
     step.key = hash([step, model, inputs.map((i) => steps.find((s) => s.id === i)?.key)]);
     if (node.parentId) step.frameId = node.parentId;
     steps.push(step);
@@ -139,6 +146,10 @@ export async function compile(
   const keys = steps.map((s) =>
     s.state === "cached" ? [s.key, s.output, s.asset, s.jobId] : s.key,
   );
+  const v8GraphKeys = steps.map((s) => {
+    const k = v8Keys.get(s.id) ?? s.key;
+    return s.state === "cached" ? [k, s.output, s.asset, s.jobId] : k;
+  });
   const graphKey = scope.nodeIds?.length
     ? [frameId, scope.nodeIds, keys]
     : scope.nodeId
@@ -146,10 +157,7 @@ export async function compile(
         ? [frameId, scope.mode, keys]
         : [frameId, keys]
       : keys;
-  return {
-    doc,
-    frameId,
-    steps,
-    graph: hash(graphKey),
-  };
+  const graph = hash(graphKey);
+  const v8Graph = hash(subgraph ? [frameId, scope.mode, scope.nodeIds, v8GraphKeys] : v8GraphKeys);
+  return { doc, frameId, steps, graph, graphs: [graph, v8Graph] };
 }

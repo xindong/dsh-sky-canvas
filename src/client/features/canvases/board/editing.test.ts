@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import type { PixiBoard } from "pixiboardjs";
+import { createBoardCore } from "pixiboardjs/core";
+import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import { nudgeSelection, nudgeStep, restoreAspectRatio, tidyBoard } from "./editing.ts";
+import { hitNode } from "./pointer.ts";
+import { escapeSelectionLevel, sameLevelNodes, sameLevelSelection } from "./selectionLevel.ts";
 
 type N = {
   id: string;
@@ -90,4 +94,50 @@ test("animated tidy pauses saving, restores origin and commits once", async () =
   await done;
   performance.now = real;
   expect([motion.nodes, commits, a.x]).toEqual([false, 1, 100]);
+});
+test("frame nudge moves children, hitNode prefers children, and selection obeys ADR 0028 levels", () => {
+  const core = createBoardCore({ nodeTypes: createNodeTypeRegistry() });
+  core.nodes.create({ id: "F", type: "frame", x: 50, y: 50, width: 500, height: 300, zIndex: 10 });
+  core.nodes.create({
+    id: "c1",
+    type: "text",
+    parentId: "F",
+    x: 100,
+    y: 150,
+    width: 120,
+    height: 80,
+    zIndex: 1,
+  });
+  core.nodes.create({
+    id: "c2",
+    type: "llm",
+    parentId: "F",
+    x: 260,
+    y: 150,
+    width: 120,
+    height: 80,
+    zIndex: 2,
+  });
+  core.nodes.create({ id: "r1", type: "text", x: 700, y: 100, width: 120, height: 80, zIndex: 3 });
+  const board = core as unknown as PixiBoard;
+
+  expect(hitNode(board, { x: 120, y: 170 })?.id).toBe("c1");
+  expect(hitNode(board, { x: 70, y: 70 })?.id).toBe("F");
+
+  expect(sameLevelSelection(board, ["c1", "c2"])).toEqual(["c1", "c2"]);
+  expect(sameLevelSelection(board, ["c1", "r1"])).toEqual(["F", "r1"]);
+
+  core.selection.set(["c1"]);
+  expect(sameLevelNodes(board)).toEqual(["c1", "c2"]);
+  escapeSelectionLevel(board);
+  expect(core.selection.get()).toEqual(["F"]);
+  expect(sameLevelNodes(board)).toEqual(["F", "r1"]);
+  escapeSelectionLevel(board);
+  expect(core.selection.get()).toEqual([]);
+
+  core.selection.set(["F"]);
+  nudgeSelection(board, 10, 5);
+  expect([core.nodes.get("F")?.x, core.nodes.get("c1")?.x, core.nodes.get("c2")?.y]).toEqual([
+    60, 110, 155,
+  ]);
 });

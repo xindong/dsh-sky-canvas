@@ -2,12 +2,17 @@ import type { PixiBoard } from "pixiboardjs";
 import type { TextEditorController } from "pixiboardjs/browser";
 import { rotatedRectBounds } from "pixiboardjs/core";
 import { general } from "../../settings/store.ts";
+import { attachBoardHierarchy, sameLevelSelection } from "./selectionLevel.ts";
 import { zoomBy } from "./viewport.ts";
 
 export function hitNode(board: PixiBoard, point: { x: number; y: number }) {
   return [...board.nodes.list()]
     .filter((node) => node.visible !== false)
-    .sort((a, b) => b.zIndex - a.zIndex)
+    .sort((a, b) => {
+      const aChild = a.type === "frame" ? 0 : 1;
+      const bChild = b.type === "frame" ? 0 : 1;
+      return bChild - aChild || b.zIndex - a.zIndex;
+    })
     .find((node) => {
       const dx = point.x - node.x,
         dy = point.y - node.y;
@@ -17,7 +22,13 @@ export function hitNode(board: PixiBoard, point: { x: number; y: number }) {
     });
 }
 
-export function wirePointer(board: PixiBoard, host: HTMLElement, editor: TextEditorController) {
+export function wirePointer(
+  board: PixiBoard,
+  host: HTMLElement,
+  editor: TextEditorController,
+  rename?: (id: string) => void,
+) {
+  const offHierarchy = attachBoardHierarchy(board);
   let space = false;
   let gesture:
     | {
@@ -108,9 +119,9 @@ export function wirePointer(board: PixiBoard, host: HTMLElement, editor: TextEdi
     const selected = board.nodes
       .list()
       .filter((node) => {
+        if (node.parentId || node.visible === false) return false;
         const bounds = rotatedRectBounds(node);
         return (
-          node.visible !== false &&
           bounds.minX <= end.x &&
           bounds.maxX >= start.x &&
           bounds.minY <= end.y &&
@@ -118,7 +129,9 @@ export function wirePointer(board: PixiBoard, host: HTMLElement, editor: TextEdi
         );
       })
       .map((node) => node.id);
-    board.selection.set(new Set([...gesture.additive, ...selected]));
+    board.selection.set(
+      sameLevelSelection(board, [...new Set([...gesture.additive, ...selected])]),
+    );
   };
   const up = () => {
     gesture?.move?.commit();
@@ -137,13 +150,25 @@ export function wirePointer(board: PixiBoard, host: HTMLElement, editor: TextEdi
   const double = (event: MouseEvent) => {
     const world = board.viewport.toWorld(point(event));
     const hit = hitNode(board, world);
-    if (!hit)
+    if (!hit) {
       host.dispatchEvent(
         new CustomEvent("sky:quickmenu", {
           detail: { x: event.clientX, y: event.clientY, at: world },
         }),
       );
-    else if (hit.type === "text") editor.open(hit.id);
+    } else if (hit.type === "text") {
+      editor.open(hit.id);
+    } else if (hit.type === "frame") {
+      if (world.y - hit.y <= 48) rename?.(hit.id);
+      else
+        host.dispatchEvent(
+          new CustomEvent("sky:quickmenu", {
+            detail: { x: event.clientX, y: event.clientY, at: world, frameId: hit.id },
+          }),
+        );
+    } else {
+      rename?.(hit.id);
+    }
   };
   const blur = () => {
     space = false;
@@ -159,6 +184,7 @@ export function wirePointer(board: PixiBoard, host: HTMLElement, editor: TextEdi
   host.addEventListener("wheel", wheel, { passive: false });
   host.addEventListener("dblclick", double);
   return () => {
+    offHierarchy();
     blur();
     box.remove();
     window.removeEventListener("keydown", key);

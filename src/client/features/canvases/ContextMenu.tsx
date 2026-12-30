@@ -1,33 +1,11 @@
-import {
-  ClipboardPaste,
-  Copy,
-  CopyPlus,
-  Download,
-  FastForward,
-  LayoutGrid,
-  Maximize,
-  Pencil,
-  Play,
-  Ratio,
-  Redo2,
-  RefreshCw,
-  Scissors,
-  StickyNote,
-  Trash2,
-  Type,
-  Undo2,
-} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
-import { downloadAsset } from "../assets/download.ts";
-import { en } from "../generation/common.ts";
-import { generateAction } from "../generation/menu.ts";
-import { flowMenu } from "../workflows/author.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
-import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
+import { type LinkMenu, useLinkDrop } from "./linkMenu.ts";
+import { buildMenuItems } from "./menuItems.ts";
 import { pop } from "./motion.ts";
-import { useMenuTriggers } from "./useMenuTriggers.ts";
+import { type Menu, useMenuTriggers } from "./useMenuTriggers.ts";
 
 export function ContextMenu({
   engine,
@@ -37,14 +15,7 @@ export function ContextMenu({
   previewStep: (id: string, mode?: "only" | "downstream") => void;
 }) {
   const t = useT();
-  const [menu, setMenu] = useState<{
-    x: number;
-    y: number;
-    nodeId?: string;
-    at: { x: number; y: number };
-    linkFrom?: string;
-    quick?: boolean;
-  }>();
+  const [menu, setMenu] = useState<Menu>();
   useLinkDrop(engine, setMenu as (menu: LinkMenu) => void);
   const ref = useRef<HTMLDivElement>(null);
   useMenuTriggers(engine, setMenu);
@@ -63,105 +34,7 @@ export function ContextMenu({
       window.removeEventListener("keydown", key);
     };
   }, [menu]);
-  const node = menu?.nodeId ? engine?.board.nodes.get(menu.nodeId) : undefined;
-  const actions =
-    !engine || !menu
-      ? []
-      : menu.linkFrom
-        ? linkActions(engine, menu as LinkMenu, t)
-        : node
-          ? [
-              {
-                label: node.type === "text" ? t("ctx.editText") : t("ctx.rename"),
-                icon: Pencil,
-                run: () => {
-                  if (node.type === "text") engine.editor.open(node.id);
-                  else engine.rename(node.id);
-                },
-              },
-              { label: t("ctx.copy"), icon: Copy, shortcut: "⌘C", run: engine.commands.copy },
-              { label: t("ctx.cut"), icon: Scissors, shortcut: "⌘X", run: engine.commands.cut },
-              {
-                label: t("ctx.duplicate"),
-                icon: CopyPlus,
-                shortcut: "⌘D",
-                run: engine.commands.duplicate,
-              },
-              {
-                label: t("ctx.copyName"),
-                icon: Type,
-                run: () => navigator.clipboard.writeText(node.name ?? node.id),
-              },
-              ...(node.assetRefs?.primary
-                ? [
-                    {
-                      label: t("ctx.download"),
-                      icon: Download,
-                      run: () => {
-                        const id = node.assetRefs?.primary?.assetId;
-                        if (id) downloadAsset(id, node.name ?? undefined);
-                      },
-                    },
-                  ]
-                : []),
-              ...(Number((node.props as Record<string, unknown> | undefined)?.intrinsicWidth) > 0
-                ? [
-                    {
-                      label: t("ctx.restoreRatio"),
-                      icon: Ratio,
-                      run: () => engine.commands.restoreRatio(node.id),
-                    },
-                  ]
-                : []),
-              { label: t("ctx.delete"), icon: Trash2, shortcut: "⌫", run: engine.commands.remove },
-            ]
-          : [
-              {
-                label: t("ctx.newNote"),
-                icon: StickyNote,
-                shortcut: "N",
-                run: () => engine.commands.addNote(menu.at),
-              },
-              ...(engine.commands.canPaste()
-                ? [
-                    {
-                      label: t("ctx.paste"),
-                      icon: ClipboardPaste,
-                      shortcut: "⌘V",
-                      run: engine.commands.paste,
-                    },
-                  ]
-                : []),
-              { label: t("ctx.undo"), icon: Undo2, shortcut: "⌘Z", run: engine.commands.undo },
-              { label: t("ctx.redo"), icon: Redo2, shortcut: "⇧⌘Z", run: engine.commands.redo },
-              { label: t("ctx.tidy"), icon: LayoutGrid, run: engine.commands.tidy },
-              { label: t("ctx.fit"), icon: Maximize, shortcut: "Home", run: engine.commands.fit },
-              ...(engine.refresh
-                ? [{ label: t("ctx.reload"), icon: RefreshCw, run: () => engine.refresh?.() }]
-                : []),
-            ];
-  // Double-clicking blank canvas offers only the two creation actions, like Cindy.
-  if (menu?.quick) actions.splice(1);
-  if (engine && menu) {
-    const options = flowMenu(engine, menu);
-    if (menu.linkFrom && options) actions.splice(0);
-    if (!node?.parentId && !(menu.linkFrom && options))
-      actions.unshift(...generateAction(engine, menu));
-    if (options) actions.unshift(...options);
-    if (!menu.linkFrom && (node?.type === "processing" || node?.type === "llm"))
-      actions.unshift(
-        {
-          label: en() ? "Run This Step" : "仅运行此节点",
-          icon: Play,
-          run: () => previewStep(node.id, "only"),
-        },
-        {
-          label: en() ? "Run Downstream From Here" : "从此节点向下游执行",
-          icon: FastForward,
-          run: () => previewStep(node.id, "downstream"),
-        },
-      );
-  }
+  const actions = buildMenuItems(engine, menu, t, previewStep);
   return (
     <AnimatePresence>
       {menu && engine && (

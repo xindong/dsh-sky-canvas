@@ -62,7 +62,7 @@ export async function next(tx: AssetTransaction, id: string) {
       run.model,
       run.nodeId || run.nodeIds ? run.steps : undefined,
     );
-    if (current.graph !== run.graph) reject("stale");
+    if (!current.graphs.includes(run.graph)) reject("stale");
     step.state = "running";
     if (step.type === "processing") step.jobId = randomUUID();
     else await projectText(tx, run, step);

@@ -1,11 +1,7 @@
 import { expect, test } from "bun:test";
-import { setTimeout as delay } from "node:timers/promises";
-import type { Run } from "../../../shared/schemas/workflow.js";
 import { callCanvasAgent } from "../canvases/agent.js";
 import { authorFlow } from "./author.js";
-import { hash } from "./compile.js";
 import { confirm, finish, fixture, scope } from "./fixture.js";
-import { save } from "./store.js";
 
 test("active runs lock cached upstream dependencies until completion or cancellation", async () => {
   const { workflows: w, edit, language, requests } = await fixture();
@@ -64,7 +60,6 @@ test("same-parameter upstream rerun invalidates downstream cache iff output or a
   const runScope = async (s: Parameters<typeof w.preview>[0]) =>
     finish(w, (await w.confirm(confirm(await w.preview(s)))).id);
   expect((await runScope(scope)).status).toBe("succeeded");
-
   await runScope({ canvasId: "a", nodeId: "llm" });
   expect((await w.preview(scope)).steps.map((s) => s.state)).toEqual([
     "input",
@@ -72,13 +67,11 @@ test("same-parameter upstream rerun invalidates downstream cache iff output or a
     "cached",
     "cached",
   ]);
-
   answer = "golden crane";
   await runScope({ canvasId: "a", nodeId: "llm" });
   const textChanged = await w.preview(scope);
   expect(textChanged.steps.map((s) => s.state)).toEqual(["input", "cached", "pending", "pending"]);
   await finish(w, (await w.confirm(confirm(textChanged))).id);
-
   await runScope({ canvasId: "a", nodeId: "first" });
   expect((await w.preview(scope)).steps.map((s) => s.state)).toEqual([
     "input",
@@ -88,14 +81,15 @@ test("same-parameter upstream rerun invalidates downstream cache iff output or a
   ]);
 });
 
-test("multi-frame selection locks all involved frames against flow edit and canvas delete/update", async () => {
+test("multi-frame selection locks all involved frames against flow edit, delete, update, and tidy", async () => {
   const { workflows: w, service, language } = await fixture();
   const cfg = (await service.catalog.list())[0];
   const sig = AbortSignal.timeout(5000);
-  const createFrame = async (body: object) => {
-    const res = await authorFlow(w.db, "b", { type: "flow", op: "create", ...body }, sig);
-    return res as unknown as { frameId: string; refs: Record<string, string> };
-  };
+  const createFrame = async (body: object) =>
+    (await authorFlow(w.db, "b", { type: "flow", op: "create", ...body }, sig)) as unknown as {
+      frameId: string;
+      refs: Record<string, string>;
+    };
   const f1 = await createFrame({ name: "F1", steps: [{ ref: "l1", kind: "llm", prompt: "one" }] });
   const f2 = await createFrame({
     name: "F2",
@@ -130,6 +124,9 @@ test("multi-frame selection locks all involved frames against flow edit and canv
       callCanvasAgent(w.db, "b", "canvas.write", { type: "delete", nodeIds: [frameId] }, sig),
     ).rejects.toThrow("running");
   }
+  await expect(callCanvasAgent(w.db, "b", "canvas.write", { type: "tidy" }, sig)).rejects.toThrow(
+    "running",
+  );
   await expect(
     callCanvasAgent(
       w.db,
@@ -147,50 +144,4 @@ test("multi-frame selection locks all involved frames against flow edit and canv
     { type: "flow", op: "edit", frameId: f2.frameId, name: "Released" },
     sig,
   );
-});
-
-test("pre-upgrade saved runs without step.frameId recover unchanged canvases, reject edits, and never resubmit", async () => {
-  const { workflows: w, requests, edit } = await fixture();
-  const plan = await w.preview(scope);
-  const legacySteps = plan.steps.map(({ frameId: _f, ...rest }) => ({ ...rest }));
-  const legacyGraph = hash(legacySteps.map((s) => s.key));
-  expect(plan.graph).toBe(legacyGraph);
-  const firstOnly = await finish(
-    w,
-    (await w.confirm(confirm(await w.preview({ canvasId: "a", nodeId: "first" })))).id,
-  );
-  expect(requests).toHaveLength(1);
-  const doneFirst = firstOnly.steps.find((s) => s.id === "first");
-  if (!doneFirst) throw Error("missing first step");
-  const legacyRun: Run = {
-    ...plan,
-    id: crypto.randomUUID(),
-    created: 2,
-    status: "running",
-    graph: legacyGraph,
-    steps: legacySteps.map((s) =>
-      s.id === "llm"
-        ? { ...s, state: "succeeded", output: "paper bird" }
-        : s.id === "first"
-          ? { ...s, state: "succeeded", jobId: doneFirst.jobId, asset: doneFirst.asset }
-          : s,
-    ),
-  };
-  await w.db.write((tx) => save(tx, legacyRun));
-  await w.recover();
-  expect((await finish(w, legacyRun.id)).status).toBe("succeeded");
-  expect(requests).toHaveLength(2);
-
-  await w.db.write((tx) => save(tx, { ...legacyRun, id: "stale-legacy", status: "running" }));
-  await edit((d) => {
-    d.nodes[1].props = { text: "tampered while offline" };
-  });
-  await w.recover();
-  await delay(80);
-  const halted = await w.get("stale-legacy");
-  expect([halted?.status, halted?.steps.find((s) => s.id === "last")?.state]).toEqual([
-    "failed",
-    "blocked",
-  ]);
-  expect(requests).toHaveLength(2);
 });

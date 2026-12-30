@@ -6,12 +6,13 @@ export type Menu = {
   x: number;
   y: number;
   nodeId?: string;
+  frameId?: string;
   at: { x: number; y: number };
   linkFrom?: string;
   quick?: boolean;
 };
 
-/** Open the menu on right click, or the short creation menu on a blank double click. */
+/** Open the menu on right click, or the short creation menu on a blank / frame-interior double click. */
 export function useMenuTriggers(engine: ReadyBoard | undefined, setMenu: (menu: Menu) => void) {
   useEffect(() => {
     if (!engine) return;
@@ -25,21 +26,22 @@ export function useMenuTriggers(engine: ReadyBoard | undefined, setMenu: (menu: 
         y: event.clientY - rect.top,
       });
       const node = hitNode(engine.board, at);
-      if (node && !engine.board.selection.get().includes(node.id))
+      if (node && (node.type === "frame" || !engine.board.selection.get().includes(node.id)))
         engine.board.selection.set([node.id]);
       setMenu({
         x: Math.min(event.clientX, innerWidth - 220),
-        y: Math.min(event.clientY, innerHeight - (node ? 340 : 270)),
+        y: Math.min(event.clientY, innerHeight - (node ? 380 : 300)),
         nodeId: node?.id,
         at,
       });
     };
     const quick = (event: Event) => {
-      const { x, y, at } = (event as CustomEvent).detail;
+      const { x, y, at, frameId } = (event as CustomEvent).detail;
       setMenu({
         x: Math.min(x, innerWidth - 220),
-        y: Math.min(y, innerHeight - 90),
+        y: Math.min(y, innerHeight - 150),
         at,
+        frameId,
         quick: true,
       });
     };
