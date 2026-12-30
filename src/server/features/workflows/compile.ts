@@ -19,6 +19,7 @@ import { assetItems, providers } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import { loadDocument } from "../canvases/documents.js";
 import { nodeOrder } from "./node-scope.js";
+import { resolveStepPlaybooks } from "./step-playbooks.js";
 
 export function hash(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -78,13 +79,9 @@ export async function compile(
     const images = inputs.filter((i) => outputKind.get(i) === "image");
     if (inputs.some((i) => !["image", "text"].includes(outputKind.get(i) ?? "")))
       reject("unsupported_input");
-    const base = {
-      id,
-      inputs,
-      key: "",
-      prompt: "",
-    };
+    const base = { id, inputs, key: "", prompt: "" };
     let step: Step;
+    let pbDigest: Array<[string, string, string]> | undefined;
     if (type === "text") {
       const { text } = noteInput.parse(node.props);
       step = { ...base, type, state: "input", output: text };
@@ -99,20 +96,36 @@ export async function compile(
       outputKind.set(id, "image");
     } else if (type === "llm") {
       if (!model) reject("model");
-      const { prompt, outputFormat } = llmDraft.parse(node.props);
-      if (images.length || (!inputs.length && !prompt)) reject("llm_input");
-      step = { ...base, type, state: "pending", prompt, format: outputFormat };
+      const { prompt, outputFormat, playbookIds } = llmDraft.parse(node.props);
+      const pbs = await resolveStepPlaybooks(tx, playbookIds);
+      if (images.length || (!inputs.length && !prompt && !pbs.length)) reject("llm_input");
+      if (pbs.length) pbDigest = pbs.map((p) => [p.id, p.updatedAt ?? "", p.body]);
+      step = {
+        ...base,
+        type,
+        state: "pending",
+        prompt,
+        ...(pbs.length ? { playbookIds: pbs.map((p) => p.id) } : {}),
+        format: outputFormat,
+      };
       outputKind.set(id, "text");
     } else if (type === "processing") {
       const draft = flowDraft.parse((node.props as { draft?: unknown })?.draft);
+      const pbs = await resolveStepPlaybooks(tx, draft.playbookIds);
+      if (pbs.length) pbDigest = pbs.map((p) => [p.id, p.updatedAt ?? "", p.body]);
       if (draft.target.split("/").length !== 2) reject("provider");
       const [providerId, name] = draft.target.split("/");
+      const fallbackPrompt = pbs.length
+        ? "playbook"
+        : inputs.length > images.length
+          ? "upstream"
+          : "";
       const input = generationSchema.parse({
         id: randomUUID(),
         providerId,
         model: name,
         params: draft.options,
-        prompt: draft.intent || (inputs.length > images.length ? "upstream" : ""),
+        prompt: draft.intent || fallbackPrompt,
         sources: images,
       });
       const row = await tx.select().from(providers).where(eq(providers.id, providerId)).get();
@@ -129,6 +142,7 @@ export async function compile(
         type,
         state: "pending",
         prompt: draft.intent,
+        ...(pbs.length ? { playbookIds: pbs.map((p) => p.id) } : {}),
         generation: { providerId, model: input.model, params: input.params, connection: hash(row) },
       };
       outputKind.set(id, spec.kind);
@@ -137,8 +151,10 @@ export async function compile(
     const v8Step = node.parentId
       ? { id: stepId, frameId: node.parentId, ...restStep, key: "" }
       : { ...step, key: "" };
-    v8Keys.set(id, hash([v8Step, model, inputs.map((i) => v8Keys.get(i))]));
-    step.key = hash([step, model, inputs.map((i) => steps.find((s) => s.id === i)?.key)]);
+    const v8In = inputs.map((i) => v8Keys.get(i));
+    const curIn = inputs.map((i) => steps.find((s) => s.id === i)?.key);
+    v8Keys.set(id, hash(pbDigest ? [v8Step, model, v8In, pbDigest] : [v8Step, model, v8In]));
+    step.key = hash(pbDigest ? [step, model, curIn, pbDigest] : [step, model, curIn]);
     if (node.parentId) step.frameId = node.parentId;
     steps.push(step);
   }

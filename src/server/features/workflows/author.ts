@@ -1,5 +1,7 @@
 import type { BoardDocument, BoardNode, JsonValue } from "pixiboardjs/core";
+import { frameBox } from "../../../shared/board/frames.js";
 import { createConnectionId, createNodeId } from "../../../shared/board/id.js";
+import { FRAME_CONTAINER_PADDING as pad } from "../../../shared/board/node-types.js";
 import { documentSchema } from "../../../shared/schemas/document.schema.js";
 import { type FlowWrite, writeFlow } from "../../../shared/schemas/flow-tool.js";
 import type { CanvasDatabase } from "../../db/index.js";
@@ -27,8 +29,8 @@ function frameFor(doc: BoardDocument, a: Extract<FlowWrite, { op: "create" | "ed
     rotation: 0,
     x: a.x ?? doc.nodes.reduce((r, n) => Math.max(r, n.x + n.width + 96), 80),
     y: a.y ?? 80,
-    width: 384,
-    height: 324,
+    width: 720,
+    height: 400,
     zIndex: doc.nodes.reduce((r, n) => Math.min(r, n.zIndex), 0) - 1,
   };
   doc.nodes.push(frame);
@@ -43,13 +45,18 @@ function adjust(doc: BoardDocument, frame: BoardNode, layout: boolean) {
       if (node.locked) reject("locked");
       const depth = inputs.reduce((r, id) => Math.max(r, (depths.get(id) ?? 0) + 1), 0);
       depths.set(node.id, depth);
-      node.x = frame.x + 32 + depth * 392;
-      node.y = rows.get(depth) ?? frame.y + 72;
+      node.x = frame.x + pad.left + depth * 392;
+      node.y = rows.get(depth) ?? frame.y + pad.top;
       rows.set(depth, node.y + node.height + 56);
     }
-    frame.width = Math.max(frame.width, node.x + node.width + 32 - frame.x);
-    frame.height = Math.max(frame.height, node.y + node.height + 32 - frame.y);
   }
+  Object.assign(
+    frame,
+    frameBox(
+      frame,
+      ordered.map((o) => o.node),
+    ),
+  );
   return ordered.map((o) => o.node.id);
 }
 
@@ -63,7 +70,13 @@ export async function authorFlow(
   signal.throwIfAborted();
   const library = new Templates(db);
   if (a.op === "deploy") return library.expand({ canvasId, id: a.flowId, x: a.x, y: a.y });
-  if (a.op === "save") return library.save({ canvasId, frameId: a.frameId, name: a.name });
+  if (a.op === "save")
+    return library.save({
+      canvasId,
+      frameId: a.frameId,
+      name: a.name,
+      description: a.description,
+    });
   return db.write(async (tx) => {
     const doc = await loadDocument(tx, canvasId);
     if (!doc) reject("canvas");
@@ -95,7 +108,7 @@ export async function authorFlow(
     const additions = a.op === "create" ? a.steps : a.addSteps;
     const links = a.op === "create" ? a.connections : a.addConnections;
     const taken = new Set(doc.nodes.map((n) => n.id));
-    let x = children().reduce((r, n) => Math.max(r, n.x + n.width + 72), frame.x + 32);
+    let x = children().reduce((r, n) => Math.max(r, n.x + n.width + 72), frame.x + pad.left);
     for (const step of additions) {
       if (taken.has(step.ref) || refs.has(step.ref) || removed.has(step.ref))
         reject("duplicate_ref");

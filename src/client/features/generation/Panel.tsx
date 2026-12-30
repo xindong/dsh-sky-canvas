@@ -2,11 +2,13 @@
 import { ArrowUp } from "lucide-react";
 import { motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
+import { cleanPlaybookIds } from "../../../shared/playbooks/step-prompt.ts";
 import { capability } from "../../../shared/schemas/generation.ts";
 import { modelLabel } from "../../../shared/schemas/image-models.js";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { pop } from "../canvases/motion.ts";
 import { effectiveMediaKind } from "../previews/controls/media-utils.ts";
+import { PlaybookPicker } from "../workflows/PlaybookPicker.tsx";
 import { en, settings, useProviders } from "./common.ts";
 import { useGenerationEdit } from "./edit-state.ts";
 import { editable } from "./NodeEditor.tsx";
@@ -14,7 +16,12 @@ import { chosen, Options } from "./Options.tsx";
 import { References } from "./References.tsx";
 import { Select } from "./Select.tsx";
 
-type Draft = { intent?: string; target?: string; options?: Record<string, string> };
+type Draft = {
+  intent?: string;
+  target?: string;
+  options?: Record<string, string>;
+  playbookIds?: string[];
+};
 const tabs = () =>
   (["image", "video", "audio"] as const).map((key, i) => ({
     key,
@@ -35,8 +42,6 @@ export function Panel({
   const providers = useProviders();
   const prompt = useRef<HTMLTextAreaElement>(null);
   const props = (board.nodes.get(id)?.props ?? {}) as Record<string, unknown>;
-  // The panel owns the text while it is open. Board events arrive later than the keystroke, and a
-  // textarea rewritten in between drops an unfinished pinyin composition.
   const [draft, setDraft] = useState<Draft>(() => (props.draft ?? {}) as Draft);
   const incoming = board.connections
     .list()
@@ -48,47 +53,36 @@ export function Panel({
   const selected = choices.find((x) => x.id === draft.target) ?? choices[0];
   const spec = selected && capability(selected.m);
   const intent = draft.intent ?? "";
+  const playbookIds = cleanPlaybookIds(draft.playbookIds);
   const tooMany = !!spec && sources.length > spec.maxImages;
-  // Videos that start from pictures take their shape.
   const fixed = spec?.kind === "video" && sources.length > 0 && sources.length < 3;
   const fields = Object.entries(spec?.hints ?? {}).filter(([k]) => !(fixed && k === "ratio"));
   const params = chosen(fields, draft.options ?? {});
   const hasText = incoming.some((node) => node.type === "text" || node.type === "llm");
-  const ready = !!selected && (hasText || !!intent.trim()) && !tooMany;
+  const ready = !!selected && (hasText || !!intent.trim() || playbookIds.length > 0) && !tooMany;
   useEffect(() => prompt.current?.focus({ preventScroll: true }), []);
 
-  // Drafts are saved with the canvas but stay out of undo history.
-  function change(patch: Draft) {
+  function writeDraft(next: Draft) {
     const node = board.nodes.get(id);
     if (!node || !editable(board, id)) return;
-    const defaults = selected && !draft.target ? { target: selected.id, options: params } : {};
-    const next = { ...defaults, ...draft, ...patch };
-    if (JSON.stringify(next) === JSON.stringify(draft)) return;
-    setDraft(next);
+    const cleaned = { ...next };
+    if (!cleaned.playbookIds?.length) delete cleaned.playbookIds;
+    setDraft(cleaned);
     board.transaction(
       "Generation draft",
       () =>
-        board.nodes.update(id, {
-          props: { ...(node.props as object), draft: next },
-        } as never),
+        board.nodes.update(id, { props: { ...(node.props as object), draft: cleaned } } as never),
       { origin: "ui", recordHistory: false } as never,
     );
   }
+  function change(patch: Draft) {
+    const defaults = selected && !draft.target ? { target: selected.id, options: params } : {};
+    const next = { ...defaults, ...draft, ...patch };
+    if (JSON.stringify(next) !== JSON.stringify(draft)) writeDraft(next);
+  }
   useEffect(() => {
-    if (!selected || draft.target) return;
-    const node = board.nodes.get(id);
-    if (!node || !editable(board, id)) return;
-    const next = { ...draft, target: selected.id, options: params };
-    setDraft(next);
-    board.transaction(
-      "Generation draft",
-      () =>
-        board.nodes.update(id, {
-          props: { ...(node.props as object), draft: next },
-        } as never),
-      { origin: "ui", recordHistory: false } as never,
-    );
-  }, [board, draft, id, params, selected]);
+    if (selected && !draft.target) writeDraft({ ...draft, target: selected.id, options: params });
+  });
 
   function run() {
     if (!ready || !editable(board, id)) return;
@@ -112,6 +106,9 @@ export function Panel({
       }}
     >
       <References nodes={sources} />
+      <div className="sky:px-1.5 sky:pt-1">
+        <PlaybookPicker value={playbookIds} onChange={(next) => change({ playbookIds: next })} />
+      </div>
       <textarea
         ref={prompt}
         aria-label={english ? "Generation prompt" : "生成要求"}

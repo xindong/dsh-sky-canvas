@@ -1,4 +1,5 @@
 import type { BoardNode, JsonValue } from "pixiboardjs/core";
+import { cleanPlaybookIds } from "../../../shared/playbooks/step-prompt.ts";
 import { capability } from "../../../shared/schemas/generation.ts";
 import { modelLabel } from "../../../shared/schemas/image-models.ts";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
@@ -6,8 +7,14 @@ import { btn, en, field, row, settings, useProviders } from "../generation/commo
 import { chosen, Options } from "../generation/Options.tsx";
 import { Select } from "../generation/Select.tsx";
 import { stepActions } from "./author.ts";
+import { PlaybookPicker } from "./PlaybookPicker.tsx";
 
-type Draft = { target?: string; intent?: string; options?: Record<string, string> };
+type Draft = {
+  target?: string;
+  intent?: string;
+  options?: Record<string, string>;
+  playbookIds?: string[];
+};
 export function StepEditor({
   engine,
   node,
@@ -26,6 +33,7 @@ export function StepEditor({
     prompt?: string;
     output?: string;
     outputFormat?: string;
+    playbookIds?: string[];
     draft?: Draft;
   };
   const draft = props.draft ?? {};
@@ -41,12 +49,28 @@ export function StepEditor({
   const hints = selected ? capability(selected.model).hints : {};
   const refs = node.assetRefs ?? {};
   const outputs = Object.keys(refs).filter((k) => k.startsWith("output:"));
+  const playbookIds = cleanPlaybookIds(media ? draft.playbookIds : props.playbookIds);
   const change = (patch: Record<string, JsonValue>) => {
     const current = board.nodes.get(id);
     if (!current || current.parentId !== frame || !writable) return;
     board.nodes.update(id, {
       props: { ...(current.props as Record<string, JsonValue>), ...patch },
     });
+  };
+  const setPlaybooks = (next: string[]) => {
+    if (media) {
+      const nextDraft: Record<string, JsonValue> = { ...(draft as Record<string, JsonValue>) };
+      if (next.length) nextDraft.playbookIds = next;
+      else delete nextDraft.playbookIds;
+      change({ draft: nextDraft });
+    } else {
+      const current = (board.nodes.get(id)?.props ?? {}) as Record<string, JsonValue>;
+      if (!writable) return;
+      const copy = { ...current };
+      if (next.length) copy.playbookIds = next;
+      else delete copy.playbookIds;
+      board.nodes.update(id, { props: copy });
+    }
   };
   return (
     <div className="sky:flex sky:flex-col sky:gap-3">
@@ -59,21 +83,24 @@ export function StepEditor({
         <strong>{llm ? "LLM" : node.name}</strong>
       </div>
       {(media || llm) && (
-        <textarea
-          className={field + " sky:min-h-24"}
-          disabled={!writable}
-          maxLength={8000}
-          aria-label={
-            llm ? (english ? "Instructions" : "推理指令") : english ? "Prompt" : "生成描述"
-          }
-          value={(llm ? props.prompt : draft.intent) ?? ""}
-          placeholder={english ? "Upstream text is added automatically" : "自动接入上游文本"}
-          onChange={(e) =>
-            change(
-              llm ? { prompt: e.target.value } : { draft: { ...draft, intent: e.target.value } },
-            )
-          }
-        />
+        <>
+          <PlaybookPicker value={playbookIds} disabled={!writable} onChange={setPlaybooks} />
+          <textarea
+            className={field + " sky:min-h-24"}
+            disabled={!writable}
+            maxLength={8000}
+            aria-label={
+              llm ? (english ? "Instructions" : "推理指令") : english ? "Prompt" : "生成描述"
+            }
+            value={(llm ? props.prompt : draft.intent) ?? ""}
+            placeholder={english ? "Upstream text is added automatically" : "自动接入上游文本"}
+            onChange={(e) =>
+              change(
+                llm ? { prompt: e.target.value } : { draft: { ...draft, intent: e.target.value } },
+              )
+            }
+          />
+        </>
       )}
       {llm && writable && (
         <Select
@@ -96,7 +123,15 @@ export function StepEditor({
               names={[english ? "Choose a model" : "选择模型", ...choices.map((c) => c.name)]}
               value={selected?.id ?? ""}
               onChange={(target) => {
-                if (target) change({ draft: { intent: draft.intent ?? "", target, options: {} } });
+                if (target)
+                  change({
+                    draft: {
+                      intent: draft.intent ?? "",
+                      target,
+                      options: {},
+                      ...(playbookIds.length ? { playbookIds } : {}),
+                    },
+                  });
               }}
             />
           ) : (

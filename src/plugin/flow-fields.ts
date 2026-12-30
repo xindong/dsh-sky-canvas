@@ -13,8 +13,10 @@ const links = (description: string) => ({ type: "array", items: edge, descriptio
 const fields = {
   name: text("显示名称"),
   text: text("便签正文"),
+  content: text("便签正文（同 text）"),
   prompt: text("LLM 指令"),
   outputFormat: text("text 或 json"),
+  playbookIds: strings("绑定的秘籍 ID（最多 8 个）"),
   connectionId: text("生成连接 UUID"),
   model: text("模型 ID"),
   intent: text("生成描述"),
@@ -45,7 +47,7 @@ export const flowFields = {
   frameId: text("创作流容器 ID"),
   flowId: text("已保存模板 ID"),
   name: text("创作流名称"),
-  description: text("容器说明"),
+  description: text("容器或模板说明"),
   x: { type: "number", description: "新建或展开的左上角横坐标" },
   y: { type: "number", description: "新建或展开的左上角纵坐标" },
   steps,
@@ -56,7 +58,12 @@ export const flowFields = {
     items: {
       type: "object",
       additionalProperties: false,
-      properties: { ...fields, id: text("节点 ID"), primaryAssetId: text("设为主结果的素材 ID") },
+      properties: {
+        ...fields,
+        id: text("节点 ID"),
+        primaryAssetId: text("设为主结果的素材 ID"),
+        coverIndex: { type: "number", description: "多结果主封面下标（从 0 起）" },
+      },
     },
   },
   removeNodeIds: strings("移除框内节点"),

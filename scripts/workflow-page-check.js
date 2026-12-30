@@ -53,6 +53,7 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
   const previewErrors = [];
   let confirms = 0;
   const accepted = new Set();
+  const createdTemplates = [];
   let fixture;
   let provider = false;
   window.fetch = async (input, options) => {
@@ -427,8 +428,55 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       afterTidy.nodes.find((n) => n.id === "root")?.y === 360,
       "Frame tidy unexpectedly moved root canvas nodes",
     );
-    liveView = afterTidy.viewport ?? fitViewport(afterTidy.nodes);
-    const tidiedFrame = afterTidy.nodes.find((n) => n.id === "frame");
+
+    const savedTpl = await request("/workflows/templates", {
+      canvasId: fixture,
+      frameId: "frame",
+      name: `${name} Tpl`,
+      description: "Browser verified template",
+    });
+    createdTemplates.push(savedTpl.id);
+    assert(
+      savedTpl.slotCount === 0 && savedTpl.stepCount === 4,
+      "Saved template topology counts mismatch",
+    );
+    const exportedTpl = await request(`/workflows/templates/${savedTpl.id}`);
+    const importedName = `${name} Imported`;
+    const importedTpl = await request("/workflows/templates/import", {
+      record: { ...exportedTpl, name: importedName },
+    });
+    createdTemplates.push(importedTpl.id);
+    await click(/^(创作流|Workflows)$/);
+    await waitFor(
+      () => document.querySelector(`[data-template-card="${importedTpl.id}"]`),
+      "Imported template card did not render in Library",
+    );
+    const card = document.querySelector(`[data-template-card="${importedTpl.id}"]`);
+    assert(
+      /4 个步骤|4 steps/.test(card?.textContent ?? ""),
+      "Template card missing topology metadata",
+    );
+    const expandBtn = [...card.querySelectorAll("button")].find((b) =>
+      /^(展开|Insert)$/.test(b.textContent.trim()),
+    );
+    assert(expandBtn, "Template expand button missing");
+    expandBtn.click();
+    await waitFor(async () => {
+      const doc = await read();
+      return doc.nodes.filter((n) => n.type === "frame").length === 2;
+    }, "Template expand did not create a second frame on canvas");
+    const listAfterExpand = await request(
+      `/workflows/templates?query=${encodeURIComponent(importedName)}`,
+    );
+    assert(
+      listAfterExpand.find((t) => t.id === importedTpl.id)?.uses === 1,
+      "Template uses counter did not increment after UI expand",
+    );
+    checks.push("template save, topology metadata, .skyflow.json export/import, and UI expand");
+
+    const postExpand = await read();
+    liveView = postExpand.viewport ?? fitViewport(postExpand.nodes);
+    const tidiedFrame = postExpand.nodes.find((n) => n.id === "frame");
     openContext(tidiedFrame.x + 40, tidiedFrame.y + 20);
     await pickMenuItem(/解组|Ungroup/, "Frame ungroup menu action missing");
     await waitFor(async () => {
@@ -470,6 +518,8 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       await request(`/canvases/${fixture}`, undefined, "DELETE");
       if (assets.length) await request("/assets/delete", { assetIds: assets });
     }
+    for (const id of createdTemplates)
+      await request("/workflows/templates/remove", { id }).catch(() => undefined);
     if (provider) await request(`/generation/remove/${providerId}`, {});
   }
 }
