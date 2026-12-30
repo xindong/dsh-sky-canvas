@@ -4,6 +4,8 @@ import { frameLinks } from "../../../shared/board/flow-links.js";
 import type { GenerationInput, Job } from "../../../shared/schemas/generation.js";
 import { jobs } from "../../db/schema.js";
 import type { AssetRow, AssetTransaction } from "../assets/storage.js";
+import { hash } from "../workflows/compile.js";
+import { record } from "../workflows/store.js";
 
 type Node = BoardDocument["nodes"][number];
 export type FlowStep = NonNullable<Job["flow"]>;
@@ -14,7 +16,22 @@ export async function checkStep(
   doc: BoardDocument | null | undefined,
   input: GenerationInput,
   step: FlowStep,
+  provider?: unknown,
 ) {
+  if (step.connection) {
+    const run = (await record(tx, step.runId))?.data;
+    if (
+      !run ||
+      run.status !== "running" ||
+      run.canvasId !== input.canvasId ||
+      run.frameId !== step.frameId ||
+      !run.steps.some(
+        (s) => s.id === input.nodeId && s.jobId === input.id && s.state === "running",
+      ) ||
+      hash(provider) !== step.connection
+    )
+      throw Error("flow_changed");
+  }
   const target = doc?.nodes.find((n) => n.id === input.nodeId);
   if (
     !doc ||

@@ -10,6 +10,7 @@ import { usePlaybookPanel } from "../playbooks/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
 import { SettingsDialog } from "../settings/SettingsDialog.tsx";
 import { installReducedMotion, useSettings, useSettingsSync } from "../settings/store.ts";
+import { FlowPanel } from "../workflows/FlowPanel.tsx";
 import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
 import { CanvasMenu } from "./CanvasMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -128,6 +129,9 @@ export function CanvasWorkspace() {
         />
         <PlaybookPanel />
         {engine && current && <NodeEditor engine={engine} canvasId={current.id} />}
+        {engine && current && engine.host.dataset.canvasId === current.id && (
+          <FlowPanel engine={engine} canvasId={current.id} />
+        )}
         <SettingsDialog />
         <Feedback />
         {canvases.error && (

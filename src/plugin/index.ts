@@ -13,6 +13,7 @@ import { download } from "../server/features/generation/transport.js";
 import { PlaybookSync } from "../server/features/playbooks/cloud.js";
 import { PlaybookStore } from "../server/features/playbooks/store.js";
 import { WorkbenchCommands } from "../server/features/workbench/commands.js";
+import { Workflows } from "../server/features/workflows/service.js";
 import { createApp } from "../server/index.ts";
 import { readBuildInfo } from "./build-info.js";
 import { installCanvasSkill } from "./canvas-skill.js";
@@ -24,6 +25,7 @@ import { installPlaybookTools } from "./playbook-tools.js";
 import { createPromptPolisher } from "./polish.js";
 import { installPreviewStatic } from "./preview-static.js";
 import { installCanvasTools } from "./tools.js";
+import { workflowLanguage } from "./workflow-language.js";
 export const name = "dsh-sky-canvas";
 export const inject = ["webServer", "tools", "agents", "workingDirectory", "skills", "llm"];
 export const Config = z.object({
@@ -49,8 +51,12 @@ export function apply(ctx: Context, config: Config) {
     );
     yield () => generation.dispose();
     await generation.recover();
+    const workflows = new Workflows(generation, workflowLanguage(ctx, commands));
+    yield () => workflows.dispose();
+    await workflows.recover();
     yield installGeneration(ctx, generation);
     const app = createApp({
+      workflows,
       generation,
       database,
       selections,

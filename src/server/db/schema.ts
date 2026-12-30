@@ -123,3 +123,18 @@ export const jobs = sqliteTable("generation_jobs", {
   data: text("data", { mode: "json" }).$type<Job>().notNull(),
   download: text("download"),
 });
+
+export const workflowRuns = sqliteTable(
+  "workflow_runs",
+  {
+    id: text("id").primaryKey(),
+    canvasId: text("canvas_id").notNull(),
+    frameId: text("frame_id").notNull(),
+    created: integer("created").notNull(),
+    status: text("status").notNull(),
+    data: text("data", { mode: "json" })
+      .$type<import("../../shared/schemas/workflow.js").Run>()
+      .notNull(),
+  },
+  (table) => [index("workflow_scope_idx").on(table.canvasId, table.frameId, table.created)],
+);

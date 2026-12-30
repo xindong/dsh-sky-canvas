@@ -20,9 +20,10 @@ import { createPlaybookRoutes } from "./features/playbooks/playbooks.routes.js";
 import { PlaybookStore } from "./features/playbooks/store.js";
 import { createPreviewRoutes } from "./features/previews/previews.routes.js";
 import { createSettingsRoutes } from "./features/settings/settings.routes.js";
-
 import { WorkbenchCommands } from "./features/workbench/commands.js";
 import { createWorkbenchRoutes } from "./features/workbench/workbench.routes.js";
+import { workflowRoutes } from "./features/workflows/routes.js";
+import type { Workflows } from "./features/workflows/service.js";
 
 const VERSION = "0.1.0";
 
@@ -35,6 +36,7 @@ export function createApp({
   playbooks,
   polish,
   generation,
+  workflows,
 }: {
   database: CanvasDatabase;
   selections?: SelectionRegistry;
@@ -42,6 +44,7 @@ export function createApp({
   commands?: WorkbenchCommands;
   imports?: ImportTracker;
   generation?: Generation;
+  workflows?: Workflows;
   polish?: PolishPrompt;
   playbooks?: { store: PlaybookStore; sync?: PlaybookSync };
 }) {
@@ -57,6 +60,7 @@ export function createApp({
         events: { streams: hub.streams },
       }),
     )
+    .route("/workflows", workflowRoutes(workflows))
     .route("/generation", generationRoutes(generation))
     .route("/", createCanvasRoutes(database))
     .route("/", createImageRoutes(database))

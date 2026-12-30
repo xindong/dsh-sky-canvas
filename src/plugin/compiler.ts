@@ -22,8 +22,8 @@ export function createCompiler(ctx: Context, commands: WorkbenchCommands): Compi
       if (first) return { provider: id, model: first.id };
     }
   }
-  return async (canvasId, sessionId) => {
-    const model = await selected(canvasId, sessionId);
+  return async (canvasId, sessionId, pinned) => {
+    const model = pinned === undefined ? await selected(canvasId, sessionId) : pinned;
     if (!model) return undefined;
     return createLlmClient("dsh", async ({ prompt, signal }) => {
       const parts: string[] = [];

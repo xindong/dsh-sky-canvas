@@ -13,10 +13,15 @@ import { checkStep, type FlowStep, updateStep } from "./flow.js";
 const withDraft = (props: Record<string, string>, draft?: unknown) =>
   (draft ? { ...props, draft } : props) as Record<string, string>;
 
-export async function prepare(tx: AssetTransaction, input: GenerationInput, flow?: FlowStep) {
+export async function prepare(
+  tx: AssetTransaction,
+  input: GenerationInput,
+  flow?: FlowStep,
+  provider?: unknown,
+) {
   const doc = input.canvasId ? await loadDocument(tx, input.canvasId) : undefined;
   if (input.canvasId && !doc) throw Error("canvas");
-  if (flow) await checkStep(tx, doc, input, flow);
+  if (flow) await checkStep(tx, doc, input, flow, provider);
   const refs: Reference[] = [];
   let total = 0;
   const sources = [];

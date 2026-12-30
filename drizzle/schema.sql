@@ -66,3 +66,10 @@ CREATE TABLE IF NOT EXISTS generation_providers (
 CREATE TABLE IF NOT EXISTS generation_jobs (
  id TEXT PRIMARY KEY NOT NULL, created INTEGER NOT NULL, data TEXT NOT NULL, download TEXT
 );
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS workflow_runs (
+ id TEXT PRIMARY KEY NOT NULL, canvas_id TEXT NOT NULL, frame_id TEXT NOT NULL,
+ created INTEGER NOT NULL, status TEXT NOT NULL, data TEXT NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX IF NOT EXISTS workflow_scope_idx ON workflow_runs(canvas_id,frame_id,created);

@@ -55,7 +55,7 @@ export class Generation {
       const p = await tx.select().from(providers).where(eq(providers.id, input.providerId)).get();
       if (!p || !currentProvider(p.config).models.includes(input.model)) throw Error("unsupported");
       const creds = { config: p.config, key: this.catalog.open(p.secret, binding(p.config)) };
-      const { job, refs } = await prepare(tx, input, flow);
+      const { job, refs } = await prepare(tx, input, flow, p);
       await tx.insert(jobs).values({ id: input.id, created: job.created, data: job });
       return { job, refs, creds };
     });
@@ -135,7 +135,7 @@ export class Generation {
     };
     try {
       if (j.status === "submitting" && c) {
-        const llm = await this.compiler(j.canvasId, sessionId).catch(() => {
+        const llm = await this.compiler(j.canvasId, sessionId, j.flow?.model).catch(() => {
           throw new CompileError("参数编译模型不可用");
         });
         const params = await compile(llm, j, refs.length, timed(120000)).catch((e) => {
