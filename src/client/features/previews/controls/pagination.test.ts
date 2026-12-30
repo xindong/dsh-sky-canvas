@@ -1,8 +1,12 @@
 import { expect, test } from "bun:test";
 import type { PixiBoard } from "pixiboardjs";
+import type { TextEditorController } from "pixiboardjs/browser";
 import { createBoardCore } from "pixiboardjs/core";
 import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import type { Run } from "../../../../shared/schemas/workflow.ts";
+import type { ReadyBoard } from "../../canvases/BoardSurface.tsx";
+import { createCommands } from "../../canvases/board/commands.ts";
+import { buildMenuItems } from "../../canvases/menuItems.ts";
 import {
   computeBusySets,
   isNodeFlowBusy,
@@ -140,4 +144,41 @@ test("computeBusySets, isNodeFlowBusy, matchScopeRun, and runProgress reflect ac
   expect(matchScopeRun([activeStepRun], "f1", undefined)?.id).toBe("run-1");
   expect(matchScopeRun([activeStepRun], undefined, "stepA")?.id).toBe("run-1");
   expect(runProgress(activeStepRun)).toEqual({ completed: 0, total: 1, percent: 0 });
+
+  const hostStub = {
+    clientWidth: 800,
+    clientHeight: 600,
+    dataset: { canvasId: "c1" },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  } as unknown as HTMLElement;
+  const editorStub = { open: () => {}, close: () => {} } as unknown as TextEditorController;
+  const commands = createCommands(board, editorStub, hostStub, () => {});
+  commands.setBusyCheck((id) => isNodeFlowBusy(board, id, busyFrames, busyNodes));
+
+  board.selection.set(["freeIdle", "f1"]);
+  const engineStub = {
+    board,
+    host: hostStub,
+    commands,
+    editor: editorStub,
+  } as unknown as ReadyBoard;
+  const items = buildMenuItems(
+    engineStub,
+    { x: 10, y: 10, at: { x: 10, y: 10 }, nodeId: "freeIdle" },
+    ((k: string) => k) as never,
+    () => {},
+    { frames: busyFrames, nodes: busyNodes },
+  );
+  expect(items.find((i) => i.label === "ctx.delete")?.disabled).toBe(true);
+  expect(items.find((i) => i.label === "ctx.cut")?.disabled).toBe(true);
+
+  commands.remove();
+  expect(board.nodes.get("freeIdle")).toBeDefined();
+  expect(board.nodes.get("f1")).toBeDefined();
+
+  commands.setBusyCheck(() => false);
+  board.selection.set(["freeIdle"]);
+  commands.remove();
+  expect(board.nodes.get("freeIdle")).toBeUndefined();
 });

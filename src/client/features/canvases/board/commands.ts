@@ -23,16 +23,30 @@ export function createCommands(
   rename: (id: string) => void,
   connections?: { create(source: string, target: string): unknown },
 ) {
+  let isBusy: (id: string) => boolean = () => false;
+  const nodeOrChildBusy = (id: string) =>
+    isBusy(id) ||
+    (board.nodes.get(id)?.type === "frame" &&
+      board.nodes.list().some((n) => n.parentId === id && isBusy(n.id)));
+  const selectionBusy = () => board.selection.get().some(nodeOrChildBusy);
+  const inBusyFrame = () =>
+    board.selection.get().some((id) => {
+      const parentId = board.nodes.get(id)?.parentId;
+      return Boolean(parentId && isBusy(parentId));
+    });
   const copy = () => {
     clipboard = copySelection(board);
     pasteCount = 0;
   };
-  const remove = () =>
+  const remove = () => {
+    if (selectionBusy()) return;
     board.transaction("Delete nodes", () => {
       for (const id of board.selection.get())
         if (board.nodes.get(id)) board.nodes.remove(id, { cascade: true });
     });
+  };
   const addNote = async (at?: { x: number; y: number }, linkFrom?: string, frameId?: string) => {
+    if (frameId && isBusy(frameId)) return;
     const anchor =
       at ?? board.viewport.toWorld({ x: host.clientWidth / 2, y: host.clientHeight / 2 });
     const parentId = frameId && board.nodes.get(frameId)?.type === "frame" ? frameId : undefined;
@@ -54,15 +68,22 @@ export function createCommands(
     editor.open(node.id);
   };
   const commands = {
+    setBusyCheck: (next: (id: string) => boolean) => {
+      isBusy = next;
+    },
     copy,
     remove,
     addNote,
     cut: () => {
+      if (selectionBusy()) return;
       copy();
       remove();
     },
     paste: () => clipboard && pasteSelection(board, clipboard, 24 * ++pasteCount),
-    duplicate: () => pasteSelection(board, copySelection(board), 24),
+    duplicate: () => {
+      if (inBusyFrame()) return;
+      return pasteSelection(board, copySelection(board), 24);
+    },
     undo: () => board.history.undo(),
     redo: () => board.history.redo(),
     fit: () => {
@@ -81,9 +102,16 @@ export function createCommands(
     },
     tidy: (frameId?: string | unknown) => {
       const target = typeof frameId === "string" ? frameId : undefined;
+      const blocked = target
+        ? nodeOrChildBusy(target)
+        : board.selection.get().length
+          ? selectionBusy()
+          : board.nodes.list().some((n) => isBusy(n.id));
+      if (blocked) return;
       if (!tidyBoard(board, host, target)) notify(translate("cmd.tidyNeedsTwo"));
     },
     restoreRatio: (id: string) => {
+      if (isBusy(id)) return;
       if (!restoreAspectRatio(board, id)) notify(translate("cmd.noRatio"));
     },
   };
@@ -122,7 +150,7 @@ export function createCommands(
     } else if (name === "enter")
       action = () => {
         const id = board.selection.get()[0];
-        if (!id) return;
+        if (!id || isBusy(id)) return;
         if (board.nodes.get(id)?.type === "text") editor.open(id);
         else rename(id);
       };
@@ -133,10 +161,11 @@ export function createCommands(
       };
     if (action) {
       event.preventDefault();
+      event.stopImmediatePropagation();
       void action();
     }
   };
-  host.addEventListener("keydown", key);
-  return { ...commands, destroy: () => host.removeEventListener("keydown", key) };
+  host.addEventListener("keydown", key, true);
+  return { ...commands, destroy: () => host.removeEventListener("keydown", key, true) };
 }
 export type BoardCommands = ReturnType<typeof createCommands>;

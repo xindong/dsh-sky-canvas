@@ -75,13 +75,8 @@ export function buildMenuItems(
   if (menu.quick) {
     const frameId = menu.frameId;
     const q = mk(Boolean(frameId && busy?.frames.has(frameId)));
-    const importLabel = frameId
-      ? english
-        ? "Add image"
-        : "添加素材"
-      : english
-        ? "Import"
-        : "导入";
+    const importLabels = frameId ? ["Add image", "添加素材"] : ["Import", "导入"];
+    const importLabel = importLabels[english ? 0 : 1];
     return [
       q(genLabel, Sparkles, () =>
         frameId
@@ -124,6 +119,7 @@ export function buildMenuItems(
   }
   const node = menu.nodeId ? engine.board.nodes.get(menu.nodeId) : undefined;
   const locked = checkBusy(node?.id);
+  const selMut = mk(locked || engine.board.selection.get().some(checkBusy));
   const mut = mk(locked);
   const props = (node?.props ?? {}) as Record<string, unknown>;
   const primaryId = node?.assetRefs?.primary?.assetId;
@@ -146,7 +142,7 @@ export function buildMenuItems(
             ]
           : [
               item(t("ctx.copy"), Copy, engine.commands.copy, "⌘C"),
-              mut(t("ctx.cut"), Scissors, engine.commands.cut, "⌘X"),
+              selMut(t("ctx.cut"), Scissors, engine.commands.cut, "⌘X"),
               item(t("ctx.duplicate"), CopyPlus, () => engine.commands.duplicate(), "⌘D"),
             ]),
         item(t("ctx.copyName"), Type, () => navigator.clipboard.writeText(node.name ?? node.id)),
@@ -169,7 +165,7 @@ export function buildMenuItems(
         ...(Number(props.intrinsicWidth) > 0
           ? [mut(t("ctx.restoreRatio"), Ratio, () => engine.commands.restoreRatio(node.id))]
           : []),
-        mut(t("ctx.delete"), Trash2, engine.commands.remove, "⌫"),
+        selMut(t("ctx.delete"), Trash2, engine.commands.remove, "⌫"),
       ]
     : [
         item(llmLabel, Bot, () => addLlmNode(engine, { at: menu.at })),

@@ -169,12 +169,28 @@ export function useActiveRuns(canvasId?: string, engine?: ReadyBoard): ActiveRun
   }, [canvasId, pollKey]);
 
   const activeRuns = useMemo(() => runs.filter((r) => r.status === "running"), [runs]);
-  useEffect(() => {
-    if (!engine || !activeRuns.length) return;
-    return engine.board.on("change", (event) => {
-      if (event.changeSet.origin !== "ui") setPollKey((n) => n + 1);
-    });
-  }, [engine, activeRuns.length]);
   const { busyFrames, busyNodes } = useMemo(() => computeBusySets(activeRuns), [activeRuns]);
+  useEffect(() => {
+    if (!engine) return;
+    const bump = () => setPollKey((n) => n + 1);
+    const onVisible = () => {
+      if (!document.hidden) bump();
+    };
+    const offChange = engine.board.on("change", (event) => {
+      if (event.changeSet.origin !== "ui") bump();
+    });
+    window.addEventListener("focus", bump);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      offChange();
+      window.removeEventListener("focus", bump);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [engine]);
+  useEffect(() => {
+    if (!engine) return;
+    engine.commands.setBusyCheck((id) => isNodeFlowBusy(engine.board, id, busyFrames, busyNodes));
+    return () => engine.commands.setBusyCheck(() => false);
+  }, [engine, busyFrames, busyNodes]);
   return { runs, activeRuns, busyFrames, busyNodes, offline, upsertRun, refreshRuns };
 }
