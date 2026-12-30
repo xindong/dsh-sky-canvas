@@ -6,6 +6,7 @@ import { documentSchema } from "../../../shared/schemas/document.schema.js";
 import { generationSchema } from "../../../shared/schemas/generation.js";
 import { exportArchive } from "../archives/archive-export.js";
 import { importArchive } from "../archives/archive-import.js";
+import { readAsset } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import { media } from "./drivers.js";
 import { png, setup } from "./fixture.js";
@@ -131,4 +132,52 @@ test("URL lists stay in download state, and single generation still takes the fi
     true,
   );
   expect(data).toEqual(result.data.map((d) => Buffer.from(d.url)));
+});
+
+test("completed output slots, metadata and draft survive archive import without stale job IDs", async () => {
+  const { service, input, wait, respond, step, read } = await fixture();
+  const images = [
+    png,
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+  ];
+  respond(() => Response.json({ data: images.map((b64_json) => ({ b64_json })) }));
+  await service.start(input, undefined, step);
+  const completed = await wait(input.id);
+  expect(completed?.assetIds).toHaveLength(2);
+  const original = (await read())?.nodes.find((n) => n.id === input.nodeId);
+  expect(original?.props).toMatchObject({
+    generationId: input.id,
+    runId: step.runId,
+    status: "succeeded",
+  });
+  const backup = await exportArchive(service.db, "a");
+  if (!backup) throw Error("export");
+  const { item } = await importArchive(service.db, backup.bytes, "results.zip");
+  if (!item) throw Error("import");
+  await service.db.write(async (tx) => {
+    const copy = await loadDocument(tx, item.id);
+    const node = copy?.nodes.find((n) => n.type === "processing" && n.assetRefs?.primary);
+    if (!node?.assetRefs) throw Error("missing results");
+    const refs = node.assetRefs;
+    const ids = [refs["output:0"].assetId, refs["output:1"].assetId];
+    expect(new Set(ids).size).toBe(2);
+    expect(refs.primary.assetId).toBe(ids[0]);
+    expect(refs.preview.assetId).toBe(ids[0]);
+    const props = node.props as { outputMeta: Record<string, unknown> };
+    expect(props).toMatchObject({ draft: { prompt: "original" }, status: "idle", outputCount: 2 });
+    expect(props).not.toHaveProperty("generationId");
+    expect(props).not.toHaveProperty("runId");
+    expect(Object.keys(props.outputMeta).sort()).toEqual([...ids].sort());
+    for (const [index, id] of ids.entries()) {
+      expect(completed?.assetIds).not.toContain(id);
+      expect(copy?.assets.some((a) => a.id === id)).toBeTrue();
+      const asset = await readAsset(tx, id);
+      expect(Buffer.from(asset?.bytes ?? []).toString("base64")).toBe(images[index]);
+      expect(props.outputMeta[id]).toMatchObject({
+        kind: "image",
+        name: asset?.row.name,
+        size: asset?.row.size,
+      });
+    }
+  });
 });
