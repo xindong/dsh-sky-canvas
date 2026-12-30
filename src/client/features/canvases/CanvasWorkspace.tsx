@@ -40,10 +40,10 @@ export function CanvasWorkspace() {
   const jump = useAssetJump(engine, selectedId, select);
   const items = canvases.data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? items[0];
-  const previewStep = (nodeId: string) => {
+  const previewStep = (nodeId: string, mode: "only" | "downstream" = "only") => {
     if (!engine || !current || engine.host.dataset.canvasId !== current.id) return;
     engine.board.selection.set([nodeId]);
-    setStepPreview({ canvasId: current.id, nodeId });
+    setStepPreview({ canvasId: current.id, nodeId, mode });
   };
   useEffect(() => {
     if (canvases.data && current?.id !== selectedId) select(current?.id);

@@ -54,7 +54,7 @@ export function order(doc: BoardDocument, frame: string) {
 }
 export async function compile(
   tx: AssetTransaction,
-  scope: Pick<Plan, "canvasId" | "frameId" | "nodeId">,
+  scope: Pick<Plan, "canvasId" | "frameId" | "nodeId" | "mode" | "nodeIds"> & { rerun?: boolean },
   model?: FlowModel,
   pinned?: Step[],
 ) {
@@ -62,8 +62,9 @@ export async function compile(
   if (!doc) reject("canvas");
   const steps: Step[] = [];
   const outputKind = new Map<string, string>();
-  const { ordered, frameId } = scope.nodeId
-    ? await nodeOrder(tx, doc, scope.canvasId, scope.nodeId, pinned)
+  const subgraph = Boolean(scope.nodeId || scope.nodeIds?.length);
+  const { ordered, frameId } = subgraph
+    ? await nodeOrder(tx, doc, scope.canvasId, scope, pinned)
     : { ordered: order(doc, scope.frameId ?? reject("frame")), frameId: scope.frameId };
   for (const { node, inputs, cached, kind } of ordered) {
     const { id, type } = node;
@@ -75,7 +76,13 @@ export async function compile(
     const images = inputs.filter((i) => outputKind.get(i) === "image");
     if (inputs.some((i) => !["image", "text"].includes(outputKind.get(i) ?? "")))
       reject("unsupported_input");
-    const base = { id, inputs, key: "", prompt: "" };
+    const base = {
+      id,
+      ...(node.parentId ? { frameId: node.parentId } : {}),
+      inputs,
+      key: "",
+      prompt: "",
+    };
     let step: Step;
     if (type === "text") {
       const { text } = noteInput.parse(node.props);
@@ -132,5 +139,10 @@ export async function compile(
   const keys = steps.map((s) =>
     s.state === "cached" ? [s.key, s.output, s.asset, s.jobId] : s.key,
   );
-  return { doc, frameId, steps, graph: hash(scope.nodeId ? [frameId, keys] : keys) };
+  return {
+    doc,
+    frameId,
+    steps,
+    graph: hash(subgraph ? [frameId, scope.mode, scope.nodeIds, keys] : keys),
+  };
 }

@@ -4,13 +4,15 @@ import { defineTool, type PreToolDecision } from "@deepseek-ai/dsh-tools";
 import type { SelectionRegistry } from "../server/features/conversations/selection.js";
 import type { Workflows } from "../server/features/workflows/service.js";
 import { runAction } from "../shared/schemas/flow-tool.js";
-import type { Plan, Run } from "../shared/schemas/workflow.js";
+import type { Plan, Run, Scope } from "../shared/schemas/workflow.js";
 import { jsonOutput, jsonValue } from "./playbook-tools.js";
 
 function describe(plan: Plan) {
   return {
     canvas_id: plan.canvasId,
     frame_id: plan.frameId,
+    ...(plan.nodeId ? { node_id: plan.nodeId, node_mode: plan.mode ?? "only" } : {}),
+    ...(plan.nodeIds ? { node_ids: plan.nodeIds } : {}),
     model: plan.model?.model,
     steps: plan.steps.map((s) => ({
       id: s.id,
@@ -52,7 +54,7 @@ async function read(
   while (true) {
     signal.throwIfAborted();
     const run = await service.get(id);
-    if (!run || run.canvasId !== canvas || run.nodeId) throw Error("run_not_found");
+    if (!run || run.canvasId !== canvas) throw Error("run_not_found");
     const remaining = end - Date.now();
     if (run.status !== "running" || remaining <= 0) return run;
     await delay(Math.min(500, remaining), undefined, { signal });
@@ -83,7 +85,7 @@ export function installFlowTool(ctx: Context, service: Workflows, selections: Se
       name: "run_flow",
       environment: "independent",
       description:
-        "预览、确认执行、查询或取消画布上的创作流。只在用户检查预览、明确同意计费后确认，不能重复购买。状态未知时只核对原任务。",
+        "预览、确认执行、查询或取消画布上的创作流（整框、单节点、向下游或多选）。只在用户检查预览、明确同意计费后确认，不能重复购买。状态未知时只核对原任务。",
       parameters: {
         action: {
           type: "string",
@@ -93,6 +95,17 @@ export function installFlowTool(ctx: Context, service: Workflows, selections: Se
         },
         canvas_id: { type: "string", description: "画布 ID，默认当前会话页面" },
         frame_id: { type: "string", description: "preview 要执行的完整创作流容器 ID" },
+        node_id: { type: "string", description: "preview 要执行的单个步骤节点 ID" },
+        node_mode: {
+          type: "string",
+          enum: ["only", "downstream"],
+          description: "配合 node_id：only 仅运行此节点，downstream 从此节点向下游执行",
+        },
+        node_ids: {
+          type: "array",
+          items: { type: "string" },
+          description: "preview 要执行的多个节点或容器 ID（容器自动展开成员）",
+        },
         rerun: { type: "boolean", description: "仅明确要求全量重跑时预览，不使用缓存" },
         confirmation_id: { type: "string", description: "confirm 使用同一会话的预览编号" },
         signature: { type: "string", description: "confirm 原样传回预览签名" },
@@ -107,7 +120,15 @@ export function installFlowTool(ctx: Context, service: Workflows, selections: Se
       async execute(args, exec) {
         const sessionId = exec.agent?.session.id;
         if (!sessionId) throw Error("Session required");
-        const { canvas_id, ...input } = args as { canvas_id?: string };
+        const { canvas_id, flow_id, ...input } = args as {
+          canvas_id?: string;
+          flow_id?: string;
+          action?: string;
+        };
+        if (input.action === "preview" && typeof flow_id === "string" && flow_id.trim())
+          throw Error(
+            'run_flow 不直接展开已保存模板。请先调用 draw_canvas({ type: "flow", op: "deploy", flowId }) 展开到画布，再用 frame_id 预览。',
+          );
         const canvasId = canvas_id ?? selections.get(sessionId)?.canvasId;
         if (!canvasId) throw Error("请指定 canvas_id");
         const { signal } = exec;
@@ -115,10 +136,12 @@ export function installFlowTool(ctx: Context, service: Workflows, selections: Se
         const actor = { canvasId, sessionId, signal };
         const a = runAction.parse(input);
         if (a.action === "preview") {
-          const plan = await service.preview(
-            { canvasId, frameId: a.frame_id, rerun: a.rerun },
-            actor,
-          );
+          const scope: Scope = a.frame_id
+            ? { canvasId, frameId: a.frame_id, rerun: a.rerun }
+            : a.node_id
+              ? { canvasId, nodeId: a.node_id, mode: a.node_mode ?? "only" }
+              : { canvasId, nodeIds: a.node_ids ?? [], rerun: a.rerun };
+          const plan = await service.preview(scope, actor);
           return jsonValue({
             ...describe(plan),
             confirmation_id: plan.id,
@@ -139,9 +162,11 @@ export function installFlowTool(ctx: Context, service: Workflows, selections: Se
         if (!a.run_id)
           return jsonValue({
             canvas_id: canvasId,
-            runs: (await service.history(canvasId, true)).map((r) => ({
+            runs: (await service.history(canvasId)).map((r) => ({
               run_id: r.id,
               frame_id: r.frameId,
+              ...(r.nodeId ? { node_id: r.nodeId, node_mode: r.mode ?? "only" } : {}),
+              ...(r.nodeIds ? { node_ids: r.nodeIds } : {}),
               status: r.status,
               created: r.created,
             })),

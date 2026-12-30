@@ -56,7 +56,12 @@ export async function next(tx: AssetTransaction, id: string) {
       step.state = "blocked";
       continue;
     }
-    const current = await compile(tx, run, run.model, run.nodeId ? run.steps : undefined);
+    const current = await compile(
+      tx,
+      run,
+      run.model,
+      run.nodeId || run.nodeIds ? run.steps : undefined,
+    );
     if (current.graph !== run.graph) reject("stale");
     step.state = "running";
     if (step.type === "processing") step.jobId = randomUUID();
@@ -109,7 +114,7 @@ export async function execute(
       undefined,
       {
         runId: run.id,
-        frameId: run.frameId,
+        frameId: step.frameId ?? run.frameId,
         assets: images.map((p) => p.asset ?? ""),
         connection,
         model: run.model ?? null,

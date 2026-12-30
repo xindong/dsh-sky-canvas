@@ -6,8 +6,17 @@ const frameScope = z.strictObject({
   frameId: id,
   rerun: z.boolean().default(false),
 });
-const nodeScope = z.strictObject({ canvasId: id, nodeId: id });
-export const flowScope = z.union([frameScope, nodeScope]);
+const nodeScope = z.strictObject({
+  canvasId: id,
+  nodeId: id,
+  mode: z.enum(["only", "downstream"]).default("only"),
+});
+const selectionScope = z.strictObject({
+  canvasId: id,
+  nodeIds: z.array(id).min(1).max(64),
+  rerun: z.boolean().default(false),
+});
+export const flowScope = z.union([frameScope, nodeScope, selectionScope]);
 export const flowConfirmation = z.strictObject({
   id: z.uuid(),
   signature: z.string().regex(/^[0-9a-f]{64}$/),
@@ -29,6 +38,7 @@ export type Confirmation = z.infer<typeof flowConfirmation>;
 export type FlowModel = { provider: string; model: string };
 export type Step = {
   id: string;
+  frameId?: string;
   type: "text" | "image" | "processing" | "llm";
   inputs: string[];
   prompt: string;
@@ -59,6 +69,8 @@ export type Plan = {
   canvasId: string;
   frameId?: string;
   nodeId?: string;
+  mode?: "only" | "downstream";
+  nodeIds?: string[];
   rerun: boolean;
   id: string;
   signature: string;

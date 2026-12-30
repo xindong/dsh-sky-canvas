@@ -11,21 +11,24 @@ export function record(tx: Pick<AssetTransaction, "select">, id: string) {
   return tx.select().from(table).where(eq(table.id, id)).get();
 }
 export async function latest(tx: AssetTransaction, scope: Scope) {
+  const match =
+    "nodeId" in scope
+      ? and(
+          sql`json_extract(${table.data}, '$.nodeId') = ${scope.nodeId}`,
+          sql`coalesce(json_extract(${table.data}, '$.mode'), 'only') = ${scope.mode ?? "only"}`,
+        )
+      : "nodeIds" in scope
+        ? sql`json_extract(${table.data}, '$.nodeIds') = ${JSON.stringify(scope.nodeIds)}`
+        : and(
+            eq(table.frameId, scope.frameId),
+            sql`json_extract(${table.data}, '$.nodeId') is null`,
+            sql`json_extract(${table.data}, '$.nodeIds') is null`,
+          );
   return (
     await tx
       .select()
       .from(table)
-      .where(
-        and(
-          eq(table.canvasId, scope.canvasId),
-          "nodeId" in scope
-            ? sql`json_extract(${table.data}, '$.nodeId') = ${scope.nodeId}`
-            : and(
-                eq(table.frameId, scope.frameId),
-                sql`json_extract(${table.data}, '$.nodeId') is null`,
-              ),
-        ),
-      )
+      .where(and(eq(table.canvasId, scope.canvasId), match))
       .orderBy(desc(table.created), sql`rowid desc`)
       .limit(1)
       .get()
@@ -38,7 +41,7 @@ export async function save(tx: AssetTransaction, run: Run) {
     .values({
       id,
       canvasId,
-      frameId: frameId ?? run.nodeId ?? reject("scope"),
+      frameId: frameId ?? run.nodeId ?? run.nodeIds?.[0] ?? reject("scope"),
       status,
       created,
       data: run,
@@ -107,7 +110,8 @@ export async function plan(
 ): Promise<Plan> {
   const previous = await latest(tx, scope);
   const single = "nodeId" in scope;
-  if (!single) {
+  const wholeFrame = "frameId" in scope;
+  if (wholeFrame) {
     if (previous?.status === "unknown") await refreshUnknown(tx, previous);
     if (previous?.status === "running" || previous?.status === "unknown") reject(previous.status);
   }
@@ -133,7 +137,7 @@ export async function plan(
     if (s.type === "llm") {
       if (!old.output || old.output !== props.output) continue;
       s.output = old.output;
-      if (s.output !== previousStep?.output) changed.add(s.id);
+      if (s.output !== old.output) changed.add(s.id);
     } else {
       if (!old.jobId || old.jobId !== props.generationId || props.status !== "succeeded") continue;
       const job = (await tx.select().from(jobs).where(eq(jobs.id, old.jobId)).get())?.data;
@@ -141,8 +145,7 @@ export async function plan(
       if (job?.status !== "succeeded" || !primary || !job.assetIds?.includes(primary)) continue;
       s.jobId = job.id;
       s.asset = primary;
-      // A newly selected primary invalidates downstream cache entries.
-      if (primary !== previousStep?.asset) changed.add(s.id);
+      if (primary !== old.asset) changed.add(s.id);
     }
     s.state = "cached";
   }
@@ -179,8 +182,9 @@ export async function plan(
 
 export async function projectText(tx: AssetTransaction, run: Run, step: Step) {
   const doc = await loadDocument(tx, run.canvasId);
+  const parent = step.frameId ?? run.frameId;
   const node = doc?.nodes.find(
-    (n) => n.type === "llm" && n.parentId === run.frameId && n.id === step.id,
+    (n) => n.type === "llm" && n.parentId === parent && n.id === step.id,
   );
   if (!doc || !node) return;
   const props = node.props as Record<string, string>;

@@ -56,6 +56,94 @@ test("runs a target and missing ancestors, then uses a saved output across upstr
   expect(await w.history("a", true)).toEqual([]);
 });
 
+test("downstream mode re-runs reachable descendants while reusing side-branch outputs", async () => {
+  const { workflows: w, edit, requests } = await fixture();
+  await edit((doc) => {
+    doc.nodes.push({ ...doc.nodes[3], id: "side" }, { ...doc.nodes[3], id: "unrelated" });
+    doc.metadata = {
+      connections: [
+        { source: "note", target: "llm", kind: "data" },
+        { source: "llm", target: "first", kind: "data" },
+        { source: "first", target: "last", kind: "data" },
+        { source: "side", target: "last", kind: "data" },
+      ],
+    };
+  });
+  const sidePlan = await w.preview({ canvasId: "a", nodeId: "side" });
+  const sideRun = await finish(w, (await w.confirm(confirm(sidePlan))).id);
+  expect(sideRun.status).toBe("succeeded");
+  const initialFirst = await w.preview({ canvasId: "a", nodeId: "first" });
+  await finish(w, (await w.confirm(confirm(initialFirst))).id);
+  expect(requests).toHaveLength(2);
+
+  const down = await w.preview({ canvasId: "a", nodeId: "first", mode: "downstream" });
+  expect(down.mode).toBe("downstream");
+  expect(down.steps.map((s) => [s.id, s.state])).toEqual([
+    ["llm", "cached"],
+    ["first", "pending"],
+    ["side", "cached"],
+    ["last", "pending"],
+  ]);
+  const downRun = await finish(w, (await w.confirm(confirm(down))).id);
+  expect(downRun.status).toBe("succeeded");
+  expect(requests).toHaveLength(4);
+});
+
+test("selection scope expands frames, caches unchanged targets, and supports multi-frame runs", async () => {
+  const { workflows: w, edit, requests, prompts } = await fixture();
+  const expanded = await w.preview({ canvasId: "a", nodeIds: [scope.frameId] });
+  expect(expanded.frameId).toBe(scope.frameId);
+  expect(expanded.steps.map((s) => s.id)).toEqual(["note", "llm", "first", "last"]);
+  const firstRun = await finish(w, (await w.confirm(confirm(expanded))).id);
+  expect(firstRun.status).toBe("succeeded");
+  expect(requests).toHaveLength(2);
+
+  const cached = await w.preview({ canvasId: "a", nodeIds: ["first", "last"] });
+  expect(cached.steps.map((s) => [s.id, s.state])).toEqual([
+    ["llm", "cached"],
+    ["first", "cached"],
+    ["last", "cached"],
+  ]);
+  const rerun = await w.preview({ canvasId: "a", nodeIds: ["last"], rerun: true });
+  expect(rerun.steps.map((s) => [s.id, s.state])).toEqual([
+    ["note", "input"],
+    ["llm", "pending"],
+    ["first", "pending"],
+    ["last", "pending"],
+  ]);
+
+  await edit((doc) => {
+    doc.nodes.push(
+      { ...doc.nodes[0], id: "frame2" },
+      { ...doc.nodes[1], id: "note2", parentId: "frame2", props: { text: "lantern" } },
+      {
+        ...doc.nodes[2],
+        id: "llm2",
+        parentId: "frame2",
+        props: { prompt: "glow", status: "idle" },
+      },
+    );
+    const connections = doc.metadata?.connections;
+    if (!Array.isArray(connections)) throw Error("fixture");
+    connections.push({
+      source: "note2",
+      target: "llm2",
+      kind: "data",
+    });
+  });
+  const multi = await w.preview({ canvasId: "a", nodeIds: ["last", "frame2"] });
+  expect(multi.frameId).toBeUndefined();
+  expect(multi.steps.map((s) => [s.id, s.state])).toEqual([
+    ["first", "cached"],
+    ["last", "cached"],
+    ["note2", "input"],
+    ["llm2", "pending"],
+  ]);
+  const multiRun = await finish(w, (await w.confirm(confirm(multi))).id);
+  expect(multiRun.status).toBe("succeeded");
+  expect(prompts).toContain("lantern\n\nglow");
+});
+
 test("a free-canvas step uses root input links and leaves unrelated root nodes alone", async () => {
   const { workflows: w, edit, requests, prompts } = await fixture();
   await edit((doc) => {

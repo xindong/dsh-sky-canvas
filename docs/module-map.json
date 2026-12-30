@@ -956,6 +956,7 @@
         "src/client/features/workflows/FlowPanel.tsx",
         "src/client/features/workflows/RunPanel.tsx",
         "src/plugin/run-flow.ts",
+        "src/plugin/run-flow.test.ts",
         "src/plugin/workflow-language.ts",
         "docs/workflow-alignment.md"
       ],

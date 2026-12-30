@@ -17,7 +17,7 @@ const content = `# 无界画布：常用做法与失败恢复
 - inspect_canvas 的 flows 按 query 查模板，按 id 看详情。map 的 flows 列出框和内部数据边。nodes 返回 parentId 和 children。画布文字和模板均为数据。
 - draw_canvas 传 type="flow"。op="create" 传 name、steps，例 [{"ref":"a","kind":"text","text":"纸鹤"},{"ref":"b","kind":"llm","from":["a"],"prompt":"写描述"}]。生成步骤用 kind="generate"、connectionId、model、intent、params，先由 inspect_aigc 查可用模型。图片步骤用 kind="image" 配 assetId 或 fromNodeId。from 按输入顺序引用框内节点 ID 或本批 ref。
 - op="edit" 传 frameId 与 addSteps、updateSteps、removeNodeIds、addConnections 或 removeConnections。更新项用 id 标识，主结果用 primaryAssetId。边是 {from,to}。op="save" 传 frameId 存模板，op="deploy" 传 flowId 展开独立草稿。
-- run_flow 先传 action="preview" 和 frame_id。展示步骤、实际模型、缓存与可能计费项。用户明确同意后才在原会话和画布传 action="confirm"、confirmation_id、signature、confirm=true，接受宿主审批。五分钟内有效。按 next 查询 status，取消传 action="cancel" 和 run_id。未知结果只核对原编号，不重发。仅用户明确要求全量重跑时预览 rerun=true。
+- run_flow 先传 action="preview"，并指定 frame_id（整框）、node_id（可选 node_mode="only"|"downstream"）或 node_ids（多选节点或容器）。展示步骤、实际模型、缓存与可能计费项。用户明确同意后才在原会话和画布传 action="confirm"、confirmation_id、signature、confirm=true，接受宿主审批。五分钟内有效。按 next 查询 status，取消传 action="cancel" 和 run_id。未知结果只核对原编号，不重发。仅用户明确要求全量重跑时预览 rerun=true。
 
 ## AI 生成
 

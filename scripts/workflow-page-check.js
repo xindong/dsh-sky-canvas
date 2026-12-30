@@ -124,7 +124,7 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     };
     await open(name, fixture);
 
-    const menu = async (x, y, useEditor = false) => {
+    const menu = async (x, y, mode = "only") => {
       const host = board();
       const rect = host.getBoundingClientRect();
       const panel = host
@@ -143,14 +143,18 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
           clientY: rect.top + height / 2 + (y - 252) * scale,
         }),
       );
+      const pattern =
+        mode === "downstream"
+          ? /从此节点向下游执行|Run Downstream From Here/
+          : /仅运行此节点|Run This Step/;
       const run = await waitFor(
         () =>
           [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
-            /仅运行此节点|Run This Step/.test(el.textContent),
+            pattern.test(el.textContent),
           ),
-        "Single-step context action missing",
+        "Workflow step context action missing",
       );
-      if (useEditor) {
+      if (mode === "editor") {
         document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
         const editor = await waitFor(() => {
           const item = button(/^(开始生成|Generate)$/);
@@ -224,12 +228,34 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       "frame node context menu, confirmation, exact once, existing result reuse, unrelated node skipped",
     );
 
-    await menu(110, 398, true);
+    await menu(110, 140, "downstream");
     await waitFor(
       () => previews.length === 3 && button(/^(确认执行|Confirm and run)$/),
+      "Downstream preview missing",
+    );
+    const downstream = previews[2];
+    assert(
+      downstream.nodeId === "upstream" &&
+        downstream.mode === "downstream" &&
+        downstream.steps.map((s) => s.id).join() === "upstream,target" &&
+        count(downstream.steps, "pending") === 2,
+      "Downstream preview must schedule anchor and reachable target",
+    );
+    await click(/^(确认执行|Confirm and run)$/);
+    await settled(downstream.id);
+    assert((await calls()) === initialCalls + 5, "Downstream steps did not execute once");
+    assert(
+      (await read()).nodes.find((n) => n.id === "other")?.props.status === "idle",
+      "Unrelated node ran during downstream execution",
+    );
+    checks.push("downstream context menu re-runs reachable descendants only");
+
+    await menu(110, 398, "editor");
+    await waitFor(
+      () => previews.length === 4 && button(/^(确认执行|Confirm and run)$/),
       "Root preview missing",
     );
-    const root = previews[2];
+    const root = previews[3];
     assert(
       root.nodeId === "root" &&
         !root.frameId &&
@@ -243,7 +269,7 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     const history = await request(`/workflows/history/${fixture}`);
     assert(
       history.find((r) => r.id === root.id)?.status === "succeeded" &&
-        (await calls()) === initialCalls + 4,
+        (await calls()) === initialCalls + 6,
       "Root run missing from history or was submitted twice",
     );
     checks.push("free-canvas editor, writeback, and persisted run history");
