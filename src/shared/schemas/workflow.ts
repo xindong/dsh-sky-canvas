@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 const id = z.string().min(1).max(200);
+const playbookIds = z
+  .array(z.string().trim().min(1).max(200))
+  .max(8)
+  .transform((items) => [...new Set(items)]);
+
 const frameScope = z.strictObject({
   canvasId: id,
   frameId: id,
@@ -27,10 +32,12 @@ export const flowDraft = z.object({
   intent: z.string().trim().max(8000).default(""),
   target: z.string().min(1).max(240),
   options: z.record(z.string(), z.string().max(64)).default({}),
+  playbookIds: playbookIds.optional(),
 });
 export const llmDraft = z.object({
-  prompt: z.string().trim().max(8000),
+  prompt: z.string().trim().max(8000).default(""),
   outputFormat: z.enum(["text", "json"]).default("text"),
+  playbookIds: playbookIds.optional(),
 });
 export const noteInput = z.object({ text: z.string().trim().min(1).max(8000) });
 export type Scope = z.infer<typeof flowScope>;
@@ -42,6 +49,7 @@ export type Step = {
   type: "text" | "image" | "processing" | "llm";
   inputs: string[];
   prompt: string;
+  playbookIds?: string[];
   state:
     | "input"
     | "cached"

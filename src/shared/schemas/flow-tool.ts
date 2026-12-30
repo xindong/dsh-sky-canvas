@@ -3,6 +3,10 @@ import { flowConfirmation, flowDraft, llmDraft, noteInput } from "./workflow.js"
 
 const id = z.string().trim().min(1).max(200);
 const ids = z.array(id).max(64);
+const playbookIds = z
+  .array(id)
+  .max(8)
+  .transform((list) => [...new Set(list)]);
 const name = z.string().trim().min(1).max(100);
 const position = z.number().finite().min(-1e7).max(1e7);
 const at = { x: position.optional(), y: position.optional() };
@@ -14,9 +18,17 @@ const generation = {
   connectionId: z.uuid(),
   model: id,
   params: flowDraft.shape.options,
+  playbookIds: playbookIds.optional(),
 };
 const step = z.discriminatedUnion("kind", [
-  z.strictObject({ ...common, kind: z.literal("text"), text: noteInput.shape.text }),
+  z
+    .strictObject({
+      ...common,
+      kind: z.literal("text"),
+      text: noteInput.shape.text.optional(),
+      content: noteInput.shape.text.optional(),
+    })
+    .refine((v) => Boolean(v.text ?? v.content)),
   z
     .strictObject({
       ...common,
@@ -33,13 +45,16 @@ const update = z.strictObject({
   id,
   name: name.optional(),
   text: noteInput.shape.text.optional(),
-  prompt: llmDraft.shape.prompt.optional(),
+  content: noteInput.shape.text.optional(),
+  prompt: llmDraft.shape.prompt.removeDefault().optional(),
   outputFormat: llmDraft.shape.outputFormat.removeDefault().optional(),
+  playbookIds: playbookIds.optional(),
   intent: generation.intent.removeDefault().optional(),
   connectionId: generation.connectionId.optional(),
   model: id.optional(),
   params: generation.params.removeDefault().optional(),
   primaryAssetId: id.optional(),
+  coverIndex: z.number().int().min(0).max(63).optional(),
 });
 const type = z.literal("flow");
 const description = z.string().max(8000).optional();
@@ -72,7 +87,13 @@ export const writeFlow = z.discriminatedUnion("op", [
     relayout: z.boolean().default(false),
   }),
   z.strictObject({ type, op: z.literal("deploy"), flowId: z.uuid(), ...at }),
-  z.strictObject({ type, op: z.literal("save"), frameId: id, name: name.optional() }),
+  z.strictObject({
+    type,
+    op: z.literal("save"),
+    frameId: id,
+    name: name.optional(),
+    description: z.string().trim().max(400).optional(),
+  }),
 ]);
 export type FlowWrite = z.infer<typeof writeFlow>;
 export type Addition = z.infer<typeof step>;

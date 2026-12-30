@@ -7,6 +7,7 @@ import { request } from "./api.ts";
 type Props = { engine: ReadyBoard; canvasId: string };
 export function SaveTemplate({ engine, canvasId, frameId }: Props & { frameId: string }) {
   const [name, edit] = useState<string>();
+  const [description, setDescription] = useState("");
   const [busy, lock] = useState(false);
   const english = en();
   if (name === undefined)
@@ -14,21 +15,32 @@ export function SaveTemplate({ engine, canvasId, frameId }: Props & { frameId: s
       <button
         className={btn}
         type="button"
-        onClick={() => edit(engine.board.nodes.get(frameId)?.name ?? "")}
+        onClick={() => {
+          const frame = engine.board.nodes.get(frameId);
+          edit(frame?.name ?? "");
+          setDescription(
+            String((frame?.props as { description?: string } | undefined)?.description ?? ""),
+          );
+        }}
       >
         {english ? "Save template" : "存创作流"}
       </button>
     );
   return (
     <form
-      className={row}
+      className="sky:flex sky:flex-col sky:gap-1.5"
       onSubmit={async (e) => {
         e.preventDefault();
         if (busy || !name.trim()) return;
         lock(true);
         try {
           await engine.save();
-          await request("templates", { canvasId, frameId, name });
+          await request("templates", {
+            canvasId,
+            frameId,
+            name,
+            description: description.trim(),
+          });
           edit(undefined);
           notify(english ? "Workflow saved" : "创作流已保存");
         } catch {
@@ -45,12 +57,22 @@ export function SaveTemplate({ engine, canvasId, frameId }: Props & { frameId: s
         onChange={(e) => edit(e.target.value)}
         aria-label={english ? "Template name" : "创作流名称"}
       />
-      <button type="submit" disabled={busy || !name.trim()} className={btn}>
-        {english ? "Save" : "保存模板"}
-      </button>
-      <button type="button" className={btn} onClick={() => edit(undefined)}>
-        {english ? "Cancel" : "取消"}
-      </button>
+      <input
+        maxLength={400}
+        className={field + " sky:w-full"}
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        placeholder={english ? "Optional description" : "可选说明"}
+        aria-label={english ? "Template description" : "创作流说明"}
+      />
+      <div className={row}>
+        <button type="submit" disabled={busy || !name.trim()} className={btn}>
+          {english ? "Save" : "保存模板"}
+        </button>
+        <button type="button" className={btn} onClick={() => edit(undefined)}>
+          {english ? "Cancel" : "取消"}
+        </button>
+      </div>
     </form>
   );
 }

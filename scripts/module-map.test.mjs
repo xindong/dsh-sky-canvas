@@ -4,14 +4,23 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import map from "../docs/module-map.json";
+import { composerHints, exampleAt, groupOf } from "../src/client/features/composer/hints.ts";
 import {
   categoryOf,
   extensionLabel,
   formatBytes,
 } from "../src/client/features/previews/cards/file-info.ts";
+import { frameBox } from "../src/shared/board/frames.ts";
+import { planTidyMoves } from "../src/shared/board/tidy.ts";
 import { cleanEdges, isotonic } from "../src/shared/board/tidyFans.ts";
 import { ceilTo, floorTo, roundTo, shelf, skyline } from "../src/shared/board/tidyPack.ts";
 import { playbookFromMarkdown, playbookToMarkdown } from "../src/shared/playbooks/markdown.ts";
+import {
+  normalizePlaybookKeywords,
+  scorePlaybook,
+  searchPlaybooks,
+} from "../src/shared/playbooks/search.ts";
+import { cleanGeneral, resolveGeneral } from "../src/shared/settings.ts";
 import { load, pair } from "./module-map.mjs";
 
 const script = join(import.meta.dirname, "module-map.mjs");
@@ -185,6 +194,68 @@ test("04 displays names and sizes without reading files", () => {
   expect(extensionLabel("draft.ZIP?rev=2")).toBe("ZIP");
   expect(categoryOf("", "model/gltf-binary")).toBe("model");
   expect(formatBytes(1536)).toBe("1.5 KB");
+});
+
+test("05 normalizes general display settings while dropping defaults and legacy keys", () => {
+  expect(cleanGeneral({ grid: "dots", wheel: "mouse", track: true, motion: "invalid" })).toEqual({
+    wheel: "mouse",
+  });
+  expect(resolveGeneral({ snap: "grid" })).toEqual({
+    grid: "dots",
+    motion: "system",
+    wheel: "trackpad",
+    snap: "grid",
+  });
+});
+
+test("06 normalizes keywords, ranks playbook matches, and ties by usage count", () => {
+  expect(normalizePlaybookKeywords("赛博, 霓虹、赛博  夜景")).toEqual(["赛博", "霓虹", "夜景"]);
+  const base = {
+    description: "光影",
+    whenToUse: "海报",
+    keywords: ["霓虹"],
+    body: "高对比",
+    source: "mine",
+  };
+  const a = { ...base, id: "pb_1", name: "霓虹街景", uses: 1 };
+  const b = { ...base, id: "pb_2", name: "霓虹街景", uses: 5 };
+  expect(scorePlaybook(a, "霓虹")).toBeGreaterThan(0.5);
+  const res = searchPlaybooks([a, b], "霓虹", { page: 9, pageSize: 10 });
+  expect([res.page, res.items.map((x) => x.id)]).toEqual([1, ["pb_2", "pb_1"]]);
+});
+
+test("07 groups canvas node types and wraps example indices", () => {
+  expect([groupOf("image"), groupOf("markdown"), groupOf("processing")]).toEqual([
+    "image",
+    "text",
+    "file",
+  ]);
+  const hints = composerHints(["image"], { locale: "en" });
+  expect(exampleAt(hints, -1)).toBe(hints.examples.at(-1));
+  expect(exampleAt({ lead: "empty", examples: [] }, 0)).toBeUndefined();
+});
+
+test("08 fits non-empty frames to children and shrinks oversized frames during whole-canvas tidy", () => {
+  expect(frameBox({ x: 10, y: 20, width: 100, height: 100 }, [])).toEqual({
+    x: 10,
+    y: 20,
+    width: 720,
+    height: 400,
+  });
+  expect(
+    frameBox({ x: 0, y: 0, width: 720, height: 400 }, [{ x: 100, y: 120, width: 200, height: 80 }]),
+  ).toEqual({
+    x: 76,
+    y: 32,
+    width: 248,
+    height: 192,
+  });
+  const moves = planTidyMoves([
+    { id: "f", type: "frame", x: 0, y: 0, width: 1400, height: 900 },
+    { id: "c", type: "text", parentId: "f", x: 100, y: 120, width: 200, height: 80 },
+    { id: "r", type: "text", x: 50, y: 50, width: 200, height: 80 },
+  ]);
+  expect(moves.find((m) => m.id === "f")?.size).toEqual({ width: 248, height: 192 });
 });
 
 test("56 and 57 require implemented interfaces on both sides", () => {

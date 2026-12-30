@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
+import { composeStepPrompt } from "../../../shared/playbooks/step-prompt.js";
+import type { PlaybookRecord } from "../../../shared/playbooks/types.js";
 import { active, type Job } from "../../../shared/schemas/generation.js";
 import type { FlowModel, Run, Step } from "../../../shared/schemas/workflow.js";
 import { jobs } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import type { Generation } from "../generation/service.js";
 import { compile, reject } from "./compile.js";
+import { resolveStepPlaybooks } from "./step-playbooks.js";
 import { projectText, record, save } from "./store.js";
 
 export type Language = {
@@ -42,7 +45,8 @@ export async function next(tx: AssetTransaction, id: string) {
           ? (await tx.select().from(jobs).where(eq(jobs.id, step.jobId)).get())?.data
           : undefined;
         reconcile(step, job?.flow?.runId === id ? job : undefined);
-        if (step.state === "running") return { run, step, resume: true };
+        if (step.state === "running")
+          return { run, step, resume: true, playbooks: [] as PlaybookRecord[] };
       }
     }
     if (step.state !== "pending") continue;
@@ -63,11 +67,14 @@ export async function next(tx: AssetTransaction, id: string) {
       run.nodeId || run.nodeIds ? run.steps : undefined,
     );
     if (!current.graphs.includes(run.graph)) reject("stale");
+    const playbooks = step.playbookIds?.length
+      ? await resolveStepPlaybooks(tx, step.playbookIds)
+      : [];
     step.state = "running";
     if (step.type === "processing") step.jobId = randomUUID();
     else await projectText(tx, run, step);
     await save(tx, run);
-    return { run, step, resume: false };
+    return { run, step, resume: false, playbooks };
   }
   settle(run);
   await save(tx, run);
@@ -79,9 +86,14 @@ export async function execute(
   work: NonNullable<Awaited<ReturnType<typeof next>>>,
   signal: AbortSignal,
 ) {
-  const { run, step, resume } = work;
+  const { run, step, resume, playbooks } = work;
   const parents = step.inputs.flatMap((i) => run.steps.find((p) => p.id === i) ?? []);
-  const text = [...parents.map((p) => p.output), step.prompt].filter(Boolean).join("\n\n");
+  const rawText = [...parents.map((p) => p.output), step.prompt].filter(Boolean).join("\n\n");
+  const text = composeStepPrompt(
+    playbooks,
+    rawText,
+    step.type === "llm" && step.format === "json" ? 7850 : 7900,
+  );
   const images = parents.filter((p) => p.asset);
   signal.throwIfAborted();
   if (step.type === "llm" && run.model) {
