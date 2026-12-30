@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createBoardCore } from "pixiboardjs/core";
+import { tidyCanvas } from "../../server/features/canvases/agent-operations.ts";
+import { createNodeTypeRegistry } from "./node-types.ts";
 import { planTidyMoves, type TidyNodeLike, tidyLayout } from "./tidy.ts";
 
 const node = (id: string, width: number, height: number, x = 0, y = 0): TidyNodeLike => ({
@@ -62,5 +65,31 @@ describe("planTidyMoves with frames and edges", () => {
       ).toEqual(["a", "b"]);
     }
     expect(planTidyMoves(list, { frameId: "f2" })).toEqual([]);
+  });
+
+  test("server tidyCanvas shrinks oversized frames to frameBox so adjacent nodes never overlap", () => {
+    const core = createBoardCore({ nodeTypes: createNodeTypeRegistry() });
+    core.nodes.create({ id: "f1", type: "frame", x: 0, y: 0, width: 1600, height: 1200 });
+    core.nodes.create({
+      id: "c1",
+      type: "text",
+      parentId: "f1",
+      x: 100,
+      y: 100,
+      width: 200,
+      height: 120,
+    });
+    core.nodes.create({ id: "n2", type: "text", x: 50, y: 50, width: 200, height: 120 });
+    tidyCanvas(core, { type: "tidy" });
+    const f1 = core.nodes.get("f1");
+    const n2 = core.nodes.get("n2");
+    if (!f1 || !n2) throw Error("missing nodes");
+    expect([f1.width, f1.height]).toEqual([248, 232]);
+    const separated =
+      f1.x + f1.width <= n2.x ||
+      n2.x + n2.width <= f1.x ||
+      f1.y + f1.height <= n2.y ||
+      n2.y + n2.height <= f1.y;
+    expect(separated).toBeTrue();
   });
 });

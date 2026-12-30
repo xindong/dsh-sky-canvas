@@ -25,19 +25,15 @@ export type TidyNodeLike = {
 };
 export type TidyArea = { x?: number; y?: number; width: number; height: number };
 export type TidyPlaced = { id: string; x: number; y: number };
-export type TidyMove = { id: string; from: { x: number; y: number }; to: { x: number; y: number } };
+export type TidyMove = {
+  id: string;
+  from: { x: number; y: number };
+  to: { x: number; y: number };
+  size?: { width: number; height: number };
+};
 
-const LABELLED_TYPES = new Set([
-  "image",
-  "video",
-  "audio",
-  "model",
-  "html",
-  "markdown",
-  "text-file",
-  "file",
-  "frame",
-]);
+const LABELLED = "image,video,audio,model,html,markdown,text-file,file,frame";
+const LABELLED_TYPES = new Set(LABELLED.split(","));
 const hasTopLabel = (type: string) => LABELLED_TYPES.has(type);
 const GAP = 40,
   LABEL = 28,
@@ -180,16 +176,22 @@ export function planTidyMoves(
     x: Math.round(Math.min(...targets.map((n) => n.x)) / step) * step,
     y: Math.round(Math.min(...targets.map((n) => n.y)) / step) * step,
   };
+  const original = new Map(allNodes.map((n) => [n.id, n]));
   const byId = new Map(targets.map((n) => [n.id, n]));
   return placed.flatMap((p) => {
     const root = byId.get(p.id);
     if (!root) return [];
     const dx = origin.x + p.x - root.x,
       dy = origin.y + p.y - root.y;
-    return [root, ...(children.get(root.id) ?? [])].map((n) => ({
-      id: n.id,
-      from: { x: n.x, y: n.y },
-      to: { x: n.x + dx, y: n.y + dy },
-    }));
+    return [root, ...(children.get(root.id) ?? [])].map((n) => {
+      const prev = original.get(n.id) ?? n;
+      const resized = prev.width !== n.width || prev.height !== n.height;
+      return {
+        id: n.id,
+        from: { x: prev.x, y: prev.y },
+        to: { x: n.x + dx, y: n.y + dy },
+        ...(resized ? { size: { width: n.width, height: n.height } } : {}),
+      };
+    });
   });
 }

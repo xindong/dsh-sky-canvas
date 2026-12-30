@@ -54,7 +54,7 @@ export function tidyBoard(board: PixiBoard, host: HTMLElement, frameId?: string)
     board.transaction(
       "Tidy",
       () => {
-        for (const move of moves) board.nodes.update(move.id, { x: move.to.x, y: move.to.y });
+        for (const move of moves) board.nodes.update(move.id, { ...move.to, ...move.size });
       },
       { origin: "ui" },
     );

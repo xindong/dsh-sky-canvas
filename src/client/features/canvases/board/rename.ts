@@ -1,9 +1,24 @@
 // Source: Cindy sky-canvas board/textEdit.ts beginNodeRename (MIT).
 import type { PixiBoard } from "pixiboardjs";
+import type { JsonValue } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
 import { mediaContentRect } from "../../previews/cards/media-state.ts";
-import { isMedia, mediaNode } from "../../previews/controls/media-utils.ts";
+import { isMedia, type MediaNode, mediaNode } from "../../previews/controls/media-utils.ts";
 import { nodeName } from "./labels.ts";
+
+export function renamePatch(node: MediaNode, next: string) {
+  if (isMedia(node.type)) return { name: next, props: { ...node.props, name: next } };
+  const { name: _legacy, ...rest } = node.props;
+  const primary = node.assetRefs?.primary?.assetId;
+  const meta = rest.outputMeta as Record<string, Record<string, JsonValue>> | undefined;
+  if (node.type === "processing" && primary && meta?.[primary]) {
+    return {
+      name: next,
+      props: { ...rest, outputMeta: { ...meta, [primary]: { ...meta[primary], name: next } } },
+    };
+  }
+  return "name" in node.props ? { name: next, props: rest } : { name: next };
+}
 
 /** 名称就地编辑：输入框盖在媒体名称标签的位置，类型标签保留。 */
 export function beginNodeRename(
@@ -93,15 +108,9 @@ export function beginNodeRename(
     const node = mediaNode(board, nodeId);
     const next = input.value.trim();
     if (!cancelled && node && next && next !== nodeName(node))
-      board.transaction(
-        "Rename node",
-        () =>
-          board.nodes.update(nodeId, {
-            name: next,
-            ...(isMedia(node.type) ? { props: { ...node.props, name: next } } : {}),
-          }),
-        { origin: "ui" },
-      );
+      board.transaction("Rename node", () => board.nodes.update(nodeId, renamePatch(node, next)), {
+        origin: "ui",
+      });
     close();
   });
   overlay.appendChild(input);

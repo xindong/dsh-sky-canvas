@@ -141,3 +141,27 @@ test("frame nudge moves children, hitNode prefers children, and selection obeys 
     60, 110, 155,
   ]);
 });
+
+test("renaming a frame with legacy props.name clears stale props.name and displays the new name", async () => {
+  const { mediaNode } = await import("../../previews/controls/media-utils.ts");
+  const { nodeName } = await import("./labels.ts");
+  const { renamePatch } = await import("./rename.ts");
+  const core = createBoardCore({ nodeTypes: createNodeTypeRegistry() });
+  core.nodes.create({
+    id: "F",
+    type: "frame",
+    name: "Old",
+    x: 0,
+    y: 0,
+    width: 720,
+    height: 400,
+    props: { name: "Old", description: "keep" },
+  });
+  const before = mediaNode(core as unknown as PixiBoard, "F");
+  if (!before) throw Error("missing frame");
+  core.nodes.update("F", renamePatch(before, "New"));
+  const after = mediaNode(core as unknown as PixiBoard, "F");
+  if (!after) throw Error("missing frame");
+  expect(nodeName(after)).toBe("New");
+  expect(after.props).toEqual({ description: "keep" });
+});
