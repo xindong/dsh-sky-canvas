@@ -79,7 +79,7 @@ export class Templates {
       return summarizeTemplateGraph(id, finalName, created, graph);
     });
   }
-  import(raw: unknown) {
+  async import(raw: unknown) {
     let parsed: ReturnType<typeof parseImportedTemplate>;
     try {
       parsed = parseImportedTemplate(raw);

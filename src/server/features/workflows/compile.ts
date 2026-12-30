@@ -98,7 +98,8 @@ export async function compile(
       if (!model) reject("model");
       const { prompt, outputFormat, playbookIds } = llmDraft.parse(node.props);
       const pbs = await resolveStepPlaybooks(tx, playbookIds);
-      if (images.length || (!inputs.length && !prompt && !pbs.length)) reject("llm_input");
+      const hasBody = pbs.some((p) => p.body.trim().length > 0);
+      if (images.length || (!inputs.length && !prompt && !hasBody)) reject("llm_input");
       if (pbs.length) pbDigest = pbs.map((p) => [p.id, p.updatedAt ?? "", p.body]);
       step = {
         ...base,
@@ -112,14 +113,11 @@ export async function compile(
     } else if (type === "processing") {
       const draft = flowDraft.parse((node.props as { draft?: unknown })?.draft);
       const pbs = await resolveStepPlaybooks(tx, draft.playbookIds);
+      const hasBody = pbs.some((p) => p.body.trim().length > 0);
       if (pbs.length) pbDigest = pbs.map((p) => [p.id, p.updatedAt ?? "", p.body]);
       if (draft.target.split("/").length !== 2) reject("provider");
       const [providerId, name] = draft.target.split("/");
-      const fallbackPrompt = pbs.length
-        ? "playbook"
-        : inputs.length > images.length
-          ? "upstream"
-          : "";
+      const fallbackPrompt = hasBody ? "playbook" : inputs.length > images.length ? "upstream" : "";
       const input = generationSchema.parse({
         id: randomUUID(),
         providerId,

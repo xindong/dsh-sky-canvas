@@ -60,12 +60,28 @@ test("templates expose topology metadata, search, uses counter, and .skyflow.jso
     assetRefs: { primary: { assetId: "missing_asset", variant: "original" } },
   });
   await expect(templates.import(badImg)).rejects.toThrow("missing_image");
+  await expect(
+    templates.import({
+      graph: {
+        nodes: [{ type: "frame" }, { id: "n1", type: "text", props: { text: "hi" } }],
+        edges: [],
+      },
+    }),
+  ).rejects.toThrow("invalid_template");
+
+  const smallLong = structuredClone(exported);
+  smallLong.template.nodes[0].width = 8;
+  smallLong.template.nodes[0].name = "L".repeat(300);
+  const reimported = await templates.import(smallLong);
+  expect(reimported.slots[0].name).toHaveLength(300);
 });
 
 test("step playbookIds inject into LLM & generation prompts and invalidate cache on playbook edit", async () => {
   const { workflows: w, service, prompts, requests } = await fixture();
   const cfg = (await service.catalog.list())[0];
   const pbStore = new PlaybookStore(w.db);
+  const emptyPb = await pbStore.edit({ op: "create", name: "Empty Guide", body: "   " });
+  if (!("id" in emptyPb) || !emptyPb.id) throw Error("missing empty playbook id");
   const createdPb = await pbStore.edit({
     op: "create",
     name: "Studio Lighting",
@@ -74,6 +90,28 @@ test("step playbookIds inject into LLM & generation prompts and invalidate cache
   if (!("id" in createdPb) || !createdPb.id) throw Error("missing playbook id");
   const pbId = createdPb.id;
   const sig = AbortSignal.timeout(5000);
+
+  const emptyFlow = (await authorFlow(
+    w.db,
+    "b",
+    {
+      type: "flow",
+      op: "create",
+      name: "Empty PB",
+      steps: [
+        {
+          ref: "g0",
+          kind: "generate",
+          connectionId: cfg.id,
+          model: cfg.models[0],
+          intent: "",
+          playbookIds: [emptyPb.id],
+        },
+      ],
+    },
+    sig,
+  )) as unknown as { frameId: string };
+  await expect(w.preview({ canvasId: "b", frameId: emptyFlow.frameId })).rejects.toThrow();
 
   await expect(
     authorFlow(

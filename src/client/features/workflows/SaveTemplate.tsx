@@ -39,7 +39,7 @@ export function SaveTemplate({ engine, canvasId, frameId }: Props & { frameId: s
             canvasId,
             frameId,
             name,
-            ...(description.trim() ? { description: description.trim() } : {}),
+            description: description.trim(),
           });
           edit(undefined);
           notify(english ? "Workflow saved" : "创作流已保存");
