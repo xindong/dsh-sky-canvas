@@ -8,6 +8,7 @@ export const nodeSchema = z
   .object({
     id,
     type: z.enum([...NODE_TYPES, "connection"]),
+    parentId: id.optional(),
     typeVersion: z.literal(1),
     name: z.string().max(1000).optional(),
     x: position,

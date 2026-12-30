@@ -9,6 +9,7 @@ export const labels: Record<string, [string, string]> = {
   idle: ["点击开始生成", "Click to generate"],
   submitting: ["提交中", "Submitting"],
   running: ["生成中", "Generating"],
+  succeeded: ["已完成", "Completed"],
   unknown: ["待核实", "Check status"],
   cancelled: ["已取消", "Cancelled"],
   failed: ["已失败", "Failed"],

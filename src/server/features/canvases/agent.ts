@@ -6,7 +6,7 @@ import { createNodeTypeRegistry, NODE_TYPES } from "../../../shared/board/node-t
 import type { CanvasDatabase } from "../../db/index.js";
 import { agentAssetServices, prepareImports } from "../assets/agent-import.js";
 import { resolveDeletePairs, tidyCanvas, viewCanvas } from "./agent-operations.js";
-import { loadDocument, persistDocument } from "./documents.js";
+import { loadDocument, persistDocument, validateDocument } from "./documents.js";
 import { hasImportSources, type ImportTracker } from "./importing.js";
 
 export async function callCanvasAgent(
@@ -49,7 +49,9 @@ async function runCanvasAgent(
       const tools = createPixiBoardAgentTools(
         createBoardCapabilities(core, agentAssetServices(tx, document, prepared)),
         {
-          nodeTypes: NODE_TYPES.filter((type) => type !== "processing"),
+          nodeTypes: NODE_TYPES.filter(
+            (type) => type !== "processing" && type !== "frame" && type !== "llm",
+          ),
           reads: ["map", "nodes", "assets"],
           sources: { content: true, url: true, file: true },
           locale: "zh-CN",
@@ -79,7 +81,8 @@ async function runCanvasAgent(
       signal?.throwIfAborted();
       // Throwing rolls back assets imported by a batch that later fails validation.
       if (!result.ok) throw new AgentBatchError(result);
-      if (operation === "canvas.write") await persistDocument(tx, canvasId, core.document.toJSON());
+      if (operation === "canvas.write")
+        await persistDocument(tx, canvasId, validateDocument(core.document.toJSON()));
       return {
         ...result,
         ...(operation === "canvas.read" && document.viewport

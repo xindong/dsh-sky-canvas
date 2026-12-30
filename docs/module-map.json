@@ -100,7 +100,12 @@
     {
       "id": "10",
       "name": "节点定义与文档",
-      "paths": ["src/shared/board/node-types.ts", "src/shared/schemas/document.schema.ts"],
+      "paths": [
+        "src/shared/board/node-types.ts",
+        "src/shared/schemas/document.schema.ts",
+        "src/shared/board/flow-links.ts",
+        "src/client/features/previews/cards/flowCard.ts"
+      ],
       "mode": "interface",
       "notes": "注册表与严格文档校验同步维护，禁止丢弃未知字段后静默保存。",
       "targetSuffix": "src/shared/board/node-types.ts",
@@ -114,7 +119,8 @@
         "src/client/features/canvases/board/engine.ts",
         "src/client/features/canvases/board/disposal.ts",
         "src/client/features/canvases/board/disposal.test.ts",
-        "src/client/features/canvases/board/emitter.ts"
+        "src/client/features/canvases/board/emitter.ts",
+        "src/client/features/canvases/board/connections.ts"
       ],
       "mode": "interface",
       "notes": "由本地引擎负责挂载及释放，保持纹理、监听和销毁顺序。",
@@ -740,10 +746,12 @@
         "src/client/features/generation/create.ts",
         "src/client/features/generation/generation.test.ts",
         "src/client/features/generation/menu.ts",
-        "src/client/features/generation/motion.ts"
+        "src/client/features/generation/motion.ts",
+        "src/server/features/generation/flow.ts",
+        "src/server/features/generation/flow.test.ts"
       ],
       "mode": "interface",
-      "notes": "保留 generationId 校验及生成成功后将占位节点转为媒体的行为。",
+      "notes": "普通生成成功后转为媒体。框内生成保留原节点与草稿，下游引用必须核对连线、任务和主结果。",
       "targetSuffix": "src/client/features/generation/NodeEditor.tsx",
       "copyAllowlist": []
     },

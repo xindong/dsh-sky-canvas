@@ -30,12 +30,16 @@ export const NODE_TYPES = [
   "text-file",
   "file",
   "processing",
+  "frame",
+  "llm",
 ] as const;
 export type NodeTypeName = (typeof NODE_TYPES)[number];
 
 type Props = { [key: string]: JsonValue };
 
 const DEFAULTS: Record<NodeTypeName, Props> = {
+  frame: { description: "" },
+  llm: { status: "idle", prompt: "", output: "", outputFormat: "text" },
   rect: { fill: 0x7c8cf8 },
   text: { text: "" },
   image: { name: "", mimeType: "", size: 0 },
@@ -56,6 +60,7 @@ const DEFAULTS: Record<NodeTypeName, Props> = {
  * - file（PDF 等任意文件）不限素材类型；rect、processing 没有素材。
  */
 const TEXT_CONTENT: Partial<Record<NodeTypeName, NodeTypeDefinition["textContent"]>> = {
+  llm: { source: "prop", key: "output" },
   text: { source: "prop", key: "text" },
   markdown: { source: "asset" },
   html: { source: "asset" },
@@ -81,7 +86,15 @@ function lenient(type: NodeTypeName): NodeTypeDefinition<Props> {
     ...(TEXT_CONTENT[type] ? { textContent: TEXT_CONTENT[type] } : {}),
     ...(ASSET_KINDS[type] ? { assetKinds: ASSET_KINDS[type] } : {}),
     defaults: DEFAULTS[type],
-    ...(type === "rect" ? {} : { resize: { mode: "free" as const } }),
+    ...(type === "frame"
+      ? {
+          isContainer: true,
+          containerPadding: { top: 64, bottom: 32, left: 32, right: 32 },
+          resize: { mode: "fixed" as const },
+        }
+      : type === "rect"
+        ? {}
+        : { resize: { mode: "free" as const } }),
     validate(value): Props {
       const input =
         value && typeof value === "object" && !Array.isArray(value) ? (value as Props) : {};

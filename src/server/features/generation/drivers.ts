@@ -55,29 +55,49 @@ export function request(j: Job, refs: Reference[], picked: Params): { input: Par
   };
 }
 
-type Media = { url?: string; bytes?: Buffer };
+type Media = { url?: string; bytes?: Buffer | Buffer[] };
 type Body = {
   data?: Array<{ url?: unknown; b64_json?: unknown }>;
   audio_base64?: unknown;
   candidates?: Array<{ content?: { parts?: Array<Record<string, unknown>> } }>;
 };
 /** Returns nothing when the answer carries no media. */
-export function media(model: string, result: unknown): Media | undefined {
+export function media(model: string, result: unknown): { url?: string; bytes?: Buffer } | undefined;
+export function media(model: string, result: unknown, multiple: boolean): Media | undefined;
+export function media(model: string, result: unknown, multiple = false): Media | undefined {
   const body = (result ?? {}) as Body;
   const decode = (data: unknown) =>
     typeof data === "string" && data ? { bytes: Buffer.from(data, "base64") } : undefined;
   const { family } = capability(model);
   if (family === "elevenlabs") return decode(body.audio_base64);
+  const images: Buffer[] = [];
   if (family === "gemini") {
-    for (const part of body.candidates?.[0]?.content?.parts ?? []) {
+    const candidates = multiple ? body.candidates : body.candidates?.slice(0, 1);
+    for (const part of candidates?.flatMap((c) => c.content?.parts ?? []) ?? []) {
       if (part.thought) continue;
       const inline = (part.inlineData ?? part.inline_data) as { data?: unknown } | undefined;
       const found = decode(inline?.data);
-      if (found) return found;
+      if (found) {
+        if (!multiple) return found;
+        images.push(found.bytes);
+      }
     }
-    return;
+    return images.length ? { bytes: images } : undefined;
+  }
+  // Keep signed links inside the existing encrypted download column across restarts.
+  if (multiple && body.data && body.data.length > 1 && body.data.some((d) => d.url)) {
+    if (
+      !body.data.every((d) => typeof d.url === "string" && d.url.length > 0 && d.url.length <= 8192)
+    )
+      throw Error("inconsistent_results");
+    return { url: JSON.stringify(body.data.map((d) => d.url)) };
   }
   const item = body.data?.[0];
   if (typeof item?.url === "string" && item.url.length <= 8192) return { url: item.url };
-  return decode(item?.b64_json);
+  if (!multiple) return decode(item?.b64_json);
+  for (const entry of body.data ?? []) {
+    const image = decode(entry.b64_json);
+    if (image) images.push(image.bytes);
+  }
+  return images.length ? { bytes: images } : undefined;
 }

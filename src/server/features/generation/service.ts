@@ -12,6 +12,7 @@ import { prepare, project } from "./canvas.js";
 import { CompileError, type Compiler, compile } from "./compile.js";
 import type { Reference } from "./drivers.js";
 import { follow, submit } from "./executor.js";
+import { checkPrior, readOutputs } from "./flow.js";
 import { binding, type Providers } from "./providers.js";
 import { type Credentials, download, Rejected } from "./transport.js";
 
@@ -45,22 +46,23 @@ export class Generation {
   async wait(id: string, signal: AbortSignal, seconds = 45) {
     return (await this.poll([id], signal, seconds))[0];
   }
-  async start(raw: GenerationInput, sessionId?: string) {
+  async start(raw: GenerationInput, sessionId?: string, flow?: Job["flow"]) {
     const input = generationSchema.parse(raw);
     const result = await this.db.write(async (tx) => {
       const prior = await tx.select().from(jobs).where(eq(jobs.id, input.id)).get();
+      if (prior && flow) checkPrior(prior.data, input, flow);
       if (prior) return { job: prior.data };
       const p = await tx.select().from(providers).where(eq(providers.id, input.providerId)).get();
       if (!p || !currentProvider(p.config).models.includes(input.model)) throw Error("unsupported");
       const creds = { config: p.config, key: this.catalog.open(p.secret, binding(p.config)) };
-      const { job, refs } = await prepare(tx, input);
+      const { job, refs } = await prepare(tx, input, flow);
       await tx.insert(jobs).values({ id: input.id, created: job.created, data: job });
       return { job, refs, creds };
     });
     if (result.creds) this.launch(result.job, result.creds, result.refs, sessionId);
     return result.job;
   }
-  private async change(j: Job, patch: Partial<Job>, bytes?: Buffer, url?: string) {
+  private async change(j: Job, patch: Partial<Job>, bytes?: Buffer | Buffer[], url?: string) {
     const changed = await this.db.write(async (tx) => {
       const row = await tx.select().from(jobs).where(eq(jobs.id, j.id)).get();
       if (!row || row.data.status !== j.status || this.stopped) return false;
@@ -127,7 +129,7 @@ export class Generation {
   ) {
     let j = initial;
     const timed = (ms: number) => AbortSignal.any([signal, AbortSignal.timeout(ms)]);
-    const move = async (patch: Partial<Job>, bytes?: Buffer, url?: string) => {
+    const move = async (patch: Partial<Job>, bytes?: Buffer | Buffer[], url?: string) => {
       if (signal.aborted || !(await this.change(j, patch, bytes, url))) throw Error("stale");
       j = { ...j, ...patch };
     };
@@ -177,7 +179,12 @@ export class Generation {
       if (j.status !== "downloading") throw Error("timeout");
       const row = await this.get(j.id);
       if (!row?.download) throw Error("url");
-      const bytes = await this.retrieve(this.catalog.open(row.download, j.id), timed(120000));
+      const bytes = await readOutputs(
+        this.catalog.open(row.download, j.id),
+        this.retrieve,
+        timed(120000),
+        !!j.flow,
+      );
       await move({ status: "succeeded" }, bytes);
     } catch (e) {
       if (signal.aborted) return;

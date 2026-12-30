@@ -13,13 +13,13 @@ function pick<T>(base: T, local: T, remote: T): { value: T } | undefined {
 }
 
 type Node = BoardDocument["nodes"][number];
-const PLACEMENT = new Set(["x", "y", "rotation", "zIndex"]);
+const PLACEMENT = new Set(["x", "y", "rotation", "zIndex", "parentId"]);
 /**
  * A generation node changes on the server while the user moves it. Placement follows the user,
  * everything else follows the job.
  */
 function mergeGeneration(base?: Node, local?: Node, remote?: Node) {
-  if (base?.type !== "processing") return undefined;
+  if (base?.type !== "processing" && base?.type !== "llm") return undefined;
   // Deleting a running node wins over its status updates.
   if (!local || !remote) return { value: local ? remote : undefined };
   const [b, l, r] = [base, local, remote] as unknown as Metadata[];
@@ -29,6 +29,17 @@ function mergeGeneration(base?: Node, local?: Node, remote?: Node) {
       value: PLACEMENT.has(key) ? l[key] : r[key],
     };
     if (chosen.value !== undefined) value[key] = chosen.value;
+  }
+  if (remote.type === base.type && local.type === base.type) {
+    const props = { ...(r.props as Metadata) };
+    for (const key of ["draft", "prompt", "outputFormat", "model"]) {
+      const get = (n: Metadata) => (n.props as Metadata)?.[key];
+      const selected = pick(get(b), get(l), get(r));
+      if (!selected) return undefined;
+      if (selected.value === undefined) delete props[key];
+      else props[key] = selected.value;
+    }
+    value.props = props;
   }
   return { value: value as unknown as Node };
 }

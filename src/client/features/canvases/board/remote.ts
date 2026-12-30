@@ -27,7 +27,8 @@ export function applyRemote(board: PixiBoard, remote: BoardDocument): boolean {
   const after = new Map<string, Node>(remote.nodes.map((node) => [node.id, node]));
   for (const [id, node] of after) {
     const old = before.get(id);
-    if (old && old.type !== node.type) return false;
+    if (old && (old.type !== node.type || old.parentId !== node.parentId)) return false;
+    if (!old && node.parentId && !before.has(node.parentId)) return false;
   }
   const metadata = (document: BoardDocument) => (document.metadata ?? {}) as Metadata;
   const patch: Record<string, unknown> = {};

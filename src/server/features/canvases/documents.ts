@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { type BoardDocument, createBoardCore } from "pixiboardjs/core";
+import { frameLinks } from "../../../shared/board/flow-links.js";
 import { createNodeId } from "../../../shared/board/id.js";
 import { createNodeTypeRegistry } from "../../../shared/board/node-types.js";
 import type { CanvasDatabase } from "../../db/index.js";
@@ -76,6 +77,7 @@ export async function loadDocument(tx: Transaction, canvasId: string) {
 }
 
 export function validateDocument(document: BoardDocument) {
+  frameLinks(document);
   const core = createBoardCore({ nodeTypes: createNodeTypeRegistry(), document });
   return core.document.toJSON();
 }

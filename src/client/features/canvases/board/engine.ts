@@ -1,12 +1,10 @@
 import type { PixiBoard } from "pixiboardjs";
 import {
-  attachConnections,
   attachDomTransformer,
   attachGrid,
   attachSelectionOverlay,
   attachSnapGuides,
   attachTextEditor,
-  type ConnectionDropInfo,
   createPixiApplicationFactory,
   createPixiBoard,
   PixiBoardRenderer,
@@ -20,16 +18,14 @@ import { InlinePlayback } from "../../previews/controls/InlinePlayback.ts";
 import { createPreviewService } from "../../previews/service.ts";
 import { general, useSettings } from "../../settings/store.ts";
 import { createCommands } from "./commands.ts";
+import { attachBoardConnections } from "./connections.ts";
 import { createDisposalScope } from "./disposal.ts";
 import { attachDissolve, type DissolveHolder, hookRenderer } from "./dissolve/wire.ts";
-import { createEmitter } from "./emitter.ts";
 import { type ExportApp, exportCanvasPng } from "./exportPng.ts";
 import { attachMediaLabels } from "./labels.ts";
 import { wirePointer } from "./pointer.ts";
 import { beginNodeRename } from "./rename.ts";
-import { textTheme } from "./theme.ts";
 import { motion as tidy } from "./tidyMotion.ts";
-import { forwardWheel } from "./wheel.ts";
 
 export async function createEngine(host: HTMLElement, overlay: HTMLElement, text: HTMLElement) {
   host.tabIndex = 0;
@@ -100,7 +96,6 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
     activeBoard = board;
     await board.ready;
     if (app?.canvas instanceof HTMLCanvasElement) host.append(app.canvas);
-    // The workbench can resize after the window resize event, including sidebar changes.
     const resizeRenderer = new ResizeObserver(() => {
       (app as { resize?: () => void } | undefined)?.resize?.();
     });
@@ -165,42 +160,24 @@ export async function createEngine(host: HTMLElement, overlay: HTMLElement, text
       className: "sky-inline-note-editor",
     });
     scope.defer(() => editor.destroy());
-    const linkDrops = createEmitter<ConnectionDropInfo>();
-    const connections = await attachConnections(board, {
-      surface: host,
+    const { connections, linkDrops, wheelToCanvas } = await attachBoardConnections(
+      board,
+      host,
       overlay,
-      enabled: true,
-      persistSettings: false,
-      exitDuration: 160,
-      animation: { reveal: 0, retract: 0 },
-      onDropOnEmpty: linkDrops.emit,
-    });
-    scope.defer(() => connections.destroy());
-    const wheelToCanvas = forwardWheel(host);
-    const wheelAtPort = (event: WheelEvent) => {
-      if (event.target instanceof Element && event.target.closest(".pixiboard-connection-port"))
-        wheelToCanvas(event);
-    };
-    overlay.addEventListener("wheel", wheelAtPort, { passive: false });
-    scope.defer(() => overlay.removeEventListener("wheel", wheelAtPort));
+      scope,
+    );
     const labelHost = document.createElement("div");
     labelHost.className = "media-overlay";
     overlay.append(labelHost);
     scope.defer(() => labelHost.remove());
     const labels = attachMediaLabels(board, labelHost, host);
     scope.defer(() => labels.destroy());
-    board.text.setTheme(textTheme(host));
-    const themeObserver = new MutationObserver(() => board.text.setTheme(textTheme(host)));
-    for (const target of [document.body, document.documentElement])
-      themeObserver.observe(target, { attributes: true });
-    scope.defer(() => themeObserver.disconnect());
     const playback = new InlinePlayback(board, overlay, wheelToCanvas, service);
     scope.defer(() => playback.destroy());
     const rename = (id: string) => beginNodeRename(board, overlay, labelHost, id, () => {});
     const commands = createCommands(board, editor, host, rename, connections);
     scope.defer(() => commands.destroy());
-    const offPointer = wirePointer(board, host, editor);
-    scope.defer(offPointer);
+    scope.defer(wirePointer(board, host, editor));
     return {
       board,
       host,

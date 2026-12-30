@@ -14,6 +14,10 @@ import { validateDocument } from "../canvases/documents.js";
 import { uniqueCanvasName } from "../canvases/unique-name.js";
 import { decodeArchive } from "./zip.js";
 
+function invalidParent(): never {
+  throw Error("invalid_parent");
+}
+
 export async function importArchive(database: CanvasDatabase, bytes: Uint8Array, filename: string) {
   const { manifest, files } = decodeArchive(bytes);
   return database.write(async (tx) => {
@@ -70,6 +74,7 @@ export async function importArchive(database: CanvasDatabase, bytes: Uint8Array,
     const nodes = manifest.document.nodes.map((node) => ({
       ...node,
       id: nodeIds.get(node.id) ?? node.id,
+      ...(node.parentId ? { parentId: nodeIds.get(node.parentId) ?? invalidParent() } : {}),
       ...(node.assetRefs
         ? {
             assetRefs: Object.fromEntries(
@@ -81,6 +86,29 @@ export async function importArchive(database: CanvasDatabase, bytes: Uint8Array,
           }
         : {}),
     }));
+    for (const node of nodes) {
+      if (
+        !node.parentId ||
+        !node.props ||
+        typeof node.props !== "object" ||
+        Array.isArray(node.props)
+      )
+        continue;
+      const props = node.props;
+      const meta = props.outputMeta;
+      if (meta && typeof meta === "object" && !Array.isArray(meta))
+        props.outputMeta = Object.fromEntries(
+          Object.entries(meta).flatMap(([key, value]) => {
+            const mapped = idMap.get(key);
+            return mapped ? [[mapped, value]] : [];
+          }),
+        );
+      if (node.type === "processing" || node.type === "llm") {
+        delete props.generationId;
+        delete props.runId;
+        props.status = "idle";
+      }
+    }
     const metadata = structuredClone(manifest.document.metadata ?? {});
     if (Array.isArray(metadata.connections))
       metadata.connections = metadata.connections.map((value) => {
