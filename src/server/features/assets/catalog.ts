@@ -1,5 +1,13 @@
 import { desc, eq } from "drizzle-orm";
-import { assetItems, canvasDocuments, canvases, canvasImages } from "../../db/schema.js";
+import {
+  assetItems,
+  canvasDocuments,
+  canvases,
+  canvasImages,
+  jobs,
+  workflowRuns,
+  workflowTemplates,
+} from "../../db/schema.js";
 import { type AssetTransaction, assetMetadata } from "./storage.js";
 
 export async function assetCatalog(tx: AssetTransaction) {
@@ -27,6 +35,23 @@ export async function assetCatalog(tx: AssetTransaction) {
       uses.set(id, [...(uses.get(id) ?? []), { canvasId: canvas.id, name: canvas.name, count }]);
   }
   const rows = await tx.select().from(assetItems).orderBy(desc(assetItems.createdAt)).all();
+  // Keep input assets and every generation result independently of canvas edits.
+  const retained = new Set<string>();
+  for (const { graph } of await tx
+    .select({ graph: workflowTemplates.graph })
+    .from(workflowTemplates)) {
+    for (const node of graph.nodes) {
+      const id = node.assetRefs?.primary?.assetId;
+      if (id) retained.add(id);
+    }
+  }
+  for (const { data } of await tx.select({ data: workflowRuns.data }).from(workflowRuns))
+    for (const step of data.steps) if (step.asset) retained.add(step.asset);
+  for (const { data } of await tx.select({ data: jobs.data }).from(jobs)) {
+    if (!data.flow) continue;
+    for (const id of [...(data.assetIds ?? []), ...(data.referenceIds ?? [])]) retained.add(id);
+    if (data.assetId) retained.add(data.assetId);
+  }
   const seen = new Set<string>();
   let totalBytes = 0;
   const assets = rows.map((row) => {
@@ -36,6 +61,7 @@ export async function assetCatalog(tx: AssetTransaction) {
     }
     return {
       ...assetMetadata(row),
+      retained: retained.has(row.id),
       uses: (uses.get(row.id) ?? []).sort(
         (a, b) => b.count - a.count || a.name.localeCompare(b.name),
       ),

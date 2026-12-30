@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { downloadAsset } from "../assets/download.ts";
 import { generateAction } from "../generation/menu.ts";
+import { flowMenu } from "../workflows/author.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
 import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
 import { pop } from "./motion.ts";
@@ -133,7 +134,13 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
             ];
   // Double-clicking blank canvas offers only the two creation actions, like Cindy.
   if (menu?.quick) actions.splice(1);
-  if (engine && menu) actions.unshift(...generateAction(engine, menu));
+  if (engine && menu) {
+    const options = flowMenu(engine, menu);
+    if (menu.linkFrom && options) actions.splice(0);
+    if (!node?.parentId && !(menu.linkFrom && options))
+      actions.unshift(...generateAction(engine, menu));
+    if (options) actions.unshift(...options);
+  }
   return (
     <AnimatePresence>
       {menu && engine && (

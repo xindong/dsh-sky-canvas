@@ -73,3 +73,7 @@ CREATE TABLE IF NOT EXISTS workflow_runs (
 );
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS workflow_scope_idx ON workflow_runs(canvas_id,frame_id,created);
+--> statement-breakpoint
+CREATE TABLE IF NOT EXISTS workflow_templates (
+ id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, created INTEGER NOT NULL, graph TEXT NOT NULL
+);

@@ -1,8 +1,14 @@
 import { zValidator } from "@hono/zod-validator";
 import { Hono } from "hono";
+import {
+  expandTemplate,
+  removeTemplate,
+  saveTemplate,
+} from "../../../shared/schemas/flow-template.js";
 import { flowConfirmation, flowScope, runId } from "../../../shared/schemas/workflow.js";
 import { FlowError } from "./compile.js";
 import type { Workflows } from "./service.js";
+import { Templates } from "./templates.js";
 
 export function workflowRoutes(service?: Workflows) {
   function current() {
@@ -18,6 +24,16 @@ export function workflowRoutes(service?: Workflows) {
       await next();
     })
     .onError((e, c) => c.json({ error: e instanceof FlowError ? e.message : "invalid" }, 400))
+    .get("/templates", async (c) => c.json(await new Templates(current().db).list()))
+    .post("/templates", zValidator("json", saveTemplate), async (c) =>
+      c.json(await new Templates(current().db).save(c.req.valid("json"))),
+    )
+    .post("/templates/expand", zValidator("json", expandTemplate), async (c) =>
+      c.json(await new Templates(current().db).expand(c.req.valid("json"))),
+    )
+    .post("/templates/remove", zValidator("json", removeTemplate), async (c) =>
+      c.json(await new Templates(current().db).remove(c.req.valid("json"))),
+    )
     .post("/preview", zValidator("json", flowScope), async (c) =>
       c.json(await current().preview(c.req.valid("json"))),
     )

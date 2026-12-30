@@ -1,8 +1,7 @@
 import type { PixiBoard } from "pixiboardjs";
 import type { TextEditorController } from "pixiboardjs/browser";
-import type { BoardNode } from "pixiboardjs/core";
-import { createNodeId } from "../../../../shared/board/id.ts";
 import { translate } from "../../../i18n/index.ts";
+import { copySelection, pasteSelection } from "../../workflows/clipboard.ts";
 import { notify } from "../feedback.ts";
 import {
   nudgeSelection,
@@ -15,7 +14,7 @@ import {
 
 import { fitUncovered } from "./viewport.ts";
 
-let clipboard: BoardNode[] = [];
+let clipboard: ReturnType<typeof copySelection>;
 let pasteCount = 0;
 export function createCommands(
   board: PixiBoard,
@@ -25,30 +24,14 @@ export function createCommands(
   connections?: { create(source: string, target: string): unknown },
 ) {
   const copy = () => {
-    clipboard = board.nodes
-      .list()
-      .filter((node) => board.selection.get().includes(node.id))
-      .map((node) => structuredClone(node));
+    clipboard = copySelection(board);
     pasteCount = 0;
   };
   const remove = () =>
     board.transaction("Delete nodes", () => {
-      for (const id of board.selection.get()) board.nodes.remove(id);
+      for (const id of board.selection.get())
+        if (board.nodes.get(id)) board.nodes.remove(id, { cascade: true });
     });
-  const clone = async (nodes: BoardNode[], offset: number) => {
-    const ids: string[] = [];
-    for (const node of nodes) {
-      const created = await board.nodes.create({
-        ...node,
-        id: createNodeId(node.type, new Set(board.nodes.list().map((item) => item.id))),
-        x: node.x + offset,
-        y: node.y + offset,
-        zIndex: node.zIndex + 1,
-      });
-      ids.push(created.id);
-    }
-    board.selection.set(ids);
-  };
   const addNote = async (at?: { x: number; y: number }, linkFrom?: string) => {
     const anchor =
       at ?? board.viewport.toWorld({ x: host.clientWidth / 2, y: host.clientHeight / 2 });
@@ -72,15 +55,8 @@ export function createCommands(
       copy();
       remove();
     },
-    paste: () => clone(clipboard, 24 * ++pasteCount),
-    duplicate: () =>
-      clone(
-        board.nodes
-          .list()
-          .filter((node) => board.selection.get().includes(node.id))
-          .map((node) => structuredClone(node)),
-        24,
-      ),
+    paste: () => clipboard && pasteSelection(board, clipboard, 24 * ++pasteCount),
+    duplicate: () => pasteSelection(board, copySelection(board), 24),
     undo: () => board.history.undo(),
     redo: () => board.history.redo(),
     fit: () => {
@@ -91,7 +67,7 @@ export function createCommands(
         {},
       );
     },
-    canPaste: () => clipboard.length > 0,
+    canPaste: () => !!clipboard?.nodes.length,
     focusNodes: (ids: string[]) => {
       const present = ids.filter((id) => board.nodes.get(id));
       board.selection.set(present);

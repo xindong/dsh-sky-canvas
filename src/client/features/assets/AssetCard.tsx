@@ -33,7 +33,7 @@ export function AssetCard({
     <div
       data-sky-asset-card
       data-selected={selected || undefined}
-      data-unused={!asset.uses.length || undefined}
+      data-unused={(!asset.retained && !asset.uses.length) || undefined}
       className="sky:group sky:relative sky:rounded-md sky:border-[0.5px] sky:border-border sky:bg-surface sky:data-selected:border-primary/40"
     >
       <button
@@ -66,7 +66,11 @@ export function AssetCard({
         <UsesBadge asset={asset} onJump={onJump} />
       ) : (
         <span className={`${badge} sky:border-dashed sky:bg-surface/75 sky:text-secondary`}>
-          {t("assets.tabUnused")}
+          {asset.retained
+            ? t("lang.code") === "en"
+              ? "Workflow"
+              : "创作流引用"
+            : t("assets.tabUnused")}
         </span>
       )}
     </div>

@@ -138,3 +138,12 @@ export const workflowRuns = sqliteTable(
   },
   (table) => [index("workflow_scope_idx").on(table.canvasId, table.frameId, table.created)],
 );
+
+export const workflowTemplates = sqliteTable("workflow_templates", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  created: integer("created").notNull(),
+  graph: text("graph", { mode: "json" })
+    .$type<import("../../shared/board/flow-template.js").TemplateGraph>()
+    .notNull(),
+});
