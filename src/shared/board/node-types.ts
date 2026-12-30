@@ -37,6 +37,9 @@ export type NodeTypeName = (typeof NODE_TYPES)[number];
 
 type Props = { [key: string]: JsonValue };
 
+/** 25% 缩放时标签仍占 19 个屏幕像素（含间隙），上沿留足空间避免压住框标题与边线。 */
+export const FRAME_CONTAINER_PADDING = { top: 88, right: 24, bottom: 24, left: 24 } as const;
+
 const DEFAULTS: Record<NodeTypeName, Props> = {
   frame: { description: "" },
   llm: { status: "idle", prompt: "", output: "", outputFormat: "text" },
@@ -89,7 +92,7 @@ function lenient(type: NodeTypeName): NodeTypeDefinition<Props> {
     ...(type === "frame"
       ? {
           isContainer: true,
-          containerPadding: { top: 64, bottom: 32, left: 32, right: 32 },
+          containerPadding: { ...FRAME_CONTAINER_PADDING },
           resize: { mode: "fixed" as const },
         }
       : type === "rect"

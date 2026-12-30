@@ -2,6 +2,7 @@ import { useAssetPanel } from "../assets/state.ts";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { btn, en, row } from "../generation/common.ts";
 import { stepActions } from "./author.ts";
+import { ungroupFrame } from "./clipboard.ts";
 import { SaveTemplate } from "./SaveTemplate.tsx";
 
 export function FrameActions({
@@ -30,18 +31,7 @@ export function FrameActions({
         {english ? "Add image" : "添加素材"}
       </button>
       <SaveTemplate engine={engine} frameId={frameId} canvasId={canvasId} />
-      <button
-        type="button"
-        className={btn}
-        onClick={() => {
-          const ids = board.nodes.childrenOf(frameId).map((n) => n.id);
-          board.transaction("Ungroup workflow", () => {
-            board.nodes.reparent(ids, null);
-            board.nodes.remove(frameId);
-          });
-          board.selection.set(ids);
-        }}
-      >
+      <button type="button" className={btn} onClick={() => ungroupFrame(board, frameId)}>
         {english ? "Ungroup" : "解组"}
       </button>
     </div>

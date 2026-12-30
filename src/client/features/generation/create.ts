@@ -26,7 +26,14 @@ export function createGenerationNode(
       props: { status: "idle" },
     });
     for (const source of sources)
-      if (all.some((n) => n.id === source && effectiveMediaKind(n) === "image"))
+      if (
+        all.some(
+          (n) =>
+            n.id === source &&
+            !n.parentId &&
+            (effectiveMediaKind(n) === "image" || n.type === "text" || n.type === "llm"),
+        )
+      )
         board.connections.create({ source, target: id });
   });
   board.selection.set([id]);

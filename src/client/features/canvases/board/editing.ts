@@ -20,7 +20,13 @@ export function nudgeSelection(board: PixiBoard, dx: number, dy: number) {
   board.transaction(
     "Nudge",
     () => {
+      const moving = new Set(ids);
       for (const id of ids) {
+        if (board.nodes.get(id)?.type === "frame") {
+          for (const child of board.nodes.childrenOf(id)) moving.add(child.id);
+        }
+      }
+      for (const id of moving) {
         const node = board.nodes.get(id);
         if (node && !node.locked) board.nodes.update(id, { x: node.x + dx, y: node.y + dy });
       }
@@ -34,11 +40,12 @@ export function zoomAtCenter(board: PixiBoard, host: HTMLElement, factor: number
 export function resetZoom(board: PixiBoard, host: HTMLElement) {
   zoomAtCenter(board, host, 1 / board.viewport.get().scale);
 }
-/** 整理画布（选中 ≥2 个时只整理选中的）；返回移动了几个节点，同时将视口移到排版后的内容中心 */
-export function tidyBoard(board: PixiBoard, host: HTMLElement): number {
+/** 整理画布或指定创作流（选中 ≥2 个时只整理选中的）；返回移动了几个节点，同时将视口移到排版后的内容中心 */
+export function tidyBoard(board: PixiBoard, host: HTMLElement, frameId?: string): number {
   const selected = board.selection.get();
   const moves = planTidyMoves(board.nodes.list(), {
-    targetIds: selected.length >= 2 ? selected : undefined,
+    frameId,
+    targetIds: frameId ? undefined : selected.length >= 2 ? selected : undefined,
     edges: board.connections.list().map((c) => ({ source: c.source, target: c.target })),
     area: fitArea(host),
   });
@@ -47,11 +54,15 @@ export function tidyBoard(board: PixiBoard, host: HTMLElement): number {
     board.transaction(
       "Tidy",
       () => {
-        for (const move of moves) board.nodes.update(move.id, { x: move.to.x, y: move.to.y });
+        for (const move of moves) board.nodes.update(move.id, { ...move.to, ...move.size });
       },
       { origin: "ui" },
     );
-  const ids = selected.length >= 2 ? selected : board.nodes.list().map((node) => node.id);
+  const ids = frameId
+    ? [frameId, ...moves.map((m) => m.id)]
+    : selected.length >= 2
+      ? selected
+      : board.nodes.list().map((node) => node.id);
   const animation = animateMoves(board, moves, commit);
   if (board.motion.reduced()) {
     void animation.then(() => fitUncovered(board, ids, host));

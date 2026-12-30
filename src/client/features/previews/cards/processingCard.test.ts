@@ -4,6 +4,7 @@ import { createNodeTypeRegistry } from "../../../../shared/board/node-types.ts";
 import { mediaTag, nodeName } from "../../canvases/board/labels.ts";
 import { Aurora } from "../../generation/aurora.ts";
 import { ensureStepDrafts } from "../../generation/default-draft.ts";
+import { InlinePlayback } from "../controls/InlinePlayback.ts";
 import { canPlayNode, effectiveMediaKind } from "../controls/media-utils.ts";
 import { mediaContentRect } from "./media-state.ts";
 import { processingCard } from "./processingCard.ts";
@@ -17,28 +18,15 @@ const theme: CardTheme = {
   destroy: () => {},
 };
 
+const fakeContainer = (children: unknown[] = []) => ({
+  ...{ x: 0, y: 0, rotation: 0, zIndex: 0, visible: true, children, destroy: () => {} },
+  addChild: (...items: unknown[]) => children.push(...items),
+  addChildAt: (item: unknown, idx: number) => children.splice(idx, 0, item),
+  removeChild: (item: unknown) => children.splice(children.indexOf(item), 1),
+});
 const fakeCtx = () => ({
   invalidate: () => {},
-  display: {
-    createContainer() {
-      const children: unknown[] = [];
-      return {
-        x: 0,
-        y: 0,
-        rotation: 0,
-        zIndex: 0,
-        visible: true,
-        children,
-        addChild: (...items: unknown[]) => children.push(...items),
-        addChildAt: (item: unknown, idx: number) => children.splice(idx, 0, item),
-        removeChild: (item: unknown) => {
-          const i = children.indexOf(item);
-          if (i >= 0) children.splice(i, 1);
-        },
-        destroy: () => {},
-      };
-    },
-  },
+  display: { createContainer: () => fakeContainer() },
 });
 
 test("processing nodes resolve generated image/video/audio media kind, playback, labels, and card layer", () => {
@@ -46,26 +34,18 @@ test("processing nodes resolve generated image/video/audio media kind, playback,
   const destroyed: string[] = [];
   const renderer = processingCard(
     (kind) => ({
-      create(node) {
+      create: (node) => {
         created.push(kind);
         return { displayObject: { kind, x: node.x, y: node.y }, state: {} as never };
       },
-      update(view, node) {
-        view.displayObject.x = node.x;
-        view.displayObject.y = node.y;
-      },
-      destroy() {
-        destroyed.push(kind);
-      },
+      update: (v, node) => Object.assign(v.displayObject, { x: node.x, y: node.y }),
+      destroy: () => void destroyed.push(kind),
     }),
     theme,
     new Aurora(),
     () => ({
       create: (node) => ({ displayObject: { visible: true, x: node.x, y: node.y } }),
-      update: (view, node) => {
-        view.displayObject.x = node.x;
-        view.displayObject.y = node.y;
-      },
+      update: (v, node) => Object.assign(v.displayObject, { x: node.x, y: node.y }),
       destroy: () => {},
     }),
   );
@@ -86,54 +66,55 @@ test("processing nodes resolve generated image/video/audio media kind, playback,
   expect(view.statusView.displayObject.visible).toBeTrue();
   expect(view.mediaView).toBeUndefined();
 
-  const imgDone = {
+  const done = (
+    id: string,
+    meta: Record<string, unknown>,
+    extra: Record<string, unknown> = {},
+  ) => ({
     ...base,
-    assetRefs: { primary: { assetId: "ast_img", variant: "original" as const } },
-    props: {
-      ...base.props,
-      status: "succeeded",
-      outputMeta: {
-        ast_img: { kind: "image", name: "cat.png", mimeType: "image/png", width: 640, height: 320 },
-      },
-    },
-  };
+    assetRefs: { primary: { assetId: id, variant: "original" as const } },
+    props: { ...base.props, status: "succeeded", ...extra, outputMeta: { [id]: meta } },
+  });
+  const imgDone = done("ast_img", {
+    kind: "image",
+    name: "cat.png",
+    mimeType: "image/png",
+    width: 640,
+    height: 320,
+  });
   renderer.update(view, imgDone, ctx);
-  expect(effectiveMediaKind(imgDone as never)).toBe("image");
-  expect(canPlayNode(imgDone as never)).toBeFalse();
-  expect(mediaTag(imgDone as never)).toBe("IMG");
-  expect(nodeName(imgDone as never)).toBe("cat.png");
+  expect([effectiveMediaKind(imgDone as never), canPlayNode(imgDone as never)]).toEqual([
+    "image",
+    false,
+  ]);
+  expect([mediaTag(imgDone as never), nodeName(imgDone as never)]).toEqual(["IMG", "cat.png"]);
   expect(mediaContentRect(imgDone)).toEqual({ x: 0, y: 40, width: 320, height: 160 });
-  expect(view.mediaKind).toBe("image");
-  expect(view.mediaView?.displayObject.x).toBe(0);
-  expect(view.displayObject.x).toBe(120);
+  expect([view.mediaKind, view.mediaView?.displayObject.x, view.displayObject.x]).toEqual([
+    "image",
+    0,
+    120,
+  ]);
   expect(view.statusView.displayObject.visible).toBeFalse();
 
-  const videoDone = {
-    ...base,
-    assetRefs: { primary: { assetId: "ast_vid", variant: "original" as const } },
-    props: {
-      status: "succeeded",
-      duration: 65,
-      outputMeta: { ast_vid: { kind: "video", name: "clip.mp4", mimeType: "video/mp4" } },
-    },
-  };
+  const videoDone = done(
+    "ast_vid",
+    { kind: "video", name: "clip.mp4", mimeType: "video/mp4" },
+    { duration: 65 },
+  );
   renderer.update(view, videoDone, ctx);
-  expect(effectiveMediaKind(videoDone as never)).toBe("video");
-  expect(canPlayNode(videoDone as never)).toBeTrue();
-  expect(mediaTag(videoDone as never)).toBe("1:05");
+  expect([
+    effectiveMediaKind(videoDone as never),
+    canPlayNode(videoDone as never),
+    mediaTag(videoDone as never),
+  ]).toEqual(["video", true, "1:05"]);
   expect(destroyed).toEqual(["image"]);
 
-  const audioDone = {
-    ...base,
-    assetRefs: { primary: { assetId: "ast_aud", variant: "original" as const } },
-    props: {
-      status: "succeeded",
-      outputMeta: { ast_aud: { kind: "audio", name: "voice.mp3", mimeType: "audio/mpeg" } },
-    },
-  };
+  const audioDone = done("ast_aud", { kind: "audio", name: "voice.mp3", mimeType: "audio/mpeg" });
   renderer.update(view, audioDone, ctx);
-  expect(effectiveMediaKind(audioDone as never)).toBe("audio");
-  expect(canPlayNode(audioDone as never)).toBeTrue();
+  expect([effectiveMediaKind(audioDone as never), canPlayNode(audioDone as never)]).toEqual([
+    "audio",
+    true,
+  ]);
   expect(mediaContentRect(audioDone)).toEqual({ x: 0, y: 0, width: 320, height: 240 });
   renderer.destroy(view);
   expect(created).toEqual(["image", "video", "audio"]);
@@ -142,33 +123,69 @@ test("processing nodes resolve generated image/video/audio media kind, playback,
 
 test("ensureStepDrafts populates default draft.target for single-node and downstream menu runs", () => {
   const core = createBoardCore({ nodeTypes: createNodeTypeRegistry() });
+  for (const [id, x, intent] of [
+    ["a", 0, "bird"],
+    ["b", 400, "edit bird"],
+  ] as const) {
+    core.nodes.create({
+      id,
+      type: "processing",
+      x,
+      y: 0,
+      width: 320,
+      height: 240,
+      props: { status: "idle", draft: { intent } },
+    });
+  }
+  core.connections.create({ source: "a", target: "b" });
+  const providers = [{ id: "prov1", models: ["gpt-image-2.6-flare"] }];
+  const targetOf = (id: string) =>
+    ((core.nodes.get(id)?.props ?? {}) as { draft?: { target?: string } }).draft?.target;
+  ensureStepDrafts(core as never, "a", "only", providers);
+  expect([targetOf("a"), targetOf("b")]).toEqual(["prov1/gpt-image-2.6-flare", undefined]);
+  ensureStepDrafts(core as never, "a", "downstream", providers);
+  expect(targetOf("b")).toBe("prov1/gpt-image-2.6-flare");
+});
+
+test("InlinePlayback stops when a selected processing node switches primary asset or enters running", async () => {
+  const core = createBoardCore({ nodeTypes: createNodeTypeRegistry() });
   core.nodes.create({
-    id: "a",
+    id: "p",
     type: "processing",
     x: 0,
     y: 0,
     width: 320,
     height: 240,
-    props: { status: "idle", draft: { intent: "bird" } },
+    assetRefs: { primary: { assetId: "aud_1", variant: "original" } },
+    props: {
+      status: "succeeded",
+      duration: 12,
+      outputMeta: {
+        aud_1: { kind: "audio", mimeType: "audio/mpeg" },
+        aud_2: { kind: "audio", mimeType: "audio/mpeg" },
+      },
+    },
   });
-  core.nodes.create({
-    id: "b",
-    type: "processing",
-    x: 400,
-    y: 0,
-    width: 320,
-    height: 240,
-    props: { status: "idle", draft: { intent: "edit bird" } },
+  const asked: string[] = [];
+  const playback = new InlinePlayback(core as never, {} as HTMLElement, () => {}, {
+    originalUrl: async (id) => {
+      asked.push(id);
+      return "";
+    },
+    captureVideoFrame: async () => {},
+    knownInfo: () => undefined,
   });
-  core.connections.create({ source: "a", target: "b" });
-  const providers = [{ id: "prov1", models: ["gpt-image-2.6-flare"] }];
-
-  const targetOf = (id: string) =>
-    ((core.nodes.get(id)?.props ?? {}) as { draft?: { target?: string } }).draft?.target;
-  ensureStepDrafts(core as never, "a", "only", providers);
-  expect(targetOf("a")).toBe("prov1/gpt-image-2.6-flare");
-  expect(targetOf("b")).toBeUndefined();
-
-  ensureStepDrafts(core as never, "a", "downstream", providers);
-  expect(targetOf("b")).toBe("prov1/gpt-image-2.6-flare");
+  playback.toggle("p");
+  await Promise.resolve();
+  expect(playback.getState().nodeId).toBe("p");
+  core.nodes.update("p", { assetRefs: { primary: { assetId: "aud_2", variant: "original" } } });
+  playback.syncSelection(core.nodes.get("p"));
+  playback.toggle("p");
+  await Promise.resolve();
+  expect(asked).toEqual(["aud_1", "aud_2"]);
+  core.nodes.update("p", {
+    props: { ...(core.nodes.get("p")?.props as object), status: "running" },
+  });
+  playback.syncSelection(core.nodes.get("p"));
+  expect(playback.getState().nodeId).toBeUndefined();
 });

@@ -1,5 +1,5 @@
 import type { PixiBoard } from "pixiboardjs";
-import type { BoardDocument } from "pixiboardjs/core";
+import type { BoardDocument, BoardNode } from "pixiboardjs/core";
 import { freshNode } from "../../../shared/board/flow-template.ts";
 import { createNodeId } from "../../../shared/board/id.ts";
 import { notify } from "../canvases/feedback.ts";
@@ -11,8 +11,11 @@ export function selectedGraph(doc: BoardDocument, selected: readonly string[]) {
   const children = new Set(nodes.filter((n) => n.parentId).map((n) => n.id));
   return { nodes: structuredClone(nodes), children };
 }
-export function copySelection(board: PixiBoard) {
-  const { nodes, children } = selectedGraph(board.document.toJSON(), board.selection.get());
+export function copySelection(board: PixiBoard, targetIds?: readonly string[]) {
+  const { nodes, children } = selectedGraph(
+    board.document.toJSON(),
+    targetIds ?? board.selection.get(),
+  );
   const edges = board.connections
     .list()
     .filter((e) => e.kind === "data" && children.has(e.source) && children.has(e.target))
@@ -72,4 +75,63 @@ export function pasteSelection(
     for (const n of nodes) if (n.parentId) board.nodes.expandContainerToFit(n.parentId);
   });
   board.selection.set(pasted);
+}
+
+export function duplicateInFrame(board: PixiBoard, nodeId: string) {
+  pasteSelection(board, copySelection(board, [nodeId]), 40);
+}
+
+function detachOutsideCopy(source: BoardNode): BoardNode {
+  const props = (source.props ?? {}) as Record<string, unknown>;
+  const succeeded = props.status === "succeeded";
+  if (source.type === "processing" && succeeded && source.assetRefs?.primary) {
+    const copy = structuredClone(source);
+    const nextProps: Record<string, unknown> = {
+      ...(copy.props as Record<string, unknown>),
+      status: "idle",
+    };
+    delete nextProps.generationId;
+    delete nextProps.runId;
+    delete nextProps.message;
+    copy.props = nextProps as BoardNode["props"];
+    delete copy.parentId;
+    return copy;
+  }
+  if (source.type === "llm" && succeeded && typeof props.output === "string" && props.output) {
+    const copy = freshNode(source);
+    copy.props = { ...(copy.props as object), output: props.output };
+    delete copy.parentId;
+    return copy;
+  }
+  const copy = freshNode(source);
+  delete copy.parentId;
+  return copy;
+}
+
+export function duplicateOutOfFrame(board: PixiBoard, nodeId: string): string | undefined {
+  const source = board.nodes.get(nodeId);
+  if (!source?.parentId) return undefined;
+  const frame = board.nodes.get(source.parentId);
+  const taken = new Set(board.nodes.list().map((n) => n.id));
+  const copy = detachOutsideCopy(source);
+  copy.id = createNodeId(copy.type, taken);
+  copy.x = frame ? Math.round(frame.x + frame.width + 64) : source.x + 320;
+  copy.y = source.y;
+  copy.zIndex = Math.max(0, ...board.nodes.list().map((n) => n.zIndex)) + 1;
+  board.transaction("Clone outside workflow", () => {
+    void board.nodes.create(copy);
+  });
+  board.selection.set([copy.id]);
+  notify(en() ? "Copied outside workflow" : "已复制到创作流外");
+  return copy.id;
+}
+
+export function ungroupFrame(board: PixiBoard, frameId: string) {
+  if (board.nodes.get(frameId)?.type !== "frame") return;
+  const ids = board.nodes.childrenOf(frameId).map((n) => n.id);
+  board.transaction("Ungroup workflow", () => {
+    if (ids.length) board.nodes.reparent(ids, null);
+    board.nodes.remove(frameId);
+  });
+  board.selection.set(ids);
 }

@@ -5,6 +5,7 @@ import { mediaContentRect } from "../../previews/cards/media-state.ts";
 import {
   effectiveMediaKind,
   formatTime,
+  isMedia,
   type MediaNode,
   mediaNode,
 } from "../../previews/controls/media-utils.ts";
@@ -57,6 +58,7 @@ export function mediaTag(node: MediaNode): string {
   return (!plain && DOC_TAG[ext]) || KIND_TAG[kind] || kind.toUpperCase();
 }
 export function nodeName(node: MediaNode) {
+  if (!isMedia(node.type) && node.type !== "processing") return node.name || node.type;
   const primary = node.assetRefs?.primary?.assetId;
   const metaName = primary
     ? (node.props.outputMeta as Record<string, { name?: string }> | undefined)?.[primary]?.name
@@ -65,7 +67,7 @@ export function nodeName(node: MediaNode) {
     ? metaName
     : typeof node.props.name === "string" && node.props.name
       ? node.props.name
-      : (node.name ?? node.type);
+      : node.name || node.type;
 }
 const parts = new WeakMap<HTMLElement, { icon: HTMLElement; text: HTMLElement }>();
 const iconWidth = (icon?: string) => (icon ? 10 + icon.length * 8 : 0);

@@ -107,7 +107,7 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     const initial = await read();
     initial.viewport = { scale: 1, offset: { x: 20, y: 65 } };
     initial.nodes = [
-      { ...solid("frame", "frame", 40, 40, {}), width: 462, height: 290 },
+      { ...solid("frame", "frame", 46, 12, {}), width: 338, height: 336 },
       solid("upstream", "processing", 70, 100, draft("fixture upstream"), "frame"),
       solid("target", "processing", 228, 100, draft("fixture target"), "frame"),
       solid("other", "processing", 70, 220, draft("fixture unrelated"), "frame"),
@@ -135,7 +135,7 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     };
     await open(name, fixture);
 
-    const menu = async (x, y, mode = "only") => {
+    const fitViewport = (nodes) => {
       const host = board();
       const rect = host.getBoundingClientRect();
       const panel = host
@@ -145,15 +145,49 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
         ? Math.max(1, panel.getBoundingClientRect().left - rect.left)
         : host.clientWidth;
       const height = host.clientHeight;
+      const minX = Math.min(...nodes.map((n) => n.x));
+      const minY = Math.min(...nodes.map((n) => n.y));
+      const maxX = Math.max(...nodes.map((n) => n.x + n.width));
+      const maxY = Math.max(...nodes.map((n) => n.y + n.height));
       const padding = Math.min(72, width / 4, height / 4);
-      const scale = Math.min(1, (width - padding * 2) / 462, (height - padding * 2) / 424);
-      host.dispatchEvent(
-        new MouseEvent("contextmenu", {
-          bubbles: true,
-          clientX: rect.left + width / 2 + (x - 271) * scale,
-          clientY: rect.top + height / 2 + (y - 252) * scale,
-        }),
+      const scale = Math.min(
+        1,
+        (width - padding * 2) / Math.max(1, maxX - minX),
+        (height - padding * 2) / Math.max(1, maxY - minY),
       );
+      return {
+        scale,
+        offset: {
+          x: (width - (minX + maxX) * scale) / 2,
+          y: (height - (minY + maxY) * scale) / 2,
+        },
+      };
+    };
+    let liveView = fitViewport(initial.nodes);
+    const toClient = (x, y, view = liveView) => {
+      const rect = board().getBoundingClientRect();
+      return {
+        clientX: rect.left + view.offset.x + x * view.scale,
+        clientY: rect.top + view.offset.y + y * view.scale,
+      };
+    };
+    const pickMenuItem = async (pattern, label) => {
+      const item = await waitFor(
+        () =>
+          [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+            pattern.test(el.textContent),
+          ),
+        label,
+      );
+      item.click();
+    };
+    const openContext = (x, y, view = liveView) => {
+      board().dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, ...toClient(x, y, view) }),
+      );
+    };
+    const menu = async (x, y, mode = "only") => {
+      openContext(x, y);
       const pattern =
         mode === "downstream"
           ? /从此节点向下游执行|Run Downstream From Here/
@@ -332,6 +366,82 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
     await settled(freshDown.id);
     assert((await calls()) === initialCalls + 8, "Default-model downstream chain did not run once");
     checks.push("default-model context menu runs work for both single-node and downstream");
+
+    board().dispatchEvent(new MouseEvent("dblclick", { bubbles: true, ...toClient(310, 270) }));
+    const quickItems = await waitFor(() => {
+      const labels = [...document.querySelectorAll('[role="menuitem"]')].map((el) =>
+        el.textContent.trim(),
+      );
+      return labels.some((t) => /生成|Generate/.test(t)) &&
+        labels.some((t) => /LLM 推理节点|LLM Reasoning Node/.test(t)) &&
+        labels.some((t) => /添加素材|Add image/.test(t))
+        ? labels
+        : undefined;
+    }, "In-frame double-click quick menu missing");
+    assert(quickItems.length >= 4, "In-frame quick menu incomplete");
+    await pickMenuItem(/LLM 推理节点|LLM Reasoning Node/, "Quick menu LLM action missing");
+    const withLlm = await waitFor(async () => {
+      const doc = await read();
+      const added = doc.nodes.find((n) => n.type === "llm" && n.parentId === "frame");
+      return added ? doc : undefined;
+    }, "Quick menu LLM step was not created inside frame");
+
+    openContext(110, 140);
+    await pickMenuItem(/复制到创作流外|Copy Outside Flow/, "Copy outside flow action missing");
+    const expectedOutX = Math.round(
+      withLlm.nodes.find((n) => n.id === "frame").x +
+        withLlm.nodes.find((n) => n.id === "frame").width +
+        64,
+    );
+    await waitFor(async () => {
+      const doc = await read();
+      return doc.nodes.find(
+        (n) =>
+          !n.parentId &&
+          n.type === "processing" &&
+          !["root", "fresh", "freshNext"].includes(n.id) &&
+          n.x === expectedOutX &&
+          n.assetRefs?.primary?.assetId &&
+          n.props?.status === "idle" &&
+          !n.props?.generationId,
+      );
+    }, "Copy outside flow did not place clean media copy to the right of frame");
+
+    const beforeTidy = await read();
+    const beforeFrame = beforeTidy.nodes.find((n) => n.id === "frame");
+    openContext(beforeFrame.x + 40, beforeFrame.y + 20);
+    await pickMenuItem(/^(整理|Tidy)/, "Frame tidy menu action missing");
+    const afterTidy = await waitFor(async () => {
+      const doc = await read();
+      const llm = doc.nodes.find((n) => n.type === "llm" && n.parentId === "frame");
+      const other = doc.nodes.find((n) => n.id === "other");
+      if (!llm || !other) return;
+      const separated =
+        llm.x + llm.width <= other.x ||
+        other.x + other.width <= llm.x ||
+        llm.y + llm.height <= other.y ||
+        other.y + other.height <= llm.y;
+      return doc.revision > beforeTidy.revision && separated ? doc : undefined;
+    }, "Frame tidy did not separate intra-frame nodes");
+    assert(
+      afterTidy.nodes.find((n) => n.id === "root")?.y === 360,
+      "Frame tidy unexpectedly moved root canvas nodes",
+    );
+    liveView = afterTidy.viewport ?? fitViewport(afterTidy.nodes);
+    const tidiedFrame = afterTidy.nodes.find((n) => n.id === "frame");
+    openContext(tidiedFrame.x + 40, tidiedFrame.y + 20);
+    await pickMenuItem(/解组|Ungroup/, "Frame ungroup menu action missing");
+    await waitFor(async () => {
+      const doc = await read();
+      const ungrouped = ["upstream", "target", "other"].every(
+        (id) => doc.nodes.find((n) => n.id === id) && !doc.nodes.find((n) => n.id === id)?.parentId,
+      );
+      const linked = (doc.metadata?.connections ?? []).some(
+        (c) => c.source === "upstream" && c.target === "target",
+      );
+      return !doc.nodes.some((n) => n.id === "frame") && ungrouped && linked ? doc : undefined;
+    }, "Frame ungroup did not detach children while preserving links");
+    checks.push("in-frame quick create, copy outside flow, intra-frame tidy, and ungroup");
     return { checks, mockCalls: (await calls()) - initialCalls, confirms };
   } catch (error) {
     const alerts = [...document.querySelectorAll("[data-sky-workbench] [role=alert]")].map(

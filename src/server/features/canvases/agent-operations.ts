@@ -15,7 +15,7 @@ export function tidyCanvas(core: BoardCore, raw: unknown) {
     core.transaction(
       "Agent tidy",
       () => {
-        for (const move of moves) core.nodes.update(move.id, { x: move.to.x, y: move.to.y });
+        for (const move of moves) core.nodes.update(move.id, { ...move.to, ...move.size });
       },
       { origin: "agent" },
     );
