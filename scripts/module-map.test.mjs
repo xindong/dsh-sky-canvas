@@ -29,7 +29,14 @@ function fixture(check) {
       const files = mode === "exclusive" && paths.length ? [] : [`sample-${id}.ts`];
       if (id === "01") files.push("layout.ts");
       for (const path of files) writeFileSync(join(root, path), "throw Error('do not import')");
-      return { id, name, mode, paths: files, notes: files.length ? "样例" : "此端无对应模块" };
+      return {
+        id,
+        name,
+        mode,
+        paths: files,
+        copyAllowlist: [],
+        notes: files.length ? "样例" : "此端无对应模块",
+      };
     });
     const peer = { schemaVersion: 1, project: "sky-canvas", modules };
     const save = () => writeFileSync(join(root, "docs/module-map.json"), JSON.stringify(peer));
@@ -178,4 +185,55 @@ test("04 displays names and sizes without reading files", () => {
   expect(extensionLabel("draft.ZIP?rev=2")).toBe("ZIP");
   expect(categoryOf("", "model/gltf-binary")).toBe("model");
   expect(formatBytes(1536)).toBe("1.5 KB");
+});
+
+test("56 and 57 transition independently and never grant copy permission", () => {
+  fixture((root, peer, save) => {
+    const local = load(join(import.meta.dirname, ".."), map.project);
+    const byId = (id) => peer.modules.find((m) => m.id === id);
+    for (const active of [[], ["56"], ["57"], ["56", "57"]]) {
+      const a = structuredClone(local);
+      for (const id of ["56", "57"]) {
+        const item = a.get(id);
+        item.mode = active.includes(id) ? "interface" : "exclusive";
+        item.paths = active.includes(id) ? ["src/server/features/workflows/service.ts"] : [];
+        byId(id).mode = "exclusive";
+      }
+      save();
+      expect(() => pair(a, load(root, "sky-canvas"))).not.toThrow();
+      for (const id of active) byId(id).mode = "interface";
+      save();
+      expect(() => pair(a, load(root, "sky-canvas"))).not.toThrow();
+      for (const id of ["56", "57"].filter((i) => !active.includes(i))) {
+        byId(id).mode = "interface";
+        save();
+        expect(() => pair(a, load(root, "sky-canvas"))).toThrow();
+        byId(id).mode = "exclusive";
+      }
+    }
+    for (const id of ["56", "57"]) {
+      const row = byId(id);
+      row.mode = "exclusive";
+      const original = structuredClone(row);
+      for (const patch of [
+        { paths: [] },
+        { mode: "adapt" },
+        { copyAllowlist: ["copy"] },
+        { name: "wrong" },
+        { paths: ["../x"] },
+      ]) {
+        Object.assign(row, patch);
+        save();
+        expect(() => load(root, "sky-canvas")).toThrow();
+        Object.assign(row, original);
+      }
+    }
+    save();
+    for (const id of ["56", "57"]) {
+      const result = run("--peer", root, id);
+      expect(result.status).toBe(0);
+      expect(result.text).toContain(local.get(id).mode === "interface" ? "过渡中" : "双方一致");
+      expect(result.text).toContain("禁止直接复制");
+    }
+  });
 });

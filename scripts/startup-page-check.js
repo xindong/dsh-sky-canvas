@@ -53,6 +53,8 @@ export async function verifyStartup() {
     const fixture = await waitFor(() => button(name), "Test canvas is missing from the menu");
     fixture.click();
     const board = await waitFor(() => {
+      if (document.querySelectorAll("[data-sky-board]").length > 1)
+        throw new Error("Canvas switch left the previous board mounted");
       const host = document.querySelector('[data-sky-board][data-phase="ready"]');
       return host?.dataset.canvasId === item.id && host;
     }, "Test canvas did not initialize");

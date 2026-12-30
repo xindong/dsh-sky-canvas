@@ -914,10 +914,20 @@
     {
       "id": "57",
       "name": "创作流编译与执行",
-      "paths": [],
-      "mode": "exclusive",
-      "notes": "本端没有整图编译调度服务。单次生成任务不提供整图执行语义。",
-      "targetSuffix": null,
+      "paths": [
+        "src/server/features/workflows/service.ts",
+        "src/server/features/workflows/compile.ts",
+        "src/server/features/workflows/execute.ts",
+        "src/server/features/workflows/store.ts",
+        "src/server/features/workflows/routes.ts",
+        "src/server/features/workflows/execution.test.ts",
+        "src/shared/schemas/workflow.ts",
+        "src/client/features/workflows/FlowPanel.tsx",
+        "src/plugin/workflow-language.ts"
+      ],
+      "mode": "interface",
+      "notes": "按框编译数据连线。预览后明确确认，使用当前会话模型和本机连接。按持久化任务编号恢复，未知结果不得自动重发。",
+      "targetSuffix": "src/server/features/workflows/service.ts",
       "copyAllowlist": []
     },
     {
