@@ -20,14 +20,14 @@ export async function checkStep(
 ) {
   if (step.connection) {
     const run = (await record(tx, step.runId))?.data;
+    const matched = run?.steps.find(
+      (s) => s.id === input.nodeId && s.jobId === input.id && s.state === "running",
+    );
     if (
-      !run ||
-      run.status !== "running" ||
+      run?.status !== "running" ||
       run.canvasId !== input.canvasId ||
-      run.frameId !== step.frameId ||
-      !run.steps.some(
-        (s) => s.id === input.nodeId && s.jobId === input.id && s.state === "running",
-      ) ||
+      !matched ||
+      (matched.frameId ?? run.frameId) !== step.frameId ||
       hash(provider) !== step.connection
     )
       throw Error("flow_changed");

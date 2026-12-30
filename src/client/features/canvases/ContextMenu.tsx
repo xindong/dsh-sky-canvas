@@ -3,6 +3,7 @@ import {
   Copy,
   CopyPlus,
   Download,
+  FastForward,
   LayoutGrid,
   Maximize,
   Pencil,
@@ -33,7 +34,7 @@ export function ContextMenu({
   previewStep,
 }: {
   engine?: ReadyBoard;
-  previewStep: (id: string) => void;
+  previewStep: (id: string, mode?: "only" | "downstream") => void;
 }) {
   const t = useT();
   const [menu, setMenu] = useState<{
@@ -97,9 +98,8 @@ export function ContextMenu({
                       label: t("ctx.download"),
                       icon: Download,
                       run: () => {
-                        const assetId = node.assetRefs?.primary?.assetId;
-                        if (!assetId) return;
-                        downloadAsset(assetId, node.name ?? undefined);
+                        const id = node.assetRefs?.primary?.assetId;
+                        if (id) downloadAsset(id, node.name ?? undefined);
                       },
                     },
                   ]
@@ -149,11 +149,18 @@ export function ContextMenu({
       actions.unshift(...generateAction(engine, menu));
     if (options) actions.unshift(...options);
     if (!menu.linkFrom && (node?.type === "processing" || node?.type === "llm"))
-      actions.unshift({
-        label: en() ? "Run This Step" : "仅运行此节点",
-        icon: Play,
-        run: () => previewStep(node.id),
-      });
+      actions.unshift(
+        {
+          label: en() ? "Run This Step" : "仅运行此节点",
+          icon: Play,
+          run: () => previewStep(node.id, "only"),
+        },
+        {
+          label: en() ? "Run Downstream From Here" : "从此节点向下游执行",
+          icon: FastForward,
+          run: () => previewStep(node.id, "downstream"),
+        },
+      );
   }
   return (
     <AnimatePresence>

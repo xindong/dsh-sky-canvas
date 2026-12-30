@@ -6,7 +6,7 @@ import { panel } from "./Library.tsx";
 import { RunPanel } from "./RunPanel.tsx";
 import { StepEditor } from "./StepEditor.tsx";
 
-export type StepPreview = { canvasId: string; nodeId: string };
+export type StepPreview = { canvasId: string; nodeId: string; mode?: "only" | "downstream" };
 
 export function FlowPanel({
   engine,
@@ -18,7 +18,7 @@ export function FlowPanel({
   engine: ReadyBoard;
   canvasId: string;
   stepPreview?: StepPreview;
-  previewStep: (id: string) => void;
+  previewStep: (id: string, mode?: "only" | "downstream") => void;
   consumePreview: (trigger: StepPreview) => void;
 }) {
   const [, refresh] = useReducer((n) => n + 1, 0);

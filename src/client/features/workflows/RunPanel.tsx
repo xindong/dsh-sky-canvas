@@ -52,7 +52,7 @@ export function RunPanel({
       try {
         const found = runId
           ? await request<Run>(runId)
-          : (await request<Run[]>("history/" + encodeURIComponent(canvasId))).find(
+          : (await request<Run[]>(`history/${encodeURIComponent(canvasId)}`)).find(
               (r) => r.nodeId === nodeId && (!!nodeId || r.frameId === frameId),
             );
         if (stopped) return;
@@ -72,7 +72,11 @@ export function RunPanel({
       clearTimeout(timer);
     };
   }, [canvasId, frameId, nodeId, runId]);
-  async function action(kind: "preview" | "confirm" | "cancel", rerun = false) {
+  async function action(
+    kind: "preview" | "confirm" | "cancel",
+    rerun = false,
+    mode: "only" | "downstream" = "only",
+  ) {
     if (pending.current) return;
     pending.current = true;
     lock(true);
@@ -81,7 +85,10 @@ export function RunPanel({
       if (kind === "preview") {
         await engine.save();
         preview(
-          await request<Plan>(kind, nodeId ? { canvasId, nodeId } : { canvasId, frameId, rerun }),
+          await request<Plan>(
+            kind,
+            nodeId ? { canvasId, nodeId, mode } : { canvasId, frameId, rerun },
+          ),
         );
       } else if (kind === "confirm" && plan) {
         await engine.save();
@@ -91,22 +98,18 @@ export function RunPanel({
     } catch (e) {
       const retry = kind === "confirm" && !(e instanceof WorkflowRequestError);
       if (!retry) preview(undefined);
-      const message = retry
-        ? english
-          ? "Confirm again to check this run"
-          : "再次确认可查询本次执行"
-        : english
-          ? "Check inputs and preview again"
-          : "请检查节点和模型后重新预览";
-      fail(`${message} (${e instanceof Error ? e.message : "error"})`);
+      const text = retry
+        ? ["Confirm again to check this run", "再次确认可查询本次执行"]
+        : ["Check inputs and preview again", "请检查节点和模型后重新预览"];
+      fail(`${text[english ? 0 : 1]} (${e instanceof Error ? e.message : "error"})`);
     } finally {
       pending.current = false;
       lock(false);
     }
   }
-  const startPreview = useEffectEvent((trigger: StepPreview) => {
-    consumePreview?.(trigger);
-    void action("preview");
+  const startPreview = useEffectEvent((next: StepPreview) => {
+    consumePreview?.(next);
+    void action("preview", false, next.mode ?? "only");
   });
   useEffect(() => {
     if (trigger && trigger !== lastTrigger.current) {
@@ -116,16 +119,16 @@ export function RunPanel({
   }, [trigger]);
   if (nodeId && !children && !plan && !run && !busy && !error) return null;
   const shown = plan ?? run;
+  const down = (shown?.mode ?? trigger?.mode) === "downstream";
+  const labels = nodeId
+    ? down
+      ? ["Downstream run", "向下游执行"]
+      : ["Step run", "单节点执行"]
+    : ["Workflow", "创作流"];
+  const title = labels[english ? 0 : 1];
   return (
-    <section
-      className={panel}
-      aria-label={nodeId ? (english ? "Step run" : "单节点执行") : undefined}
-    >
-      {(shown || frameId || error) && (
-        <strong>
-          {nodeId ? (english ? "Step run" : "单节点执行") : english ? "Workflow" : "创作流"}
-        </strong>
-      )}
+    <section className={panel} aria-label={nodeId ? title : undefined}>
+      {(shown || frameId || error) && <strong>{title}</strong>}
       {run && !plan && <span> · {english ? run.status : names[run.status]}</span>}
       {run?.status === "unknown" && !plan && (
         <p>

@@ -79,7 +79,21 @@ export type Addition = z.infer<typeof step>;
 export type Change = z.infer<typeof update>;
 
 export const runAction = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("preview"), frame_id: id, rerun: z.boolean().default(false) }),
+  z
+    .strictObject({
+      action: z.literal("preview"),
+      frame_id: id.optional(),
+      node_id: id.optional(),
+      node_mode: z.enum(["only", "downstream"]).optional(),
+      node_ids: z.array(id).min(1).max(64).optional(),
+      rerun: z.boolean().default(false),
+    })
+    .refine(
+      (v) =>
+        Number(!!v.frame_id) + Number(!!v.node_id) + Number(!!v.node_ids?.length) === 1 &&
+        (!v.node_mode || !!v.node_id),
+      "Specify exactly one of frame_id, node_id, or node_ids",
+    ),
   z.strictObject({
     action: z.literal("confirm"),
     confirmation_id: z.uuid(),
