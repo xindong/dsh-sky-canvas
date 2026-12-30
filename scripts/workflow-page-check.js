@@ -112,9 +112,20 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       solid("target", "processing", 228, 100, draft("fixture target"), "frame"),
       solid("other", "processing", 70, 220, draft("fixture unrelated"), "frame"),
       solid("root", "processing", 70, 360, draft("fixture root")),
+      solid("fresh", "processing", 228, 360, {
+        status: "idle",
+        draft: { intent: "fixture default only" },
+      }),
+      solid("freshNext", "processing", 370, 360, {
+        status: "idle",
+        draft: { intent: "fixture default next" },
+      }),
     ];
     initial.metadata = {
-      connections: [{ id: "link", source: "upstream", target: "target", kind: "data" }],
+      connections: [
+        { id: "link", source: "upstream", target: "target", kind: "data" },
+        { id: "freeLink", source: "fresh", target: "freshNext", kind: "data" },
+      ],
     };
     await write(initial);
     const open = async (title, id) => {
@@ -272,7 +283,55 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
         (await calls()) === initialCalls + 6,
       "Root run missing from history or was submitted twice",
     );
-    checks.push("free-canvas editor, writeback, and persisted run history");
+    await waitFor(
+      () =>
+        document.querySelector('.media-label[data-node-id="root"]')?.textContent?.includes("IMG") &&
+        document.querySelector("[data-selection-actions] [data-edit-generation]") &&
+        button(/^(下载|Download)$/),
+      "Completed free-canvas processing node did not render media label or actions",
+    );
+    assert(
+      !document.querySelector("[data-generation-editor]"),
+      "Completed processing node should stay in media view until Edit is clicked",
+    );
+    document.querySelector("[data-selection-actions] [data-edit-generation]").click();
+    await waitFor(
+      () => document.querySelector("[data-generation-editor] textarea")?.value === "fixture root",
+      "Clicking Edit on completed processing node did not reopen generation editor",
+    );
+    document.querySelector("[data-selection-actions] [data-edit-generation]").click();
+    checks.push("free-canvas editor, media display/actions, re-edit toggle, and run history");
+
+    await menu(294, 398, "only");
+    await waitFor(
+      () => previews.length === 5 && button(/^(确认执行|Confirm and run)$/),
+      "Default-model single-node preview missing",
+    );
+    assert(
+      previews[4].nodeId === "fresh" &&
+        previews[4].steps.length === 1 &&
+        previews[4].steps[0].generation?.providerId === providerId,
+      "Default-model single-node menu run did not populate draft.target",
+    );
+    await click(/^(返回|Back)$/);
+
+    await menu(294, 398, "downstream");
+    await waitFor(
+      () => previews.length === 6 && button(/^(确认执行|Confirm and run)$/),
+      "Default-model downstream preview missing",
+    );
+    const freshDown = previews[5];
+    assert(
+      freshDown.nodeId === "fresh" &&
+        freshDown.mode === "downstream" &&
+        freshDown.steps.map((s) => s.id).join() === "fresh,freshNext" &&
+        freshDown.steps.every((s) => s.generation?.providerId === providerId),
+      "Default-model downstream menu run did not populate draft.target on chain",
+    );
+    await click(/^(确认执行|Confirm and run)$/);
+    await settled(freshDown.id);
+    assert((await calls()) === initialCalls + 8, "Default-model downstream chain did not run once");
+    checks.push("default-model context menu runs work for both single-node and downstream");
     return { checks, mockCalls: (await calls()) - initialCalls, confirms };
   } catch (error) {
     const alerts = [...document.querySelectorAll("[data-sky-workbench] [role=alert]")].map(

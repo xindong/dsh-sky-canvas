@@ -3,7 +3,8 @@ import type { PixiBoard } from "pixiboardjs";
 import type { BoardNode } from "pixiboardjs/core";
 import { publishAudioProgress } from "../cards/mediaRenderer.ts";
 import {
-  canPlay,
+  canPlayNode,
+  effectiveMediaKind,
   mediaNode,
   type PlaybackService,
   type PlaybackState,
@@ -50,7 +51,7 @@ export class InlinePlayback {
       current: controls?.currentTime() ?? Number(node?.props.playbackTime ?? 0),
       duration: controls?.duration() ?? Number(node?.props.duration ?? 0),
     };
-    if (this.active && node?.type === "audio") {
+    if (this.active && effectiveMediaKind(node) === "audio") {
       const { current, duration, playing } = this.state;
       publishAudioProgress(this.active.nodeId, {
         fraction: duration > 0 ? Math.min(1, Math.max(0, current / duration)) : 0,
@@ -64,7 +65,7 @@ export class InlinePlayback {
     if (this.active) return;
     const node = selected ? mediaNode(this.board, selected.id) : undefined;
     this.state =
-      node && canPlay(node.type)
+      node && canPlayNode(node)
         ? {
             nodeId: node.id,
             loading: false,
@@ -101,7 +102,7 @@ export class InlinePlayback {
     )
       return;
     const node = mediaNode(this.board, nodeId);
-    if (!node || !canPlay(node.type)) return;
+    if (!node || !canPlayNode(node)) return;
     this.lastPersisted = seconds;
     this.board.transaction(
       "Playback position",
@@ -124,7 +125,7 @@ export class InlinePlayback {
   private ensure(nodeId: string) {
     const node = mediaNode(this.board, nodeId),
       assetId = primaryAsset(node);
-    if (!node || !assetId || !canPlay(node.type)) return;
+    if (!node || !assetId || !canPlayNode(node)) return;
     if (this.active?.nodeId === nodeId) return this.active.controller;
     this.stop();
     this.lastPersisted = Number(node.props.playbackTime ?? 0);
@@ -135,7 +136,7 @@ export class InlinePlayback {
         const url = await this.service.originalUrl(assetId);
         if (!url || this.active?.controller !== controller) return;
         const element = createPlaybackElement({
-          video: node.type === "video",
+          video: effectiveMediaKind(node) === "video",
           url,
           controller,
           overlay: this.overlay,

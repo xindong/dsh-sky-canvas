@@ -1,5 +1,4 @@
 import { Aurora } from "../../generation/aurora.ts";
-import { processing } from "../../generation/renderer.ts";
 // Adapted from Cindy sky-canvas board/mediaRenderer.ts (MIT).
 import { AudioCard } from "./audioCard.ts";
 import { Backdrop } from "./backdrop.ts";
@@ -16,6 +15,7 @@ import {
   refKeyOf,
   textureRef,
 } from "./media-state.ts";
+import { processingCard } from "./processingCard.ts";
 import { type CardTheme, createCardTheme } from "./theme.ts";
 import type { InfoSink, PreviewService, State, View } from "./types.ts";
 
@@ -141,16 +141,16 @@ export function registerMediaRenderers(
   const host = options.host ?? document.documentElement;
   const theme = createCardTheme(host);
   for (const type of ["frame", "llm"]) registry.register(type, flowCard(theme), { replace: true });
-  registry.register("processing", processing(theme, options.aurora ?? new Aurora()), {
-    replace: true,
-  });
   let sink = options.onInfo;
-  for (const kind of MEDIA_KINDS)
-    registry.register(
-      kind,
-      createRenderer(kind, service, theme, () => sink),
-      { replace: true },
-    );
+  const renderers = new Map(
+    MEDIA_KINDS.map((kind) => [kind, createRenderer(kind, service, theme, () => sink)]),
+  );
+  for (const [kind, renderer] of renderers) registry.register(kind, renderer, { replace: true });
+  registry.register(
+    "processing",
+    processingCard((kind) => renderers.get(kind), theme, options.aurora ?? new Aurora()),
+    { replace: true },
+  );
   const text = registry.get?.("text");
   if (text)
     registry.register(

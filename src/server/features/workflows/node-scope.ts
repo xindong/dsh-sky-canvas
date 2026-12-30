@@ -27,7 +27,7 @@ export async function successfulOutput(tx: AssetTransaction, canvasId: string, n
   const old = run.steps.find((step) => step.id === node.id && step.state === "succeeded");
   if (!old || old.type !== node.type || (old.frameId ?? run.frameId) !== node.parentId) return;
   if (old.type === "llm" && old.output && old.output === props.output)
-    return { step: old, kind: "text" };
+    return { step: old, kind: "text", runSteps: run.steps };
   if (old.type !== "processing" || !old.jobId || old.jobId !== props.generationId) return;
   const primary = node.assetRefs?.primary?.assetId;
   const job = (await tx.select().from(jobs).where(eq(jobs.id, old.jobId)).get())?.data;
@@ -50,6 +50,7 @@ export async function successfulOutput(tx: AssetTransaction, canvasId: string, n
       key: primary === old.asset ? old.key : hash([old.key, primary]),
     },
     kind: asset.kind,
+    runSteps: run.steps,
   };
 }
 

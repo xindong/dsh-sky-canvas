@@ -1,5 +1,6 @@
 import type { PixiBoard } from "pixiboardjs";
 import { create } from "zustand";
+import { effectiveMediaKind } from "../previews/controls/media-utils.ts";
 
 const lastCanvasKey = "sky-canvas:last-canvas-id";
 
@@ -49,7 +50,7 @@ export function bindBoardSelection(board: PixiBoard) {
         return {
           id,
           name: node?.name ?? id,
-          type: node?.type ?? "",
+          type: effectiveMediaKind(node) ?? node?.type ?? "",
           assetId: node?.assetRefs?.primary?.assetId,
           text:
             props && typeof props === "object" && "text" in props && typeof props.text === "string"

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { AssetPanel } from "../assets/AssetPanel.tsx";
 import { useAssetPanel } from "../assets/state.ts";
+import { useProviders } from "../generation/common.ts";
+import { ensureStepDrafts } from "../generation/default-draft.ts";
 import { NodeEditor } from "../generation/NodeEditor.tsx";
 import { PlaybookPanel } from "../playbooks/PlaybookPanel.tsx";
 import { usePlaybookPanel } from "../playbooks/state.ts";
@@ -29,6 +31,7 @@ export function CanvasWorkspace() {
   const t = useT();
   const motionMode = useSettings((state) => state.general.motion);
   const canvases = useCanvases();
+  const providers = useProviders();
   useSettingsSync();
   useEffect(installReducedMotion, []);
   const { selectedId, select } = useCanvasState();
@@ -42,6 +45,7 @@ export function CanvasWorkspace() {
   const current = items.find((item) => item.id === selectedId) ?? items[0];
   const previewStep = (nodeId: string, mode: "only" | "downstream" = "only") => {
     if (!engine || !current || engine.host.dataset.canvasId !== current.id) return;
+    ensureStepDrafts(engine.board, nodeId, mode, providers.data);
     engine.board.selection.set([nodeId]);
     setStepPreview({ canvasId: current.id, nodeId, mode });
   };

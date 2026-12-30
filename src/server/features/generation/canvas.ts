@@ -6,6 +6,7 @@ import { modelLabel } from "../../../shared/schemas/image-models.js";
 import { sniffImage } from "../assets/sniff.js";
 import { type AssetTransaction, assetRecord, readAsset, registerAsset } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
+import { isNodeLocked } from "../workflows/locks.js";
 import type { Reference } from "./drivers.js";
 import { checkStep, type FlowStep, updateStep } from "./flow.js";
 
@@ -24,14 +25,16 @@ export async function prepare(
   const doc = input.canvasId ? await loadDocument(tx, input.canvasId) : undefined;
   if (input.canvasId && !doc) throw Error("canvas");
   if (flow) await checkStep(tx, doc, input, flow, provider);
+  else if (input.canvasId && input.nodeId && (await isNodeLocked(tx, input.canvasId, input.nodeId)))
+    throw Error("running");
   const refs: Reference[] = [];
   let total = 0;
   const sources = [];
   const job: Job = { ...input, created: Date.now(), status: "submitting", referenceIds: [] };
   if (flow) job.flow = flow;
-  for (const id of input.sources) {
+  for (const [index, id] of input.sources.entries()) {
     const node = doc?.nodes.find((n) => n.id === id);
-    const ref = doc ? node?.assetRefs?.primary?.assetId : id;
+    const ref = flow ? flow.assets[index] : doc ? node?.assetRefs?.primary?.assetId : id;
     if (!ref || (doc && !flow && (node?.type !== "image" || node.parentId)))
       throw Error("reference");
     job.referenceIds?.push(ref);
