@@ -83,7 +83,7 @@ export function load(root, project) {
     for (const path of paths) checkPath(root, path, false, directories);
     if (flows.has(id)) {
       requireThat(
-        name === flows.get(id) && ["interface", "exclusive"].includes(mode),
+        name === flows.get(id) && (mode === "interface" || (id === "56" && mode === "exclusive")),
         id + " 创作流职责或分类错误",
       );
       requireThat(
@@ -122,11 +122,17 @@ export function pair(local, peer) {
     requireThat(
       a &&
         b &&
-        (a.mode === b.mode ||
-          (flows.has(id) && a.mode === "interface" && b.mode === "exclusive")) &&
+        (a.mode === b.mode || (id === "56" && a.mode === "interface" && b.mode === "exclusive")) &&
         a.name === b.name,
       `${id} 双端 ID、名称或分类不一致`,
     );
+    if (id === "57")
+      requireThat(
+        [a, b].every(
+          (row) => row.mode === "interface" && row.paths.length && row.copyAllowlist?.length === 0,
+        ),
+        "57 只允许接口对照",
+      );
     if (a.mode === "exclusive") {
       requireThat(
         Boolean(a.paths.length) !== Boolean(b.paths.length),
