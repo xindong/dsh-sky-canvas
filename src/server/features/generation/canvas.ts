@@ -9,6 +9,8 @@ import { loadDocument, persistDocument, validateDocument } from "../canvases/doc
 import type { Reference } from "./drivers.js";
 import { checkStep, type FlowStep, updateStep } from "./flow.js";
 
+import { maxReferenceBytes } from "./limits.js";
+
 /** The panel's saved input survives status changes so a failed node can be edited and retried. */
 const withDraft = (props: Record<string, string>, draft?: unknown) =>
   (draft ? { ...props, draft } : props) as Record<string, string>;
@@ -34,7 +36,7 @@ export async function prepare(
       throw Error("reference");
     job.referenceIds?.push(ref);
     const asset = await readAsset(tx, ref);
-    if (asset?.row.kind !== "image" || total + asset.row.size > 32 * 1024 * 1024)
+    if (asset?.row.kind !== "image" || total + asset.row.size > maxReferenceBytes)
       throw Error("asset");
     total += asset.row.size;
     const bytes = Buffer.from(asset.bytes);

@@ -921,6 +921,10 @@
         "src/server/features/workflows/store.ts",
         "src/server/features/workflows/routes.ts",
         "src/server/features/workflows/execution.test.ts",
+        "src/server/features/workflows/cancel.ts",
+        "src/server/features/workflows/fixture.ts",
+        "src/server/features/workflows/safety.test.ts",
+        "src/server/features/generation/limits.ts",
         "src/shared/schemas/workflow.ts",
         "src/client/features/workflows/FlowPanel.tsx",
         "src/plugin/workflow-language.ts"

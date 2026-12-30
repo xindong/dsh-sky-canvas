@@ -1,4 +1,4 @@
-import { inArray } from "drizzle-orm";
+import { desc, inArray } from "drizzle-orm";
 import { active } from "../../../shared/schemas/generation.js";
 import type { CanvasDatabase } from "../../db/index.js";
 import { jobs } from "../../db/schema.js";
@@ -45,4 +45,15 @@ export class JobUpdates {
       }
     }
   }
+}
+
+export function jobHistory(db: CanvasDatabase, limit: number) {
+  return db.read(async (tx) => {
+    const rows = await tx
+      .select({ data: jobs.data })
+      .from(jobs)
+      .orderBy(desc(jobs.created))
+      .limit(limit);
+    return rows.map((r) => r.data);
+  });
 }

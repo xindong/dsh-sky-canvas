@@ -52,6 +52,7 @@ function FrameRun({
   const [error, fail] = useState("");
   const [busy, lock] = useState(false);
   const english = en();
+  const [offline, setOffline] = useState(false);
   const runId = run?.id;
   const active = run?.status === "running";
   useEffect(() => {
@@ -65,12 +66,13 @@ function FrameRun({
               (r) => r.frameId === frameId,
             );
         if (stopped) return;
+        setOffline(false);
         if (found) update(found);
         if (found?.status === "running") timer = setTimeout(read, 1000);
       } catch {
         if (!stopped) {
-          fail(english ? "Could not read status" : "读取状态失败");
-          if (runId) timer = setTimeout(read, 3000);
+          setOffline(true);
+          timer = setTimeout(read, 3000);
         }
       }
     }
@@ -79,7 +81,7 @@ function FrameRun({
       stopped = true;
       clearTimeout(timer);
     };
-  }, [canvasId, frameId, runId, english]);
+  }, [canvasId, frameId, runId]);
   async function action(kind: "preview" | "confirm" | "cancel", rerun = false) {
     if (busy) return;
     lock(true);
@@ -132,6 +134,7 @@ function FrameRun({
           {plan.steps.filter((s) => s.state === "pending").length}
         </p>
       )}
+      {offline && <p role="alert">{english ? "Retrying status…" : "正在重试读取状态…"}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="sky:mt-3 sky:flex sky:flex-wrap sky:gap-2">
         {active ? (

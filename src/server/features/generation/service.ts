@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   active,
   currentProvider,
@@ -8,6 +8,7 @@ import {
   type Job,
 } from "../../../shared/schemas/generation.js";
 import { jobs, providers } from "../../db/schema.js";
+import { repairCancellation } from "../workflows/cancel.js";
 import { prepare, project } from "./canvas.js";
 import { CompileError, type Compiler, compile } from "./compile.js";
 import type { Reference } from "./drivers.js";
@@ -15,8 +16,7 @@ import { follow, submit } from "./executor.js";
 import { checkPrior, readOutputs } from "./flow.js";
 import { binding, type Providers } from "./providers.js";
 import { type Credentials, download, Rejected } from "./transport.js";
-
-import { JobUpdates } from "./updates.js";
+import { JobUpdates, jobHistory } from "./updates.js";
 export class Generation {
   private updates = new JobUpdates();
   private controllers = new Map<string, AbortController>();
@@ -31,11 +31,7 @@ export class Generation {
     return this.catalog.db;
   }
   history(limit = 100) {
-    return this.db.read(async (tx) =>
-      (
-        await tx.select({ data: jobs.data }).from(jobs).orderBy(desc(jobs.created)).limit(limit)
-      ).map((row) => row.data),
-    );
+    return jobHistory(this.db, limit);
   }
   get(id: string) {
     return this.db.read((tx) => tx.select().from(jobs).where(eq(jobs.id, id)).get());
@@ -81,9 +77,14 @@ export class Generation {
   }
   async recover() {
     for (const j of await this.history(-1)) {
+      if (j.flow && active(j) && (await this.db.write((tx) => repairCancellation(tx, j)))) continue;
       if (j.status === "submitting") await this.change(j, { status: "unknown" });
       else if (active(j)) this.launch(j);
     }
+  }
+  stopCancelled(id: string) {
+    this.controllers.get(id)?.abort();
+    this.updates.notify(id);
   }
   dispose() {
     this.stopped = true;
@@ -96,7 +97,7 @@ export class Generation {
     const j = row.data;
     if (op === "cancel" && active(j)) {
       if (!(await this.change(j, { status: "cancelled" }))) return false;
-      this.controllers.get(id)?.abort();
+      this.stopCancelled(id);
       return true;
     }
     if (this.controllers.has(id)) return false;
