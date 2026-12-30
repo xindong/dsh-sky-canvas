@@ -4,8 +4,10 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type CanvasDatabase, createDatabase } from "../../db/index.js";
-import { assetObjects, canvases, canvasImages } from "../../db/schema.js";
+import { assetObjects, canvases, canvasImages, jobs } from "../../db/schema.js";
 import { createApp } from "../../index.js";
+import { assetCatalog } from "./catalog.js";
+import { registerAsset } from "./storage.js";
 
 let database: CanvasDatabase;
 afterEach(() => database?.close());
@@ -121,4 +123,47 @@ test("schema initialization leaves existing image records intact without copying
     database.close();
     await rm(directory, { recursive: true, force: true });
   }
+});
+
+test("asset catalog protects every workflow output and reference but ignores plain jobs", async () => {
+  await setup();
+  const rows = await database.write(async (tx) => {
+    const assets = [];
+    for (let i = 0; i < 4; i++)
+      assets.push(
+        await registerAsset(tx, { name: i + ".png", mime: "image/png", kind: "image" }, png),
+      );
+    const [primary, alt, input, plain] = assets.map((a) => a.id);
+    const data = {
+      model: "gpt-image-1",
+      params: {},
+      prompt: "not an asset",
+      sources: [],
+      status: "succeeded" as const,
+      created: 1,
+      providerId: crypto.randomUUID(),
+    };
+    await tx.insert(jobs).values([
+      { id: "plain", created: 1, data: { ...data, id: "plain", assetId: plain } },
+      {
+        id: "flow",
+        created: 1,
+        data: {
+          ...data,
+          id: "flow",
+          assetId: primary,
+          assetIds: [primary, alt],
+          referenceIds: [input],
+          flow: { runId: "r", frameId: "f", assets: [input] },
+        },
+      },
+    ]);
+    return (await assetCatalog(tx)).assets;
+  });
+  expect(
+    rows
+      .filter((a) => a.retained)
+      .map((a) => a.name)
+      .sort(),
+  ).toEqual(["0.png", "1.png", "2.png"]);
 });

@@ -187,7 +187,7 @@ test("04 displays names and sizes without reading files", () => {
   expect(formatBytes(1536)).toBe("1.5 KB");
 });
 
-test("only 56 may transition, 57 requires implemented interfaces on both sides", () => {
+test("56 and 57 require implemented interfaces on both sides", () => {
   fixture((root, peer, save) => {
     const local = load(join(import.meta.dirname, ".."), map.project);
     const byId = (id) => peer.modules.find((m) => m.id === id);
@@ -195,23 +195,7 @@ test("only 56 may transition, 57 requires implemented interfaces on both sides",
       save();
       return load(root, "sky-canvas");
     };
-    for (const [a, b, valid] of [
-      ["exclusive", "exclusive", true],
-      ["interface", "exclusive", true],
-      ["interface", "interface", true],
-      ["exclusive", "interface", false],
-    ]) {
-      const trial = structuredClone(local);
-      Object.assign(trial.get("56"), {
-        mode: a,
-        paths: a === "exclusive" ? [] : ["src/client/features/workflows/FlowPanel.tsx"],
-      });
-      byId("56").mode = b;
-      const check = () => pair(trial, read());
-      if (valid) expect(check).not.toThrow();
-      else expect(check).toThrow();
-    }
-    byId("56").mode = "exclusive";
+    expect(() => pair(local, read())).not.toThrow();
     for (const id of ["56", "57"]) {
       const row = byId(id),
         original = structuredClone(row);
@@ -222,7 +206,8 @@ test("only 56 may transition, 57 requires implemented interfaces on both sides",
         { name: "wrong" },
         { paths: ["../x"] },
         { paths: ["missing-file.ts"] },
-        ...(id === "57" ? [{ mode: "exclusive" }] : []),
+        { mode: "exclusive" },
+        { mode: "exclusive", paths: [] },
       ]) {
         Object.assign(row, patch);
         expect(read).toThrow();
@@ -231,18 +216,22 @@ test("only 56 may transition, 57 requires implemented interfaces on both sides",
       read();
       const result = run("--peer", root, id);
       expect(result.status).toBe(0);
-      expect(result.text).toContain(
-        id === "56" && local.get(id).mode === "interface" ? "过渡中" : "双方一致",
-      );
+      expect(result.text).toContain("双方一致");
       expect(result.text).toContain("禁止直接复制");
-    }
-    for (const patch of [{ mode: "exclusive" }, { paths: [] }, { copyAllowlist: ["copy"] }]) {
-      const a = structuredClone(local),
-        b = read();
-      Object.assign(a.get("57"), patch);
-      expect(() => pair(a, b)).toThrow();
-      Object.assign(b.get("57"), patch);
-      expect(() => pair(a, b)).toThrow();
+      for (const patch of [
+        { mode: "exclusive" },
+        { mode: "exclusive", paths: [] },
+        { paths: [] },
+        { copyAllowlist: ["copy"] },
+      ]) {
+        const a = structuredClone(local),
+          b = read();
+        Object.assign(a.get(id), patch);
+        expect(() => pair(a, b)).toThrow();
+        expect(() => pair(b, a)).toThrow();
+        Object.assign(b.get(id), patch);
+        expect(() => pair(a, b)).toThrow();
+      }
     }
   });
 });

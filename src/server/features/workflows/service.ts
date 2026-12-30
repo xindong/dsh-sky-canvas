@@ -9,12 +9,16 @@ import {
 import { workflowRuns } from "../../db/schema.js";
 import type { Generation } from "../generation/service.js";
 import { cancelStep } from "./cancel.js";
-import { reject } from "./compile.js";
+import { hash, reject } from "./compile.js";
 import { execute, type Language, next } from "./execute.js";
 import { plan, projectText, record, save } from "./store.js";
 
+type Actor = { sessionId: string; canvasId: string; signal: AbortSignal };
 export class Workflows {
-  private previews = new Map<string, { scope: Scope; expires: number; signature: string }>();
+  private previews = new Map<
+    string,
+    { scope: Scope; expires: number; signature: string; owner?: string }
+  >();
   private workers = new Map<string, AbortController>();
   private stopped = false;
   constructor(
@@ -25,34 +29,52 @@ export class Workflows {
   get db() {
     return this.generation.db;
   }
-  async preview(raw: unknown) {
+  async preview(raw: unknown, actor?: Actor) {
     const scope = flowScope.parse(raw);
+    if (actor && actor.canvasId !== scope.canvasId) reject("scope");
     const expires = this.now() + 300000;
     const id = randomUUID();
     const value = await this.db.write((tx) =>
-      plan(tx, scope, id, expires, this.language.current(scope.canvasId)),
+      plan(tx, scope, id, expires, this.language.current(scope.canvasId, actor?.sessionId)),
     );
     for (const [key, p] of this.previews)
       if (p.expires < this.now() || this.previews.size >= 128) this.previews.delete(key);
-    this.previews.set(id, { scope, expires, signature: value.signature });
+    this.previews.set(id, {
+      scope,
+      expires,
+      owner: actor ? hash(actor.sessionId) : undefined,
+      signature: value.signature,
+    });
     return value;
   }
-  async confirm(raw: unknown) {
+  async confirm(raw: unknown, actor?: Actor) {
+    const owner = actor ? hash(actor.sessionId) : undefined;
     const { id, signature } = flowConfirmation.parse(raw);
     const run = await this.db.write(async (tx) => {
       const prior = (await record(tx, id))?.data;
       if (prior) {
+        if (prior.owner !== owner || (actor && prior.canvasId !== actor.canvasId)) reject("scope");
         if (prior.signature !== signature) reject("signature");
         return prior;
       }
       const ticket = this.previews.get(id);
       if (!ticket || ticket.expires <= this.now() || this.stopped) reject("expired");
+      if (ticket.owner !== owner || (actor && ticket.scope.canvasId !== actor.canvasId))
+        reject("scope");
       if (ticket.signature !== signature) reject("signature");
       const { scope, expires } = ticket;
-      const current = await plan(tx, scope, id, expires, this.language.current(scope.canvasId));
+      const current = await plan(
+        tx,
+        scope,
+        id,
+        expires,
+        this.language.current(scope.canvasId, actor?.sessionId),
+      );
       if (current.signature !== signature) reject("stale");
-      const value: Run = { ...current, status: "running", created: this.now() };
+      actor?.signal.throwIfAborted();
+      const value: Run = { ...current, owner, status: "running", created: this.now() };
       await save(tx, value);
+      actor?.signal.throwIfAborted();
       return value;
     });
     this.previews.delete(id);

@@ -399,6 +399,9 @@
       "name": "画布 Agent 读写",
       "paths": [
         "src/plugin/tools.ts",
+        "src/plugin/flow-fields.ts",
+        "src/plugin/flow-tools.test.ts",
+        "src/shared/schemas/flow-tool.ts",
         "src/plugin/tool-schema.ts",
         "src/server/features/canvases/agent.ts",
         "src/shared/schemas/agent.schema.ts",
@@ -906,6 +909,9 @@
       "id": "56",
       "name": "创作流编辑与模板",
       "paths": [
+        "src/server/features/workflows/author.ts",
+        "src/server/features/workflows/steps.ts",
+        "src/server/features/workflows/inspect.ts",
         "src/client/features/workflows/FrameActions.tsx",
         "src/client/features/workflows/History.tsx",
         "src/client/features/workflows/Library.tsx",
@@ -946,6 +952,7 @@
         "src/server/features/generation/limits.ts",
         "src/shared/schemas/workflow.ts",
         "src/client/features/workflows/FlowPanel.tsx",
+        "src/plugin/run-flow.ts",
         "src/plugin/workflow-language.ts"
       ],
       "mode": "interface",

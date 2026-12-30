@@ -1,16 +1,9 @@
-import { useAssetPanel } from "../assets/state.ts";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { nextPosition } from "./author.ts";
 
-export async function placeInFrame(engine: ReadyBoard, ids: string[]) {
-  const { frameId, canvasId } = useAssetPanel.getState();
+export async function placeInFrame(engine: ReadyBoard, ids: string[], frameId?: string) {
   const { board } = engine;
-  if (
-    !frameId ||
-    canvasId !== engine.host.dataset.canvasId ||
-    board.nodes.get(frameId)?.type !== "frame"
-  )
-    return engine.arrange(ids);
+  if (!frameId || board.nodes.get(frameId)?.type !== "frame") return engine.arrange(ids);
   const at = nextPosition(board, frameId);
   await engine.arrange(ids, { at });
   if (!engine.host.isConnected || !board.nodes.get(frameId)) return;

@@ -6,8 +6,8 @@ import type { Language } from "../server/features/workflows/execute.js";
 
 export function workflowLanguage(ctx: Context, commands: WorkbenchCommands): Language {
   return {
-    current(canvasId) {
-      const session = commands.sessionViewing(canvasId);
+    current(canvasId, sessionId) {
+      const session = sessionId ?? commands.sessionViewing(canvasId);
       const ref = session ? ctx.agents.get(session as SessionId)?.model.current() : undefined;
       return ref ? { provider: ref.provider, model: ref.model } : undefined;
     },

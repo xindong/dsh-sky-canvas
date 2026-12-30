@@ -15,7 +15,7 @@ export async function agentContext(
   if (!selection) return undefined;
   if (!selection.nodeIds.length)
     return (
-      '本消息来自无界画布，无选区。媒体生成只用 draw_canvas(type="generate", canvas_id=' +
+      '本消息来自无界画布，无选区。创作流用 draw_canvas 的 flow 编辑，run_flow 先预览。单次媒体生成只用 draw_canvas(type="generate", canvas_id=' +
       JSON.stringify(selection.canvasId) +
       ")，不要另调 run_aigc。"
     );

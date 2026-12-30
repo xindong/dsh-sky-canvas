@@ -11,7 +11,7 @@ export function AssetPanel({
 }: {
   canvasId?: string;
   beforePlace: () => Promise<void>;
-  afterPlace: (ids: string[]) => Promise<void>;
+  afterPlace: (ids: string[], frameId?: string) => Promise<void>;
   onJump: (canvasId: string, assetId: string) => void;
 }) {
   const open = useAssetPanel((state) => state.open);

@@ -17,7 +17,7 @@ export function AssetPanelContent({
 }: {
   canvasId?: string;
   beforePlace: () => Promise<void>;
-  afterPlace: (ids: string[]) => Promise<void>;
+  afterPlace: (ids: string[], frameId?: string) => Promise<void>;
   onJump: (canvasId: string, assetId: string) => void;
   onClose: () => void;
 }) {
@@ -90,7 +90,7 @@ export function AssetPanelContent({
         try {
           for (const asset of chosen) placed.push(await actions.place(canvasId, asset.assetId));
         } finally {
-          if (placed.length) await afterPlace(placed);
+          if (placed.length) await afterPlace(placed, frameId);
         }
         setSelected([]);
         onClose();

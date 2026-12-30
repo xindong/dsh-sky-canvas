@@ -61,6 +61,7 @@ export type Plan = Scope & {
   expires: number;
 };
 export type Run = Plan & {
+  owner?: string;
   created: number;
   status: "running" | "cancelled" | "failed" | "succeeded" | "unknown";
 };

@@ -27,7 +27,7 @@ export function reject(code: string): never {
   throw new FlowError(code);
 }
 type Node = BoardDocument["nodes"][number];
-function order(doc: BoardDocument, frame: string) {
+export function order(doc: BoardDocument, frame: string) {
   if (!doc.nodes.some((n) => n.id === frame && n.type === "frame")) reject("frame");
   const nodes = doc.nodes.filter((n) => n.parentId === frame);
   if (!nodes.length || nodes.length > 64) reject("size");

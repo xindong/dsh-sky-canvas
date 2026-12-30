@@ -1,6 +1,7 @@
 import type { ParameterSchemaSpec } from "@deepseek-ai/dsh-tools";
 import { createCanvasSchemas } from "pixiboardjs/agent-tools/schemas";
 import { NODE_TYPES } from "../shared/board/node-types.js";
+import { flowFields } from "./flow-fields.js";
 import { submitFields } from "./submission.js";
 import { FIELD_TEXT, HIDDEN, KIND_TEXT } from "./tool-text.js";
 
@@ -133,14 +134,26 @@ const variants = (key: "canvas.read" | "canvas.write") =>
   schemas[key].oneOf as unknown as Variant[];
 
 export const readProperties = (canvasId: Node) => {
-  const { properties } = flatten(variants("canvas.read"), {
+  const read = createCanvasSchemas({
+    nodeTypes: [...NODE_TYPES],
+    reads: ["map", "nodes", "assets"],
+    sources: { content: true, url: true, file: true },
+  });
+  const { properties } = flatten(read["canvas.read"].oneOf as unknown as Variant[], {
+    flows: "按 query 检索创作流模板，按 id 读取详情",
     files: KIND_TEXT.files,
     canvases: KIND_TEXT.canvases,
   });
-  return { canvas_id: canvasId, ...properties } as unknown as ParameterSchemaSpec;
+  return {
+    canvas_id: canvasId,
+    ...properties,
+    id: { type: "string", description: "创作流模板 ID" },
+    query: { type: "string", description: "创作流模板名称关键词" },
+  } as unknown as ParameterSchemaSpec;
 };
 export const writeProperties = (canvasId: Node) => {
   const { properties } = flatten(variants("canvas.write"), {
+    flow: "创建或修改框内步骤、保存或展开创作流模板，不执行",
     tidy: KIND_TEXT.tidy,
     view: KIND_TEXT.view,
     generate: "异步生成，按回执 next 长轮询 inspect_aigc",
@@ -149,6 +162,7 @@ export const writeProperties = (canvasId: Node) => {
     canvas_id: canvasId,
     ...properties,
     ...viewProperties,
+    ...flowFields,
     ...submitFields,
     sourceNodeIds: {
       type: "array",

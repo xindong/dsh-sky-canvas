@@ -24,6 +24,7 @@ import { installOpenTool } from "./open-tool.js";
 import { installPlaybookTools } from "./playbook-tools.js";
 import { createPromptPolisher } from "./polish.js";
 import { installPreviewStatic } from "./preview-static.js";
+import { installFlowTool } from "./run-flow.js";
 import { installCanvasTools } from "./tools.js";
 import { workflowLanguage } from "./workflow-language.js";
 export const name = "dsh-sky-canvas";
@@ -78,6 +79,7 @@ export function apply(ctx: Context, config: Config) {
       imports,
       generation,
     );
+    yield installFlowTool(ctx, workflows, selections);
     yield installCanvasSkill(ctx);
     yield installOpenTool(ctx, database, commands);
     yield installPlaybookTools(ctx, playbooks, sync);

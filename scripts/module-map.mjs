@@ -82,16 +82,12 @@ export function load(root, project) {
     requireThat(paths.length || mode === "exclusive", `${id} 只有单端能力允许缺项，必须说明原因`);
     for (const path of paths) checkPath(root, path, false, directories);
     if (flows.has(id)) {
-      requireThat(
-        name === flows.get(id) && (mode === "interface" || (id === "56" && mode === "exclusive")),
-        id + " 创作流职责或分类错误",
-      );
+      requireThat(name === flows.get(id) && mode === "interface", id + " 创作流职责或分类错误");
       requireThat(
         Array.isArray(copyAllowlist) && copyAllowlist.length === 0,
         id + " 创作流禁止直接复制",
       );
-      const missing = project === "dsh-sky-canvas" && mode === "exclusive";
-      requireThat(missing === (paths.length === 0), id + " 创作流实现路径与分类不符");
+      requireThat(paths.length > 0, id + " 创作流实现路径与分类不符");
     }
     if (project === "dsh-sky-canvas") {
       requireThat(
@@ -120,18 +116,15 @@ export function pair(local, peer) {
     const a = local.get(id),
       b = peer.get(id);
     requireThat(
-      a &&
-        b &&
-        (a.mode === b.mode || (id === "56" && a.mode === "interface" && b.mode === "exclusive")) &&
-        a.name === b.name,
+      a && b && a.mode === b.mode && a.name === b.name,
       `${id} 双端 ID、名称或分类不一致`,
     );
-    if (id === "57")
+    if (flows.has(id))
       requireThat(
         [a, b].every(
           (row) => row.mode === "interface" && row.paths.length && row.copyAllowlist?.length === 0,
         ),
-        "57 只允许接口对照",
+        id + " 只允许接口对照",
       );
     if (a.mode === "exclusive") {
       requireThat(
@@ -184,9 +177,7 @@ function lookup(root, entries, peer, query) {
     if (peer) {
       const other = peer.get(m.id);
       if (flows.has(m.id))
-        console.log(
-          `${m.mode === other.mode ? "双方一致" : "过渡中"} · DSH ${m.mode} / 对端 ${other.mode} · 禁止直接复制`,
-        );
+        console.log(`双方一致 · DSH ${m.mode} / 对端 ${other.mode} · 禁止直接复制`);
       console.log(`对端：${other.paths.join(", ") || "缺项"}\n对端说明：${other.notes}`);
     }
   }

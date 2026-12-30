@@ -18,6 +18,7 @@ test("registers one model-invocable skill and disposes it", () => {
   for (const tool of [
     "inspect_canvas",
     "draw_canvas",
+    "run_flow",
     "open_canvas",
     "search_playbook",
     "edit_playbook",
