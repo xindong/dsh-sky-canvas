@@ -144,6 +144,9 @@ export type Job = GenerationInput & {
     | "succeeded";
   remote?: string;
   assetId?: string;
+  assetIds?: string[];
+  /** Assigned inside the server only. Public submission schemas reject this field. */
+  flow?: { runId: string; frameId: string; assets: string[] };
   progress?: number;
   http?: number;
   /** Vendor parameters the AI wrote for this job. */

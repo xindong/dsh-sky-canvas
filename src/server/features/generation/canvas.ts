@@ -7,22 +7,26 @@ import { sniffImage } from "../assets/sniff.js";
 import { type AssetTransaction, assetRecord, readAsset, registerAsset } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import type { Reference } from "./drivers.js";
+import { checkStep, type FlowStep, updateStep } from "./flow.js";
 
 /** The panel's saved input survives status changes so a failed node can be edited and retried. */
 const withDraft = (props: Record<string, string>, draft?: unknown) =>
   (draft ? { ...props, draft } : props) as Record<string, string>;
 
-export async function prepare(tx: AssetTransaction, input: GenerationInput) {
+export async function prepare(tx: AssetTransaction, input: GenerationInput, flow?: FlowStep) {
   const doc = input.canvasId ? await loadDocument(tx, input.canvasId) : undefined;
   if (input.canvasId && !doc) throw Error("canvas");
+  if (flow) await checkStep(tx, doc, input, flow);
   const refs: Reference[] = [];
   let total = 0;
   const sources = [];
   const job: Job = { ...input, created: Date.now(), status: "submitting", referenceIds: [] };
+  if (flow) job.flow = flow;
   for (const id of input.sources) {
     const node = doc?.nodes.find((n) => n.id === id);
     const ref = doc ? node?.assetRefs?.primary?.assetId : id;
-    if (!ref || (doc && node?.type !== "image")) throw Error("reference");
+    if (!ref || (doc && !flow && (node?.type !== "image" || node.parentId)))
+      throw Error("reference");
     job.referenceIds?.push(ref);
     const asset = await readAsset(tx, ref);
     if (asset?.row.kind !== "image" || total + asset.row.size > 32 * 1024 * 1024)
@@ -39,13 +43,18 @@ export async function prepare(tx: AssetTransaction, input: GenerationInput) {
   const state = draft?.props as { status?: string; draft?: unknown } | undefined;
   if (
     input.nodeId &&
-    (draft?.type !== "processing" || !["idle", "failed", "cancelled"].includes(state?.status ?? ""))
+    (draft?.type !== "processing" ||
+      (!flow && draft.parentId) ||
+      !["idle", "failed", "cancelled", ...(flow ? ["succeeded"] : [])].includes(
+        state?.status ?? "",
+      ))
   )
     throw Error("node");
   const nodeId = draft?.id ?? createNodeId("processing", new Set(doc.nodes.map((n) => n.id)));
   job.nodeId = nodeId;
   const props = { generationId: job.id, status: job.status, label: job.model };
-  if (draft) draft.props = withDraft(props, state?.draft);
+  if (draft && flow) updateStep(draft, job, []);
+  else if (draft) draft.props = withDraft(props, state?.draft);
   else {
     const x = input.at
       ? input.at.x - 160
@@ -82,8 +91,9 @@ export async function prepare(tx: AssetTransaction, input: GenerationInput) {
       .filter((c) => c.target === nodeId)
       .map((c) => c.source),
   );
-  for (const source of sources)
-    if (!linked.has(source.id)) core.connections.create({ source: source.id, target: nodeId });
+  if (!flow)
+    for (const source of sources)
+      if (!linked.has(source.id)) core.connections.create({ source: source.id, target: nodeId });
   const next = core.document.toJSON();
   next.revision = doc.revision + 1;
   await persistDocument(tx, input.canvasId, next);
@@ -116,13 +126,25 @@ async function archive(tx: AssetTransaction, j: Job, bytes: Buffer) {
   );
 }
 
-export async function project(tx: AssetTransaction, j: Job, bytes?: Buffer) {
-  const asset = bytes ? await archive(tx, j, bytes) : undefined;
+export async function project(tx: AssetTransaction, j: Job, bytes?: Buffer | Buffer[]) {
+  const results = [];
+  for (const data of Array.isArray(bytes) ? bytes : bytes ? [bytes] : [])
+    results.push(await archive(tx, j, data));
+  const asset = results[0];
+  if (j.flow && asset) j.assetIds = results.map((a) => a.id);
   if (asset) j.assetId = asset.id;
   if (!j.canvasId) return;
   const doc = await loadDocument(tx, j.canvasId);
   const node = doc?.nodes.find((n) => n.id === j.nodeId && n.type === "processing");
   if (!doc || !node || (node.props as { generationId?: string })?.generationId !== j.id) return;
+  if (j.flow) {
+    if (node.parentId !== j.flow.frameId) return;
+    for (const row of results) doc.assets.push(assetRecord(row));
+    updateStep(node, j, results);
+    doc.revision++;
+    await persistDocument(tx, j.canvasId, validateDocument(doc));
+    return;
+  }
   const previous = node.props as { draft?: unknown };
   node.props = withDraft({ generationId: j.id, status: j.status, label: j.model }, previous.draft);
   if (asset) {

@@ -110,7 +110,7 @@
     "pdfjs-dist": "5.7.284",
     "pica": "^10.0.3",
     "pixi.js": "8.23.0",
-    "pixiboardjs": "0.1.0-alpha.13",
+    "pixiboardjs": "0.1.0-alpha.15",
     "react": "19",
     "react-dom": "19",
     "tailwind-merge": "^3.7.3",

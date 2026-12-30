@@ -121,7 +121,9 @@ const viewProperties = {
   fit: { type: "boolean", description: "type:view 缩放到显示全部节点" },
 };
 
-const nodeTypes = NODE_TYPES.filter((type) => type !== "processing");
+const nodeTypes = NODE_TYPES.filter(
+  (type) => type !== "processing" && type !== "frame" && type !== "llm",
+);
 const schemas = createCanvasSchemas({
   nodeTypes,
   reads: ["map", "nodes", "assets"],

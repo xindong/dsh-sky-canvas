@@ -8,7 +8,11 @@ import { Panel } from "./Panel.tsx";
 export const editable = (board: PixiBoard, id: string) => {
   const node = board.nodes.get(id);
   const status = (node?.props as { status?: string } | undefined)?.status;
-  return node?.type === "processing" && ["idle", "failed", "cancelled"].includes(status ?? "");
+  return (
+    node?.type === "processing" &&
+    !node.parentId &&
+    ["idle", "failed", "cancelled"].includes(status ?? "")
+  );
 };
 
 /** The input panel follows the one selected draft or failed generation node. */

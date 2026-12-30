@@ -67,7 +67,7 @@ export async function submit(
   refs: Reference[],
   params: Params,
   signal: AbortSignal,
-): Promise<{ url?: string; bytes?: Buffer; remote?: string }> {
+): Promise<{ url?: string; bytes?: Buffer | Buffer[]; remote?: string }> {
   const def = definition(j.model);
   const { input } = request(j, refs, params);
   const step = scenario(j, refs.length);
@@ -76,7 +76,7 @@ export async function submit(
     const task = await executor.submitNow(step ? def.id + "#" + step : def.id, input);
     if (task.status === "running") return { remote: remoteId(task.remoteId, c.key) };
     if (task.status === "succeeded") {
-      const found = media(j.model, task.result);
+      const found = media(j.model, task.result, !!j.flow);
       if (found) return found;
       // Gemini answers 200 without a picture when its safety filter blocks the request.
       if (def.id.startsWith("image.gemini-")) throw new Rejected(422);

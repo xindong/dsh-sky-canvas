@@ -4,6 +4,7 @@ import { processing } from "../../generation/renderer.ts";
 import { AudioCard } from "./audioCard.ts";
 import { Backdrop } from "./backdrop.ts";
 import { FileCard } from "./fileCard.ts";
+import { flowCard } from "./flowCard.ts";
 import { drawFoldedNoteBg } from "./folded-note.ts";
 import { layoutMedia } from "./media-layout.ts";
 import { loadMedia } from "./media-load.ts";
@@ -139,6 +140,7 @@ export function registerMediaRenderers(
 ) {
   const host = options.host ?? document.documentElement;
   const theme = createCardTheme(host);
+  for (const type of ["frame", "llm"]) registry.register(type, flowCard(theme), { replace: true });
   registry.register("processing", processing(theme, options.aurora ?? new Aurora()), {
     replace: true,
   });

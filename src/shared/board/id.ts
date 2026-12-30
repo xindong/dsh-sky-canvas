@@ -25,6 +25,8 @@ export const NODE_ID_PREFIX: Readonly<Record<string, string>> = {
   text: "TXT",
   rect: "BOX",
   processing: "PRC",
+  frame: "FRM",
+  llm: "LLM",
 };
 
 export const ASSET_ID_PREFIX: Readonly<Record<string, string>> = {
