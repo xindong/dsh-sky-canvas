@@ -63,7 +63,7 @@ export function History({ canvasId }: { canvasId: string }) {
             {new Date(run.created).toLocaleString()} · {state(run.status)}
           </summary>
           <div className={row + " sky:my-2"}>
-            {run.frameId}
+            {run.nodeId ? (english ? "Step · " : "节点 · ") + run.nodeId : run.frameId}
             {run.status === "running" && (
               <button type="button" disabled={busy} className={btn} onClick={() => cancel(run.id)}>
                 {english ? "Cancel" : "取消执行"}

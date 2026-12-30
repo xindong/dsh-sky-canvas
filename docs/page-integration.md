@@ -141,3 +141,8 @@ Biome 防火墙：`src/client` 禁止导入 `src/server`、`src/plugin`、`node:
 - 设置对话框新增「发送」页：偏好文本（≤4000 字）、恢复默认、保存；与默认相同则不落库，清空保存为空串表示不附加。
 - 每轮 `agent/pre-step` 的画布选区消息末尾追加 `User preferences:`；默认文案按选区上报的 `locale`（来自宿主语言）选择。
 - 未做页面实机验收（需登录宿主发一条消息，确认 Agent 收到偏好）。
+## 创作流宿主页检查
+
+在隔离的数据目录启动真实 DSH，并打开本次启动的浏览器。用 `bun scripts/workflow-page-mock.js` 启动临时本机供应商。它使用回环地址和固定应答，记录生成与参数编译调用次数。若测试会话已选文本模型，测试配置也应将该模型指向此 mock 并使用虚拟密钥。
+
+用 `scripts/workflow-page-check.js` 的 `verifyNodeWorkflow` 做页面 evaluate，传入 `mockOrigin` 和已指向本机 mock 的可选 `mockCompiler`（包含 `provider` 与 `models`）。脚本使用自己的画布和连接，校验预览范围、计费确认、重复点击、结果复用、自由画布生成编辑器与持久化历史。结束后按创建的 ID 清理画布、素材及连接，并恢复原 profile 配置。

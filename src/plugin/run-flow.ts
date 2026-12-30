@@ -52,7 +52,7 @@ async function read(
   while (true) {
     signal.throwIfAborted();
     const run = await service.get(id);
-    if (!run || run.canvasId !== canvas) throw Error("run_not_found");
+    if (!run || run.canvasId !== canvas || run.nodeId) throw Error("run_not_found");
     const remaining = end - Date.now();
     if (run.status !== "running" || remaining <= 0) return run;
     await delay(Math.min(500, remaining), undefined, { signal });
@@ -139,7 +139,7 @@ export function installFlowTool(ctx: Context, service: Workflows, selections: Se
         if (!a.run_id)
           return jsonValue({
             canvas_id: canvasId,
-            runs: (await service.history(canvasId)).map((r) => ({
+            runs: (await service.history(canvasId, true)).map((r) => ({
               run_id: r.id,
               frame_id: r.frameId,
               status: r.status,

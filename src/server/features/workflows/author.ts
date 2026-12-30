@@ -6,7 +6,7 @@ import type { CanvasDatabase } from "../../db/index.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import { order, reject } from "./compile.js";
 import { append, modify } from "./steps.js";
-import { latest } from "./store.js";
+import { isFrameRunning } from "./store.js";
 import { Templates } from "./templates.js";
 
 function frameFor(doc: BoardDocument, a: Extract<FlowWrite, { op: "create" | "edit" }>) {
@@ -68,8 +68,7 @@ export async function authorFlow(
     const doc = await loadDocument(tx, canvasId);
     if (!doc) reject("canvas");
     const frame = frameFor(doc, a);
-    const prior = await latest(tx, { canvasId, frameId: frame.id, rerun: false });
-    if (prior?.status === "running") reject("running");
+    if (await isFrameRunning(tx, canvasId, frame.id)) reject("running");
     const children = () => doc.nodes.filter((n) => n.parentId === frame.id);
     const member = (id: string) => children().find((n) => n.id === id) ?? reject("member");
     const edges = (doc.metadata?.connections ?? []) as Array<Record<string, JsonValue>>;

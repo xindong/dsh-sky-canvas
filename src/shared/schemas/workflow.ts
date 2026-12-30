@@ -1,11 +1,13 @@
 import { z } from "zod";
 
 const id = z.string().min(1).max(200);
-export const flowScope = z.strictObject({
+const frameScope = z.strictObject({
   canvasId: id,
   frameId: id,
   rerun: z.boolean().default(false),
 });
+const nodeScope = z.strictObject({ canvasId: id, nodeId: id });
+export const flowScope = z.union([frameScope, nodeScope]);
 export const flowConfirmation = z.strictObject({
   id: z.uuid(),
   signature: z.string().regex(/^[0-9a-f]{64}$/),
@@ -43,6 +45,7 @@ export type Step = {
   key: string;
   jobId?: string;
   output?: string;
+  outputKind?: string;
   asset?: string;
   format?: "text" | "json";
   generation?: {
@@ -52,7 +55,11 @@ export type Step = {
     connection: string;
   };
 };
-export type Plan = Scope & {
+export type Plan = {
+  canvasId: string;
+  frameId?: string;
+  nodeId?: string;
+  rerun: boolean;
   id: string;
   signature: string;
   graph: string;

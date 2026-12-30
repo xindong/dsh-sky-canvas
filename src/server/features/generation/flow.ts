@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { BoardDocument, JsonValue } from "pixiboardjs/core";
-import { frameLinks } from "../../../shared/board/flow-links.js";
+import { scopeLinks } from "../../../shared/board/flow-links.js";
 import type { GenerationInput, Job } from "../../../shared/schemas/generation.js";
 import { jobs } from "../../db/schema.js";
 import type { AssetRow, AssetTransaction } from "../assets/storage.js";
@@ -42,7 +42,7 @@ export async function checkStep(
   )
     throw Error("flow_target");
   const incoming = new Set(
-    frameLinks(doc)
+    scopeLinks(doc, step.frameId)
       .filter((e) => e.target === target.id)
       .map((e) => e.source),
   );

@@ -5,7 +5,7 @@ import type { FlowModel, Run, Step } from "../../../shared/schemas/workflow.js";
 import { jobs } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import type { Generation } from "../generation/service.js";
-import { compileFrame, reject } from "./compile.js";
+import { compile, reject } from "./compile.js";
 import { projectText, record, save } from "./store.js";
 
 export type Language = {
@@ -56,7 +56,7 @@ export async function next(tx: AssetTransaction, id: string) {
       step.state = "blocked";
       continue;
     }
-    const current = await compileFrame(tx, run, run.model);
+    const current = await compile(tx, run, run.model, run.nodeId ? run.steps : undefined);
     if (current.graph !== run.graph) reject("stale");
     step.state = "running";
     if (step.type === "processing") step.jobId = randomUUID();

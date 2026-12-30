@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import {
   flowConfirmation,
   flowScope,
@@ -84,13 +84,18 @@ export class Workflows {
   get(id: string) {
     return this.db.read(async (tx) => (await record(tx, id))?.data);
   }
-  history(canvasId: string) {
+  history(canvasId: string, framesOnly = false) {
     return this.db.read(async (tx) =>
       (
         await tx
           .select()
           .from(workflowRuns)
-          .where(eq(workflowRuns.canvasId, canvasId))
+          .where(
+            and(
+              eq(workflowRuns.canvasId, canvasId),
+              framesOnly ? sql`json_extract(${workflowRuns.data}, '$.nodeId') is null` : undefined,
+            ),
+          )
           .orderBy(
             sql`case when ${workflowRuns.status} = 'running' then 0 else 1 end`,
             desc(workflowRuns.created),

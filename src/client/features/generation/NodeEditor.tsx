@@ -16,7 +16,13 @@ export const editable = (board: PixiBoard, id: string) => {
 };
 
 /** The input panel follows the one selected draft or failed generation node. */
-export function NodeEditor({ engine, canvasId }: { engine: ReadyBoard; canvasId: string }) {
+export function NodeEditor({
+  engine,
+  previewStep,
+}: {
+  engine: ReadyBoard;
+  previewStep: (id: string) => void;
+}) {
   const { board, host } = engine;
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
@@ -29,7 +35,7 @@ export function NodeEditor({ engine, canvasId }: { engine: ReadyBoard; canvasId:
   if (!id || rest.length || !editable(board, id)) return null;
   return (
     <NodeOverlay key={id} board={board} host={host} id={id}>
-      <Panel engine={engine} canvasId={canvasId} id={id} />
+      <Panel engine={engine} id={id} previewStep={previewStep} />
     </NodeOverlay>
   );
 }

@@ -1,10 +1,11 @@
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import type { FlowModel, Plan, Run, Scope, Step } from "../../../shared/schemas/workflow.js";
 import { assetItems, jobs, workflowRuns as table } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import { maxReferenceBytes } from "../generation/limits.js";
-import { compileFrame, hash, reject } from "./compile.js";
+import { compile, hash, reject } from "./compile.js";
+import { successfulOutput } from "./node-scope.js";
 
 export function record(tx: Pick<AssetTransaction, "select">, id: string) {
   return tx.select().from(table).where(eq(table.id, id)).get();
@@ -14,7 +15,17 @@ export async function latest(tx: AssetTransaction, scope: Scope) {
     await tx
       .select()
       .from(table)
-      .where(and(eq(table.canvasId, scope.canvasId), eq(table.frameId, scope.frameId)))
+      .where(
+        and(
+          eq(table.canvasId, scope.canvasId),
+          "nodeId" in scope
+            ? sql`json_extract(${table.data}, '$.nodeId') = ${scope.nodeId}`
+            : and(
+                eq(table.frameId, scope.frameId),
+                sql`json_extract(${table.data}, '$.nodeId') is null`,
+              ),
+        ),
+      )
       .orderBy(desc(table.created), sql`rowid desc`)
       .limit(1)
       .get()
@@ -24,8 +35,49 @@ export async function save(tx: AssetTransaction, run: Run) {
   const { id, canvasId, frameId, status, created } = run;
   await tx
     .insert(table)
-    .values({ id, canvasId, frameId, status, created, data: run })
+    .values({
+      id,
+      canvasId,
+      frameId: frameId ?? run.nodeId ?? reject("scope"),
+      status,
+      created,
+      data: run,
+    })
     .onConflictDoUpdate({ target: table.id, set: { status, data: run } });
+}
+
+export async function isFrameRunning(tx: AssetTransaction, canvasId: string, frameId: string) {
+  const row = await tx
+    .select({ id: table.id })
+    .from(table)
+    .where(
+      and(eq(table.canvasId, canvasId), eq(table.frameId, frameId), eq(table.status, "running")),
+    )
+    .get();
+  return !!row;
+}
+
+async function checkLocks(tx: AssetTransaction, canvasId: string, steps: Step[]) {
+  const allocated = new Set(steps.filter((s) => s.state === "pending").map((s) => s.id));
+  if (!allocated.size) return;
+  const active = await tx
+    .select()
+    .from(table)
+    .where(and(eq(table.canvasId, canvasId), inArray(table.status, ["running", "unknown"])));
+  for (const { data: run } of active) {
+    if (!run.steps.some((s) => allocated.has(s.id))) continue;
+    if (run.status === "unknown") await refreshUnknown(tx, run);
+    if (
+      run.status === "unknown" &&
+      run.steps.some((s) => allocated.has(s.id) && s.state === "unknown")
+    )
+      reject("unknown");
+    if (
+      run.status === "running" &&
+      run.steps.some((s) => allocated.has(s.id) && ["pending", "running"].includes(s.state))
+    )
+      reject("running");
+  }
 }
 // A manual vendor lookup or download retry may resolve an uncertain step.
 // Reconcile the recorded identity only. Never submit or resume downstream work here.
@@ -54,16 +106,23 @@ export async function plan(
   model?: FlowModel,
 ): Promise<Plan> {
   const previous = await latest(tx, scope);
-  if (previous?.status === "unknown") await refreshUnknown(tx, previous);
-  if (previous?.status === "running" || previous?.status === "unknown") reject(previous.status);
-  const { doc, steps, graph } = await compileFrame(tx, scope, model);
+  const single = "nodeId" in scope;
+  if (!single) {
+    if (previous?.status === "unknown") await refreshUnknown(tx, previous);
+    if (previous?.status === "running" || previous?.status === "unknown") reject(previous.status);
+  }
+  const { doc, frameId, steps, graph } = await compile(tx, scope, model);
+  await checkLocks(tx, scope.canvasId, steps);
   const changed = new Set<string>();
   for (const s of steps) {
-    if (s.state === "input") continue;
+    if (s.state !== "pending") continue;
     const node = doc.nodes.find((n) => n.id === s.id);
     const props = node?.props as { generationId?: string; status?: string; output?: string };
     if (!["idle", "succeeded", "failed", "cancelled"].includes(props.status ?? "")) reject("busy");
-    const old = previous?.steps.find((o) => o.id === s.id);
+    if (single) continue;
+    const previousStep = previous?.steps.find((o) => o.id === s.id);
+    const cached = node && (await successfulOutput(tx, scope.canvasId, node))?.step;
+    const old = cached?.key === s.key ? cached : previousStep;
     if (
       scope.rerun ||
       old?.key !== s.key ||
@@ -74,6 +133,7 @@ export async function plan(
     if (s.type === "llm") {
       if (!old.output || old.output !== props.output) continue;
       s.output = old.output;
+      if (s.output !== previousStep?.output) changed.add(s.id);
     } else {
       if (!old.jobId || old.jobId !== props.generationId || props.status !== "succeeded") continue;
       const job = (await tx.select().from(jobs).where(eq(jobs.id, old.jobId)).get())?.data;
@@ -82,7 +142,7 @@ export async function plan(
       s.jobId = job.id;
       s.asset = primary;
       // A newly selected primary invalidates downstream cache entries.
-      if (primary !== old.asset) changed.add(s.id);
+      if (primary !== previousStep?.asset) changed.add(s.id);
     }
     s.state = "cached";
   }
@@ -104,7 +164,17 @@ export async function plan(
     }
   }
   const signature = hash([id, expires, scope, model, graph, previous?.id, steps]);
-  return { ...scope, id, expires, model, signature, graph, steps };
+  return {
+    ...scope,
+    frameId,
+    rerun: !single && scope.rerun,
+    id,
+    expires,
+    model,
+    signature,
+    graph,
+    steps,
+  };
 }
 
 export async function projectText(tx: AssetTransaction, run: Run, step: Step) {

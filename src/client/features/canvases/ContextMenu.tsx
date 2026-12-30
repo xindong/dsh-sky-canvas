@@ -6,6 +6,7 @@ import {
   LayoutGrid,
   Maximize,
   Pencil,
+  Play,
   Ratio,
   Redo2,
   RefreshCw,
@@ -19,6 +20,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n/index.ts";
 import { downloadAsset } from "../assets/download.ts";
+import { en } from "../generation/common.ts";
 import { generateAction } from "../generation/menu.ts";
 import { flowMenu } from "../workflows/author.ts";
 import type { ReadyBoard } from "./BoardSurface.tsx";
@@ -26,7 +28,13 @@ import { type LinkMenu, linkActions, useLinkDrop } from "./linkMenu.ts";
 import { pop } from "./motion.ts";
 import { useMenuTriggers } from "./useMenuTriggers.ts";
 
-export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
+export function ContextMenu({
+  engine,
+  previewStep,
+}: {
+  engine?: ReadyBoard;
+  previewStep: (id: string) => void;
+}) {
   const t = useT();
   const [menu, setMenu] = useState<{
     x: number;
@@ -140,6 +148,12 @@ export function ContextMenu({ engine }: { engine?: ReadyBoard }) {
     if (!node?.parentId && !(menu.linkFrom && options))
       actions.unshift(...generateAction(engine, menu));
     if (options) actions.unshift(...options);
+    if (!menu.linkFrom && (node?.type === "processing" || node?.type === "llm"))
+      actions.unshift({
+        label: en() ? "Run This Step" : "仅运行此节点",
+        icon: Play,
+        run: () => previewStep(node.id),
+      });
   }
   return (
     <AnimatePresence>

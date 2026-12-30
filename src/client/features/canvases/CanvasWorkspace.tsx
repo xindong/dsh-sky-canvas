@@ -10,7 +10,7 @@ import { usePlaybookPanel } from "../playbooks/state.ts";
 import { MediaActions } from "../previews/controls/MediaActions.tsx";
 import { SettingsDialog } from "../settings/SettingsDialog.tsx";
 import { installReducedMotion, useSettings, useSettingsSync } from "../settings/store.ts";
-import { FlowPanel } from "../workflows/FlowPanel.tsx";
+import { FlowPanel, type StepPreview } from "../workflows/FlowPanel.tsx";
 import { Library as FlowLibrary } from "../workflows/Library.tsx";
 import { placeInFrame } from "../workflows/placement.ts";
 import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
@@ -33,12 +33,18 @@ export function CanvasWorkspace() {
   useEffect(installReducedMotion, []);
   const { selectedId, select } = useCanvasState();
   const [engine, setEngine] = useState<ReadyBoard>();
+  const [stepPreview, setStepPreview] = useState<StepPreview>();
   const onReady = useCallback((engine: ReadyBoard | undefined) => setEngine(engine), []);
   const toolbar = useRef<HTMLElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const jump = useAssetJump(engine, selectedId, select);
   const items = canvases.data?.items ?? [];
   const current = items.find((item) => item.id === selectedId) ?? items[0];
+  const previewStep = (nodeId: string) => {
+    if (!engine || !current || engine.host.dataset.canvasId !== current.id) return;
+    engine.board.selection.set([nodeId]);
+    setStepPreview({ canvasId: current.id, nodeId });
+  };
   useEffect(() => {
     if (canvases.data && current?.id !== selectedId) select(current?.id);
   }, [canvases.data, current?.id, selectedId, select]);
@@ -110,7 +116,7 @@ export function CanvasWorkspace() {
           </nav>
         </div>
         <ViewportActions engine={engine} toolbar={toolbar} button={button} />
-        <ContextMenu engine={engine} />
+        <ContextMenu engine={engine} previewStep={previewStep} />
         {engine && (
           <NoteActions
             board={engine.board}
@@ -133,9 +139,18 @@ export function CanvasWorkspace() {
           onJump={jump}
         />
         <PlaybookPanel />
-        {engine && current && <NodeEditor engine={engine} canvasId={current.id} />}
+        {engine && current && <NodeEditor engine={engine} previewStep={previewStep} />}
         {engine && current && engine.host.dataset.canvasId === current.id && (
-          <FlowPanel engine={engine} canvasId={current.id} />
+          <FlowPanel
+            key={`flow:${current.id}`}
+            engine={engine}
+            canvasId={current.id}
+            stepPreview={stepPreview}
+            previewStep={previewStep}
+            consumePreview={(trigger) =>
+              setStepPreview((value) => (value === trigger ? undefined : value))
+            }
+          />
         )}
         <SettingsDialog />
         <Feedback />
