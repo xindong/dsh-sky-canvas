@@ -1,0 +1,970 @@
+{
+  "schemaVersion": 1,
+  "project": "dsh-sky-canvas",
+  "modules": [
+    {
+      "id": "01",
+      "name": "装箱与网格取整",
+      "paths": ["src/shared/board/tidyPack.ts"],
+      "mode": "reuse",
+      "notes": "仅取矩形排布和网格运算。保持阅读顺序、标签间距和浮点容差，不带入画布状态。",
+      "targetSuffix": "src/shared/board/tidyPack.ts",
+      "copyAllowlist": ["ceilTo", "floorTo", "roundTo", "fitScore", "shelf", "bestShelf", "skyline"]
+    },
+    {
+      "id": "02",
+      "name": "扇形图预处理",
+      "paths": ["src/shared/board/tidyFans.ts"],
+      "mode": "reuse",
+      "notes": "仅取边清洗、扇形折叠和保序计算。核对 FAN_MIN 与本地 tidyPack 接口。",
+      "targetSuffix": "src/shared/board/tidyFans.ts",
+      "copyAllowlist": ["cleanEdges", "collapseFans", "isotonic"]
+    },
+    {
+      "id": "03",
+      "name": "秘籍 Markdown",
+      "paths": ["src/shared/playbooks/markdown.ts", "src/shared/playbooks/markdown.test.ts"],
+      "mode": "reuse",
+      "notes": "只转换文本。保留本地关键词清洗，文件访问和导入确认由调用方负责。",
+      "targetSuffix": "src/shared/playbooks/markdown.ts",
+      "copyAllowlist": ["playbookToMarkdown", "playbookFromMarkdown"]
+    },
+    {
+      "id": "04",
+      "name": "文件卡片显示",
+      "paths": [
+        "src/client/features/previews/cards/file-info.ts",
+        "src/client/features/previews/cards/file-info.test.ts"
+      ],
+      "mode": "reuse",
+      "notes": "仅生成显示信息。扩展名和 MIME 回退不能用作上传校验。",
+      "targetSuffix": "src/client/features/previews/cards/file-info.ts",
+      "copyAllowlist": ["extensionLabel", "categoryOf", "formatBytes"]
+    },
+    {
+      "id": "05",
+      "name": "通用设置归一化",
+      "paths": ["src/shared/settings.ts"],
+      "mode": "reuse",
+      "notes": "仅处理显示设置四个字段。发送偏好、旧值清理和存储键留在本端。",
+      "targetSuffix": "src/shared/settings.ts",
+      "copyAllowlist": ["cleanGeneral", "resolveGeneral"]
+    },
+    {
+      "id": "06",
+      "name": "搜索与关键词",
+      "paths": ["src/shared/playbooks/search.ts"],
+      "mode": "reuse",
+      "notes": "只取关键词与排序算法。保留 uses 同分排序、分页边界及本地记录格式。",
+      "targetSuffix": "src/shared/playbooks/search.ts",
+      "copyAllowlist": ["normalizePlaybookKeywords", "scorePlaybook", "searchPlaybooks"]
+    },
+    {
+      "id": "07",
+      "name": "输入示例选择",
+      "paths": [
+        "src/client/features/composer/hints.ts",
+        "src/client/features/composer/hints-data.ts",
+        "src/client/features/composer/hints.test.ts"
+      ],
+      "mode": "reuse",
+      "notes": "仅取类型分组和示例下标。不要接管原生输入或替换文案。",
+      "targetSuffix": "src/client/features/composer/hints.ts",
+      "copyAllowlist": ["groupOf", "exampleAt"]
+    },
+    {
+      "id": "08",
+      "name": "整理范围与图布局",
+      "paths": [
+        "src/shared/board/tidy.ts",
+        "src/shared/board/tidyGraph.ts",
+        "src/shared/board/tidyOrder.ts",
+        "src/client/features/canvases/board/reflow.test.ts",
+        "src/client/features/canvases/board/reflow.ts",
+        "src/client/features/canvases/board/tidyMotion.ts"
+      ],
+      "mode": "adapt",
+      "notes": "分离纯几何与选择范围，保留平面节点、锁定规则以及导入排版行为。",
+      "targetSuffix": "src/shared/board/tidy.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "09",
+      "name": "ID 生成与碰撞",
+      "paths": ["src/shared/board/id.ts"],
+      "mode": "adapt",
+      "notes": "先分开前缀、随机源和占用集合，保留既有 ID 与批次冲突处理。",
+      "targetSuffix": "src/shared/board/id.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "10",
+      "name": "节点定义与文档",
+      "paths": ["src/shared/board/node-types.ts", "src/shared/schemas/document.schema.ts"],
+      "mode": "interface",
+      "notes": "注册表与严格文档校验同步维护，禁止丢弃未知字段后静默保存。",
+      "targetSuffix": "src/shared/board/node-types.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "11",
+      "name": "画布挂载与销毁",
+      "paths": [
+        "src/client/features/canvases/BoardSurface.tsx",
+        "src/client/features/canvases/board/engine.ts",
+        "src/client/features/canvases/board/disposal.ts",
+        "src/client/features/canvases/board/disposal.test.ts",
+        "src/client/features/canvases/board/emitter.ts"
+      ],
+      "mode": "interface",
+      "notes": "由本地引擎负责挂载及释放，保持纹理、监听和销毁顺序。",
+      "targetSuffix": "src/client/features/canvases/BoardSurface.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "12",
+      "name": "菜单与动作",
+      "paths": [
+        "src/client/features/canvases/CanvasWorkspace.tsx",
+        "src/client/features/canvases/CanvasMenu.tsx",
+        "src/client/features/canvases/ContextMenu.tsx",
+        "src/client/features/previews/controls/MediaActions.tsx",
+        "src/client/features/canvases/DropHint.tsx",
+        "src/client/features/canvases/EmptyHint.tsx",
+        "src/client/features/canvases/Feedback.tsx",
+        "src/client/features/canvases/feedback.ts",
+        "src/client/features/canvases/linkMenu.ts",
+        "src/client/features/canvases/motion.ts",
+        "src/client/features/canvases/placeAbove.ts",
+        "src/client/features/canvases/state.ts",
+        "src/client/features/canvases/useMenuTriggers.ts"
+      ],
+      "mode": "interface",
+      "notes": "核对动作顺序与禁用条件，工具条和选区样式由工作台控制。",
+      "targetSuffix": "src/client/features/canvases/CanvasWorkspace.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "13",
+      "name": "复制、删除、撤销",
+      "paths": [
+        "src/client/features/canvases/board/editing.ts",
+        "src/client/features/canvases/board/paste.ts",
+        "src/client/features/canvases/board/commands.ts",
+        "src/client/features/canvases/board/editing.test.ts"
+      ],
+      "mode": "adapt",
+      "notes": "只考虑纯坐标变换，剪贴板、SDK 事务和撤销记录留在本端。",
+      "targetSuffix": "src/client/features/canvases/board/editing.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "14",
+      "name": "视口、滚轮与吸附",
+      "paths": [
+        "src/client/features/canvases/board/wheel.ts",
+        "src/client/features/canvases/board/viewport.ts",
+        "src/client/features/canvases/board/pointer.ts",
+        "src/client/features/canvases/ViewportActions.tsx",
+        "src/client/features/canvases/board/viewRequest.ts"
+      ],
+      "mode": "adapt",
+      "notes": "先分开坐标换算与宿主事件，保留触控板和视口状态。",
+      "targetSuffix": "src/client/features/canvases/board/wheel.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "15",
+      "name": "便签和改名",
+      "paths": [
+        "src/client/features/canvases/note-style.ts",
+        "src/client/features/canvases/NoteActions.tsx",
+        "src/client/features/canvases/board/rename.ts"
+      ],
+      "mode": "adapt",
+      "notes": "可提取字号步进。焦点、输入法和便签默认值留在本地。",
+      "targetSuffix": "src/client/features/canvases/note-style.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "16",
+      "name": "标签与边状态",
+      "paths": [
+        "src/client/features/canvases/board/labels.ts",
+        "src/client/features/canvases/board/overlays.css"
+      ],
+      "mode": "interface",
+      "notes": "标签与端口依赖现有 SDK 和工作台限定样式，不新增边状态。",
+      "targetSuffix": "src/client/features/canvases/board/labels.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "17",
+      "name": "溶解和凝聚",
+      "paths": [
+        "src/client/features/canvases/board/dissolve/program.ts",
+        "src/client/features/canvases/board/dissolve/controller.ts",
+        "src/client/features/canvases/board/dissolve/dissolve.test.ts",
+        "src/client/features/canvases/board/dissolve/filter.ts",
+        "src/client/features/canvases/board/dissolve/geometry.ts",
+        "src/client/features/canvases/board/dissolve/ghosts.ts",
+        "src/client/features/canvases/board/dissolve/materialize.ts",
+        "src/client/features/canvases/board/dissolve/params.ts",
+        "src/client/features/canvases/board/dissolve/theme.ts",
+        "src/client/features/canvases/board/dissolve/types.ts",
+        "src/client/features/canvases/board/dissolve/wire.ts"
+      ],
+      "mode": "adapt",
+      "notes": "只评估几何和着色器参数，适配主题、低动效与渲染资源回收。",
+      "targetSuffix": "src/client/features/canvases/board/dissolve/program.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "18",
+      "name": "导入占位与锁",
+      "paths": [
+        "src/client/features/canvases/importLock.ts",
+        "src/client/features/canvases/lockedImport.ts",
+        "src/server/features/canvases/importing.ts",
+        "src/client/features/canvases/importLock.test.ts",
+        "src/client/features/canvases/lockedImport.test.ts",
+        "src/client/features/canvases/useAgentImportLock.ts",
+        "src/client/features/canvases/useBoardImport.ts",
+        "src/server/features/canvases/importing.test.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留本地导入锁、取消路径与提交后的解锁时机。",
+      "targetSuffix": "src/client/features/canvases/importLock.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "19",
+      "name": "文档同步与冲突",
+      "paths": [
+        "src/client/features/canvases/board/sync.ts",
+        "src/client/features/canvases/board/rebase.ts",
+        "src/server/features/canvases/documents.routes.ts",
+        "src/client/features/canvases/board/generation-merge.test.ts",
+        "src/client/features/canvases/board/rebase.test.ts",
+        "src/client/features/canvases/board/remote.ts",
+        "src/client/features/canvases/board/remoteRead.ts",
+        "src/client/features/canvases/board/remoteSettle.ts",
+        "src/client/features/canvases/board/settle.test.ts",
+        "src/client/features/canvases/board/settle.ts",
+        "src/client/features/canvases/board/sync-push.test.ts",
+        "src/client/features/canvases/board/sync.fixture.ts",
+        "src/client/features/canvases/board/sync.test.ts",
+        "src/server/features/canvases/documents.routes.test.ts"
+      ],
+      "mode": "local",
+      "notes": "保留 baseRevision、409 合并和并发移动时的节点回填策略。",
+      "targetSuffix": "src/client/features/canvases/board/sync.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "20",
+      "name": "打开缓存",
+      "paths": [],
+      "mode": "exclusive",
+      "notes": "本端没有独立的文档秒开缓存，纹理租约不能用作替代。",
+      "targetSuffix": null,
+      "copyAllowlist": []
+    },
+    {
+      "id": "21",
+      "name": "多画布与命名",
+      "paths": [
+        "src/server/features/canvases/unique-name.ts",
+        "src/server/features/canvases/canvases.routes.ts",
+        "src/client/features/canvases/queries.ts",
+        "src/server/features/canvases/canvases.routes.test.ts",
+        "src/server/features/canvases/discovery.ts",
+        "src/shared/schemas/canvas.schema.ts"
+      ],
+      "mode": "adapt",
+      "notes": "先验证截断、大小写和重名后缀。唯一性仍由本地数据库保证。",
+      "targetSuffix": "src/server/features/canvases/unique-name.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "22",
+      "name": "插件发现与启动",
+      "paths": ["cordis.patch.yml", "src/plugin/index.ts", "src/plugin/client.tsx"],
+      "mode": "local",
+      "notes": "保留 Cordis 注入、插件标识、鉴权和按注册顺序清理资源的约定。",
+      "targetSuffix": "cordis.patch.yml",
+      "copyAllowlist": []
+    },
+    {
+      "id": "23",
+      "name": "前端入口与导航",
+      "paths": [
+        "src/client/features/workbench/WorkbenchEntry.tsx",
+        "src/client/features/workbench/navigation.ts",
+        "src/plugin/client.tsx",
+        "src/client/features/workbench/Workbench.tsx",
+        "src/client/features/workbench/host.ts",
+        "src/client/features/workbench/navigation.test.ts",
+        "src/server/features/workbench/commands.test.ts",
+        "src/server/features/workbench/workbench.routes.ts"
+      ],
+      "mode": "local",
+      "notes": "沿用工作台根槽、侧栏与退出导航，不创建第二个 React 根。",
+      "targetSuffix": "src/client/features/workbench/WorkbenchEntry.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "24",
+      "name": "传输协议",
+      "paths": [
+        "src/client/lib/api.ts",
+        "src/server/app-type.ts",
+        "src/server/index.ts",
+        "src/shared/schemas/document.schema.ts"
+      ],
+      "mode": "local",
+      "notes": "保留链式 Hono、AppType 类型桥和共享 Zod 校验。",
+      "targetSuffix": "src/client/lib/api.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "25",
+      "name": "事件与唤醒",
+      "paths": [
+        "src/shared/events.ts",
+        "src/server/events/hub.ts",
+        "src/server/features/events/events.routes.ts",
+        "src/server/features/workbench/commands.ts",
+        "src/client/features/events/ServerEvents.tsx",
+        "src/client/features/workbench/commandRunner.test.ts",
+        "src/client/features/workbench/commandRunner.ts",
+        "src/client/lib/events.test.ts",
+        "src/client/lib/events.ts",
+        "src/server/events/events.test.ts",
+        "src/server/events/topics.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留 SSE 心跳、断线重放与目标客户端绑定。",
+      "targetSuffix": "src/shared/events.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "26",
+      "name": "原生对话与输入框",
+      "paths": [
+        "src/client/features/conversations/Conversation.tsx",
+        "src/client/features/workbench/ChatPanel.tsx",
+        "src/plugin/client.tsx",
+        "src/client/features/composer/Chips.tsx",
+        "src/client/features/composer/Composer.tsx",
+        "src/client/features/composer/Slash.tsx",
+        "src/client/features/composer/useComposer.ts",
+        "src/client/features/conversations/SidebarSelection.tsx",
+        "src/client/features/conversations/current-session.test.ts",
+        "src/client/features/conversations/current-session.ts",
+        "src/client/features/conversations/outlet.ts",
+        "src/client/features/conversations/target.ts"
+      ],
+      "mode": "local",
+      "notes": "使用宿主会话和输入槽。切换会话不重置画布、选区或视口。",
+      "targetSuffix": "src/client/features/conversations/Conversation.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "27",
+      "name": "选区和上下文",
+      "paths": [
+        "src/plugin/context.ts",
+        "src/client/features/conversations/SelectionContext.tsx",
+        "src/client/features/conversations/SelectionDock.tsx",
+        "src/server/features/conversations/selection.ts",
+        "src/server/features/conversations/agent-context.ts",
+        "src/server/features/conversations/selection.routes.ts",
+        "src/server/features/conversations/selection.test.ts",
+        "src/shared/schemas/selection.schema.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留会话租约、选中缩略图与首步上下文注入机制。",
+      "targetSuffix": "src/plugin/context.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "28",
+      "name": "画布 Agent 读写",
+      "paths": [
+        "src/plugin/tools.ts",
+        "src/plugin/tool-schema.ts",
+        "src/server/features/canvases/agent.ts",
+        "src/shared/schemas/agent.schema.ts",
+        "src/plugin/tool-schema.test.ts",
+        "src/plugin/tool-text.ts",
+        "src/plugin/tools.test.ts",
+        "src/server/features/canvases/agent-migration.test.ts",
+        "src/server/features/canvases/agent-operations.ts",
+        "src/server/features/canvases/agent.test.ts"
+      ],
+      "mode": "interface",
+      "notes": "以本地工具 schema 为准，保留会话隔离、文件来源与事务边界。",
+      "targetSuffix": "src/plugin/tools.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "29",
+      "name": "打开与操作手册",
+      "paths": [
+        "src/plugin/open-tool.ts",
+        "src/plugin/canvas-skill.ts",
+        "src/client/features/workbench/HostCommands.tsx",
+        "src/plugin/canvas-skill.test.ts"
+      ],
+      "mode": "local",
+      "notes": "保留 open_canvas 的目标选择和本地技能注册。",
+      "targetSuffix": "src/plugin/open-tool.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "30",
+      "name": "样式与主题",
+      "paths": [
+        "src/client/app.css",
+        "src/client/features/workbench/host.css",
+        "src/client/features/canvases/board/theme.ts",
+        "src/client/components/ui/button.tsx",
+        "src/client/lib/utils.ts"
+      ],
+      "mode": "local",
+      "notes": "使用 sky: 样式与宿主语义颜色，禁止全局重置和额外主题开关。",
+      "targetSuffix": "src/client/app.css",
+      "copyAllowlist": []
+    },
+    {
+      "id": "31",
+      "name": "语言与资源",
+      "paths": [
+        "src/client/i18n/index.ts",
+        "locale/en.json",
+        "locale/zh.json",
+        "src/client/i18n/en/assets.ts",
+        "src/client/i18n/en/canvas.ts",
+        "src/client/i18n/en/composer.ts",
+        "src/client/i18n/en/index.ts",
+        "src/client/i18n/en/misc.ts",
+        "src/client/i18n/en/playbooks.ts",
+        "src/client/i18n/en/settings.ts",
+        "src/client/i18n/i18n.test.ts",
+        "src/client/i18n/zh/assets.ts",
+        "src/client/i18n/zh/canvas.ts",
+        "src/client/i18n/zh/composer.ts",
+        "src/client/i18n/zh/index.ts",
+        "src/client/i18n/zh/misc.ts",
+        "src/client/i18n/zh/playbooks.ts",
+        "src/client/i18n/zh/settings.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留宿主语言命名空间、回退语言和资源导出。",
+      "targetSuffix": "src/client/i18n/index.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "32",
+      "name": "通用设置页与发送偏好",
+      "paths": [
+        "src/client/features/settings/store.ts",
+        "src/client/features/settings/SettingsDialog.tsx",
+        "src/server/features/settings/settings.routes.ts",
+        "src/client/features/settings/GeneralSection.tsx",
+        "src/client/features/settings/SendSection.tsx",
+        "src/server/features/settings/settings.test.ts"
+      ],
+      "mode": "local",
+      "notes": "保留现有设置键、发送偏好与弹层入口。",
+      "targetSuffix": "src/client/features/settings/store.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "33",
+      "name": "诊断与开发宿主",
+      "paths": [
+        "src/plugin/build-info.ts",
+        "src/client/dev/DevHost.tsx",
+        "src/server/dev/routes.ts",
+        "scripts/host-check.ts",
+        "src/client/dev/AgentPanel.tsx",
+        "src/client/dev/host-tokens.css",
+        "src/client/dev/locale.ts",
+        "src/client/dev/theme.ts",
+        "src/client/main.tsx",
+        "src/client/standalone.css",
+        "src/server/dev.ts",
+        "src/server/dev/routes.test.ts"
+      ],
+      "mode": "local",
+      "notes": "开发工具和生产路由分开。诊断信息不得记录凭证。",
+      "targetSuffix": "src/plugin/build-info.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "34",
+      "name": "素材类型识别",
+      "paths": [
+        "src/shared/asset-format.ts",
+        "src/shared/schemas/asset.schema.ts",
+        "src/server/features/assets/sniff.ts",
+        "src/shared/schemas/download-name.ts"
+      ],
+      "mode": "adapt",
+      "notes": "只能提取显示映射，上传的字节嗅探和大小约束留在本地。",
+      "targetSuffix": "src/shared/asset-format.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "35",
+      "name": "导入来源与文件访问",
+      "paths": [
+        "src/server/features/assets/sources.ts",
+        "src/server/features/assets/agent-import.ts",
+        "src/server/features/canvases/files.ts",
+        "src/server/features/assets/import.routes.ts",
+        "src/server/features/assets/import.test.ts",
+        "src/server/features/assets/sources.test.ts"
+      ],
+      "mode": "local",
+      "notes": "保留工作目录限制、真实路径核验和受控读取。",
+      "targetSuffix": "src/server/features/assets/sources.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "36",
+      "name": "素材身份、使用与删除",
+      "paths": [
+        "src/server/features/assets/storage.ts",
+        "src/server/features/assets/catalog.ts",
+        "src/server/features/assets/assets.routes.ts",
+        "src/server/features/assets/assets.test.ts",
+        "src/server/features/assets/content.ts",
+        "src/server/features/assets/placement.ts"
+      ],
+      "mode": "interface",
+      "notes": "保持素材身份与内容散列分离，先验证跨画布引用再讨论清理策略。",
+      "targetSuffix": "src/server/features/assets/storage.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "37",
+      "name": "素材库与跳转",
+      "paths": [
+        "src/client/features/assets/AssetPanel.tsx",
+        "src/client/features/assets/masonry.ts",
+        "src/client/features/canvases/useAssetJump.ts",
+        "src/client/features/assets/AssetCard.tsx",
+        "src/client/features/assets/AssetFooter.tsx",
+        "src/client/features/assets/AssetGallery.tsx",
+        "src/client/features/assets/AssetPanelContent.tsx",
+        "src/client/features/assets/AssetThumbnail.tsx",
+        "src/client/features/assets/AssetToolbar.tsx",
+        "src/client/features/assets/download.ts",
+        "src/client/features/assets/queries.ts",
+        "src/client/features/assets/state.ts",
+        "src/client/features/assets/styles.ts",
+        "src/client/features/assets/thumbnail.ts"
+      ],
+      "mode": "adapt",
+      "notes": "只考虑纯排布和筛选。下载、缩略图来源和跨画布定位留本地。",
+      "targetSuffix": "src/client/features/assets/AssetPanel.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "38",
+      "name": "文档数据库与迁移",
+      "paths": [
+        "src/server/db/index.ts",
+        "src/server/db/schema.ts",
+        "src/server/db/initialize.ts",
+        "drizzle/schema.sql",
+        "src/server/db/changes.ts"
+      ],
+      "mode": "local",
+      "notes": "禁止复制数据库或迁移脚本。保持单写、串行事务和现有 SQL 路径。",
+      "targetSuffix": "src/server/db/index.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "39",
+      "name": "旧图片接口",
+      "paths": [
+        "src/client/features/images/queries.ts",
+        "src/server/features/images/images.routes.ts",
+        "src/server/features/canvases/documents.ts",
+        "src/server/features/images/image-upload.ts",
+        "src/server/features/images/images.routes.test.ts",
+        "src/shared/schemas/image.schema.ts"
+      ],
+      "mode": "exclusive",
+      "notes": "本端兼容旧图片接口和存量记录，不要求其他实现提供同一入口。",
+      "targetSuffix": "src/client/features/images/queries.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "40",
+      "name": "画布 ZIP 与 PNG",
+      "paths": [
+        "src/client/features/archives/useArchiveActions.tsx",
+        "src/client/features/canvases/board/exportPng.ts",
+        "src/server/features/archives/zip.ts",
+        "src/shared/schemas/archive.schema.ts",
+        "src/server/features/archives/archive-export.ts",
+        "src/server/features/archives/archive-import.ts",
+        "src/server/features/archives/archives.routes.ts",
+        "src/server/features/archives/archives.test.ts"
+      ],
+      "mode": "interface",
+      "notes": "先核归档版本和节点子集，保留路径、条目上限与格式校验。",
+      "targetSuffix": "src/client/features/archives/useArchiveActions.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "41",
+      "name": "预览调度与缓存",
+      "paths": [
+        "src/client/features/previews/service.ts",
+        "src/client/features/previews/cache.ts",
+        "src/server/features/previews/previews.routes.ts",
+        "src/client/features/previews/cache.test.ts",
+        "src/client/features/previews/import.ts",
+        "src/client/features/previews/index.ts",
+        "src/client/features/previews/page.ts",
+        "src/client/features/previews/registry.test.ts",
+        "src/server/features/previews/previews.test.ts",
+        "src/shared/schemas/preview.schema.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留画布级纹理租约、缓存键和异步销毁。",
+      "targetSuffix": "src/client/features/previews/service.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "42",
+      "name": "图片、音频与视频解码",
+      "paths": [
+        "src/client/features/previews/renderers/image.ts",
+        "src/client/features/previews/renderers/image.worker.ts",
+        "src/client/features/previews/renderers/audio.ts",
+        "src/client/features/previews/renderers/video.ts",
+        "src/client/features/previews/renderers/canvas.ts",
+        "src/client/features/previews/renderers/image-size.ts",
+        "src/client/features/previews/renderers/image-worker.ts",
+        "src/client/features/previews/renderers/video-codecs.ts"
+      ],
+      "mode": "adapt",
+      "notes": "分离尺寸、波形和帧计算。保留本地 Worker 路径和中止处理。",
+      "targetSuffix": "src/client/features/previews/renderers/image.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "43",
+      "name": "文档及 HTML 预览",
+      "paths": [
+        "src/client/features/previews/renderers/document.ts",
+        "src/client/features/previews/renderers/html.ts",
+        "src/client/features/previews/renderers/document-dom.ts",
+        "src/client/features/previews/renderers/document-shared.ts",
+        "src/client/features/previews/renderers/document-text.ts",
+        "src/client/features/previews/renderers/html-document.ts"
+      ],
+      "mode": "adapt",
+      "notes": "只考虑分段和分页，保留 HTML 清理、隔离与资源访问策略。",
+      "targetSuffix": "src/client/features/previews/renderers/document.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "44",
+      "name": "PDF 与模型资源",
+      "paths": [
+        "src/client/features/previews/renderers/pdf-runtime.ts",
+        "src/client/features/previews/renderers/model.ts",
+        "src/plugin/preview-static.ts",
+        "src/client/features/previews/renderers/pdf.ts",
+        "src/client/features/previews/renderers/unsupported-step.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留预览静态路径、owner 鉴权和资源加载失败回退。",
+      "targetSuffix": "src/client/features/previews/renderers/pdf-runtime.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "45",
+      "name": "文件卡与媒体控件",
+      "paths": [
+        "src/client/features/previews/cards/fileCard.ts",
+        "src/client/features/previews/controls/mediaPlayback.ts",
+        "src/client/features/previews/controls/InlinePlayback.ts",
+        "src/client/features/previews/cards/audioCard.ts",
+        "src/client/features/previews/cards/backdrop.ts",
+        "src/client/features/previews/cards/file-card-layout.ts",
+        "src/client/features/previews/cards/file-glyphs.ts",
+        "src/client/features/previews/cards/folded-note.ts",
+        "src/client/features/previews/cards/media-layout.ts",
+        "src/client/features/previews/cards/media-load.test.ts",
+        "src/client/features/previews/cards/media-load.ts",
+        "src/client/features/previews/cards/media-state.ts",
+        "src/client/features/previews/cards/mediaRenderer.ts",
+        "src/client/features/previews/cards/theme.ts",
+        "src/client/features/previews/cards/types.ts",
+        "src/client/features/previews/controls/PlaybackActions.tsx",
+        "src/client/features/previews/controls/action-style.ts",
+        "src/client/features/previews/controls/media-events.ts",
+        "src/client/features/previews/controls/media-utils.ts",
+        "src/client/features/previews/controls/mediaPlayback.test.ts",
+        "src/client/features/previews/controls/pagination.ts",
+        "src/client/features/previews/controls/playback-element.ts",
+        "src/client/features/previews/controls/playback-position.ts"
+      ],
+      "mode": "adapt",
+      "notes": "分离卡片布局计算，播放元素、位置保存和主题由本端管理。",
+      "targetSuffix": "src/client/features/previews/cards/fileCard.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "46",
+      "name": "生成节点与回写",
+      "paths": [
+        "src/client/features/generation/NodeEditor.tsx",
+        "src/server/features/generation/canvas.ts",
+        "src/client/features/generation/renderer.ts",
+        "src/client/features/generation/NodeOverlay.tsx",
+        "src/client/features/generation/Panel.tsx",
+        "src/client/features/generation/References.tsx",
+        "src/client/features/generation/aurora.ts",
+        "src/client/features/generation/cardArt.ts",
+        "src/client/features/generation/common.ts",
+        "src/client/features/generation/create.ts",
+        "src/client/features/generation/generation.test.ts",
+        "src/client/features/generation/menu.ts",
+        "src/client/features/generation/motion.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留 generationId 校验及生成成功后将占位节点转为媒体的行为。",
+      "targetSuffix": "src/client/features/generation/NodeEditor.tsx",
+      "copyAllowlist": []
+    },
+    {
+      "id": "47",
+      "name": "模型目录与参数",
+      "paths": [
+        "src/shared/schemas/model-spec.ts",
+        "src/shared/schemas/image-models.ts",
+        "src/client/features/generation/Options.tsx",
+        "src/client/features/generation/ModelMapping.tsx",
+        "src/client/features/generation/Models.tsx",
+        "src/client/features/generation/Select.tsx",
+        "src/server/features/generation/mapping.test.ts",
+        "src/server/features/generation/models.test.ts",
+        "src/shared/schemas/image-models.test.ts",
+        "src/shared/schemas/model-spec.test.ts"
+      ],
+      "mode": "interface",
+      "notes": "按本地可用能力与模型 ID 映射展示，不能合并不同平台的能力列表。",
+      "targetSuffix": "src/shared/schemas/model-spec.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "48",
+      "name": "生成请求与规划",
+      "paths": [
+        "src/server/features/generation/compile.ts",
+        "src/server/features/generation/drivers.ts",
+        "src/plugin/compiler.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留参数白名单、单次产出限制与宿主模型选择。",
+      "targetSuffix": "src/server/features/generation/compile.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "49",
+      "name": "远程调用和密钥",
+      "paths": [
+        "src/server/features/generation/providers.ts",
+        "src/server/features/generation/transport.ts",
+        "src/server/features/generation/executor.ts",
+        "src/client/features/generation/ProviderFields.tsx",
+        "src/client/features/generation/Providers.tsx"
+      ],
+      "mode": "local",
+      "notes": "密钥、授权头、远端地址和下载校验只由本端实现。",
+      "targetSuffix": "src/server/features/generation/providers.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "50",
+      "name": "任务状态与中断",
+      "paths": [
+        "src/server/features/generation/service.ts",
+        "src/server/features/generation/updates.ts",
+        "src/server/features/generation/recovery.test.ts",
+        "src/server/features/generation/fixture.ts",
+        "src/server/features/generation/generation.test.ts",
+        "src/server/features/generation/routes.ts",
+        "src/shared/schemas/generation.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留不确定提交的待核实状态，不自动重提或重复计费。",
+      "targetSuffix": "src/server/features/generation/service.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "51",
+      "name": "生成工具和历史",
+      "paths": [
+        "src/plugin/generation.ts",
+        "src/plugin/submission.ts",
+        "src/client/features/generation/History.tsx",
+        "src/client/features/generation/ResultCard.tsx",
+        "src/plugin/generation.test.ts",
+        "src/shared/schemas/aigc.ts"
+      ],
+      "mode": "interface",
+      "notes": "保持工具参数、长轮询、历史记录和原生结果卡约定。",
+      "targetSuffix": "src/plugin/generation.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "52",
+      "name": "内置媒体服务和委托",
+      "paths": [],
+      "mode": "exclusive",
+      "notes": "本端没有内置媒体委托通道，不能用供应商直连冒充。",
+      "targetSuffix": null,
+      "copyAllowlist": []
+    },
+    {
+      "id": "53",
+      "name": "LLM 与提示词润色",
+      "paths": [
+        "src/plugin/polish.ts",
+        "src/plugin/compiler.ts",
+        "src/server/features/conversations/polish.routes.ts",
+        "src/client/features/conversations/PromptPolish.tsx",
+        "src/shared/schemas/polish.schema.ts"
+      ],
+      "mode": "interface",
+      "notes": "保留当前会话的模型选择、停止信号和文本回填。",
+      "targetSuffix": "src/plugin/polish.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "54",
+      "name": "秘籍云包与回退",
+      "paths": [
+        "src/shared/playbooks/cloud.ts",
+        "src/shared/playbooks/fallback.ts",
+        "src/server/features/playbooks/cloud.ts"
+      ],
+      "mode": "adapt",
+      "notes": "只评估纯校验，网络、缓存、退避和本地回退数据独立维护。",
+      "targetSuffix": "src/shared/playbooks/cloud.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "55",
+      "name": "秘籍库与工具",
+      "paths": [
+        "src/server/features/playbooks/store.ts",
+        "src/client/features/playbooks/PlaybookPanel.tsx",
+        "src/plugin/playbook-tools.ts",
+        "src/client/features/conversations/PlaybookTags.tsx",
+        "src/client/features/conversations/playbookQuote.ts",
+        "src/client/features/playbooks/PlaybookDetail.tsx",
+        "src/client/features/playbooks/PlaybookEditor.tsx",
+        "src/client/features/playbooks/PlaybookHeader.tsx",
+        "src/client/features/playbooks/PlaybookList.tsx",
+        "src/client/features/playbooks/download.ts",
+        "src/client/features/playbooks/draft.ts",
+        "src/client/features/playbooks/files.test.ts",
+        "src/client/features/playbooks/files.ts",
+        "src/client/features/playbooks/queries.ts",
+        "src/client/features/playbooks/state.ts",
+        "src/server/features/playbooks/playbooks.routes.ts",
+        "src/server/features/playbooks/playbooks.test.ts",
+        "src/shared/playbooks/types.ts",
+        "src/shared/schemas/playbook.schema.ts"
+      ],
+      "mode": "interface",
+      "notes": "保持秘籍记录 ID、使用次数、本地工具参数与会话引用。",
+      "targetSuffix": "src/server/features/playbooks/store.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "56",
+      "name": "创作流编辑与模板",
+      "paths": [],
+      "mode": "exclusive",
+      "notes": "本端没有可执行图的编辑器和模板库。不要将文本秘籍视作同类入口。",
+      "targetSuffix": null,
+      "copyAllowlist": []
+    },
+    {
+      "id": "57",
+      "name": "创作流编译与执行",
+      "paths": [],
+      "mode": "exclusive",
+      "notes": "本端没有整图编译调度服务。单次生成任务不提供整图执行语义。",
+      "targetSuffix": null,
+      "copyAllowlist": []
+    },
+    {
+      "id": "58",
+      "name": "打包与导出",
+      "paths": ["scripts/build.ts", "scripts/pack-check.ts", "package.json", "cordis.patch.yml"],
+      "mode": "local",
+      "notes": "保留单包导出、宿主 React、Node 产物和静态资源布局。",
+      "targetSuffix": "scripts/build.ts",
+      "copyAllowlist": []
+    },
+    {
+      "id": "59",
+      "name": "测试与回归入口",
+      "paths": [
+        "scripts/page-check.js",
+        "scripts/node-check.ts",
+        "scripts/client-smoke.ts",
+        "src/shared/board/id.test.ts",
+        "docs/module-map.json",
+        "docs/module-map.md",
+        "scripts/module-map.mjs",
+        "scripts/module-map.test.mjs"
+      ],
+      "mode": "interface",
+      "notes": "仅对照输入与预期结果，保留 Bun、真实 Node 与本地页面验收。",
+      "targetSuffix": "scripts/page-check.js",
+      "copyAllowlist": []
+    },
+    {
+      "id": "60",
+      "name": "内容生产和依赖渠道",
+      "paths": [],
+      "mode": "exclusive",
+      "notes": "本端没有精选内容生产和依赖渠道切换工具，不创建占位目录。",
+      "targetSuffix": null,
+      "copyAllowlist": []
+    },
+    {
+      "id": "61",
+      "name": "独有宿主验收",
+      "paths": ["scripts/dsh-local.py", "scripts/host-check.ts", "scripts/pack-check.ts"],
+      "mode": "exclusive",
+      "notes": "本端专用 profile 和构建指纹验收，不复用其他实例或用户会话。",
+      "targetSuffix": "scripts/dsh-local.py",
+      "copyAllowlist": []
+    },
+    {
+      "id": "62",
+      "name": "说明、原型与素材",
+      "paths": ["prototype/README.md", "assets/icon.webp", "THIRD_PARTY.md", "ARCHITECTURE.md"],
+      "mode": "local",
+      "notes": "保留许可、图标与说明路径，历史原型不作为正式行为依据。",
+      "targetSuffix": "prototype/README.md",
+      "copyAllowlist": []
+    }
+  ]
+}
