@@ -7,6 +7,7 @@ import { AssetFooter } from "./AssetFooter.tsx";
 import { AssetGallery } from "./AssetGallery.tsx";
 import { AssetToolbar, type Tab } from "./AssetToolbar.tsx";
 import { type AssetItem, useAssetActions, useAssets } from "./queries.ts";
+import { useAssetPanel } from "./state.ts";
 export function AssetPanelContent({
   canvasId,
   beforePlace,
@@ -31,16 +32,18 @@ export function AssetPanelContent({
   const [dragging, setDragging] = useState(false);
   const last = useRef(-1);
   const items = query.data?.assets ?? [];
+  const frameId = useAssetPanel((s) => (s.canvasId === canvasId ? s.frameId : undefined));
   const visible = useMemo(() => {
     const q = text.trim().toLowerCase();
     return items.filter(
       (a: AssetItem) =>
-        (tab === "all" || (tab === "used") === a.uses.length > 0) &&
+        (!frameId || a.kind === "image") &&
+        (tab === "all" || (tab === "used") === (a.retained || a.uses.length > 0)) &&
         (!q || a.name.toLowerCase().includes(q)),
     );
-  }, [items, tab, text]);
+  }, [items, tab, text, frameId]);
   const chosen = items.filter((a: AssetItem) => selected.includes(a.assetId));
-  const inUse = chosen.some((a: AssetItem) => a.uses.length > 0);
+  const inUse = chosen.some((a: AssetItem) => a.retained || a.uses.length > 0);
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
@@ -129,7 +132,7 @@ export function AssetPanelContent({
     >
       <AssetToolbar
         count={items.length}
-        usedCount={items.filter((asset) => asset.uses.length > 0).length}
+        usedCount={items.filter((asset) => asset.retained || asset.uses.length > 0).length}
         totalBytes={query.data?.totalBytes ?? 0}
         busy={busy}
         tab={tab}

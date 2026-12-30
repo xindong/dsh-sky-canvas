@@ -82,8 +82,12 @@ export function createAssetRoutes(database: CanvasDatabase) {
       const result = await database.write(async (tx) => {
         const catalog = await assetCatalog(tx);
         const wanted = catalog.assets.filter((item) => assetIds.includes(item.assetId));
-        const blocked = wanted.filter((item) => item.uses.length > 0).map((item) => item.assetId);
-        const deleted = wanted.filter((item) => item.uses.length === 0).map((item) => item.assetId);
+        const blocked = wanted
+          .filter((item) => item.retained || item.uses.length > 0)
+          .map((item) => item.assetId);
+        const deleted = wanted
+          .filter((item) => !item.retained && item.uses.length === 0)
+          .map((item) => item.assetId);
         if (deleted.length) {
           await tx.delete(canvasImages).where(inArray(canvasImages.id, deleted));
           await tx.delete(assetItems).where(inArray(assetItems.id, deleted));

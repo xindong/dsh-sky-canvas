@@ -905,10 +905,29 @@
     {
       "id": "56",
       "name": "创作流编辑与模板",
-      "paths": [],
-      "mode": "exclusive",
-      "notes": "本端没有可执行图的编辑器和模板库。不要将文本秘籍视作同类入口。",
-      "targetSuffix": null,
+      "paths": [
+        "src/client/features/workflows/FrameActions.tsx",
+        "src/client/features/workflows/History.tsx",
+        "src/client/features/workflows/Library.tsx",
+        "src/client/features/workflows/SaveTemplate.tsx",
+        "src/client/features/workflows/StepEditor.tsx",
+        "src/client/features/workflows/api.ts",
+        "src/client/features/workflows/author.test.ts",
+        "src/client/features/workflows/author.ts",
+        "src/client/features/workflows/clipboard.ts",
+        "src/client/features/workflows/placement.ts",
+        "src/server/features/workflows/templates.test.ts",
+        "src/server/features/workflows/templates.ts",
+        "src/shared/board/flow-template.ts",
+        "src/shared/schemas/flow-template.ts",
+        "src/client/features/canvases/ContextMenu.tsx",
+        "src/client/features/canvases/CanvasWorkspace.tsx",
+        "src/client/features/canvases/board/commands.ts",
+        "src/server/features/assets/catalog.ts"
+      ],
+      "mode": "interface",
+      "notes": "画布内创建、编组、连线和编辑步骤。模板展开重建节点与连线标识，不继承任务与结果。宿主连接、素材引用、数据库和组件在本端维护，仅对照接口。",
+      "targetSuffix": "src/client/features/workflows/author.ts",
       "copyAllowlist": []
     },
     {

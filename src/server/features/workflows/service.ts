@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import {
   flowConfirmation,
   flowScope,
@@ -69,7 +69,11 @@ export class Workflows {
           .select()
           .from(workflowRuns)
           .where(eq(workflowRuns.canvasId, canvasId))
-          .orderBy(desc(workflowRuns.created))
+          .orderBy(
+            sql`case when ${workflowRuns.status} = 'running' then 0 else 1 end`,
+            desc(workflowRuns.created),
+            sql`rowid desc`,
+          )
           .limit(100)
       ).map((r) => r.data),
     );

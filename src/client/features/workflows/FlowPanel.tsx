@@ -2,22 +2,12 @@ import { useEffect, useReducer, useState } from "react";
 import type { Plan, Run } from "../../../shared/schemas/workflow.ts";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { btn, en } from "../generation/common.ts";
+import { request } from "./api.ts";
+import { group } from "./author.ts";
+import { FrameActions } from "./FrameActions.tsx";
+import { panel } from "./Library.tsx";
+import { StepEditor } from "./StepEditor.tsx";
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
-  const response = await fetch(
-    "/sky-canvas/api/workflows/" + path,
-    body
-      ? {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-        }
-      : {},
-  );
-  const value = await response.json();
-  if (!response.ok) throw Error(value.error ?? "invalid");
-  return value;
-}
 const names: Record<string, string> = {
   pending: "待执行",
   input: "输入",
@@ -33,8 +23,24 @@ export function FlowPanel({ engine, canvasId }: { engine: ReadyBoard; canvasId: 
   const [, refresh] = useReducer((n) => n + 1, 0);
   const { board } = engine;
   useEffect(() => board.on("selection:change", refresh), [board]);
+  useEffect(() => board.on("change", refresh), [board]);
   const ids = board.selection.get();
+  if (
+    ids.length > 1 &&
+    ids.every((id) => {
+      const n = board.nodes.get(id);
+      return n && !n.parentId && n.type !== "frame";
+    })
+  )
+    return (
+      <div className={panel}>
+        <button type="button" className={btn} onClick={() => group(engine, [...ids])}>
+          {en() ? "Group as workflow" : "编组为创作流"}
+        </button>
+      </div>
+    );
   const node = ids.length === 1 ? board.nodes.get(ids[0]) : undefined;
+  if (node?.parentId) return <StepEditor key={node.id} engine={engine} node={node} />;
   if (node?.type !== "frame") return null;
   return <FrameRun key={node.id} engine={engine} frameId={node.id} canvasId={canvasId} />;
 }
@@ -109,7 +115,7 @@ function FrameRun({
   }
   const shown = plan ?? run;
   return (
-    <section className="sky:absolute sky:top-14 sky:right-4 sky:z-20 sky:max-h-[65%] sky:w-72 sky:overflow-auto sky:rounded-xl sky:border sky:border-border sky:bg-surface sky:p-3 sky:text-xs sky:text-foreground sky:shadow-lg">
+    <section className={panel}>
       <strong>{english ? "Workflow" : "创作流"}</strong>
       {run && !plan && <span> · {english ? run.status : names[run.status]}</span>}
       {run?.status === "unknown" && !plan && (
@@ -119,6 +125,7 @@ function FrameRun({
             : "结果待核实，请先检查生成记录。系统不会自动重发。"}
         </p>
       )}
+      {!active && !plan && <FrameActions engine={engine} canvasId={canvasId} frameId={frameId} />}
       {shown?.steps.map((s) => (
         <div key={s.id} className="sky:my-2 sky:break-words">
           {s.generation?.model ?? (s.type === "llm" ? shown.model?.model : s.type)} ·{" "}

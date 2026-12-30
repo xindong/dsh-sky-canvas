@@ -11,6 +11,8 @@ import { MediaActions } from "../previews/controls/MediaActions.tsx";
 import { SettingsDialog } from "../settings/SettingsDialog.tsx";
 import { installReducedMotion, useSettings, useSettingsSync } from "../settings/store.ts";
 import { FlowPanel } from "../workflows/FlowPanel.tsx";
+import { Library as FlowLibrary } from "../workflows/Library.tsx";
+import { placeInFrame } from "../workflows/placement.ts";
 import { BoardSurface, type ReadyBoard } from "./BoardSurface.tsx";
 import { CanvasMenu } from "./CanvasMenu.tsx";
 import { ContextMenu } from "./ContextMenu.tsx";
@@ -83,6 +85,9 @@ export function CanvasWorkspace() {
               <Library size={14} strokeWidth={1.75} />
               <span className="sky:@max-[440px]:hidden">{t("toolbar.assets")}</span>
             </button>
+            {engine && current && engine.host.dataset.canvasId === current.id && (
+              <FlowLibrary key={current.id} engine={engine} canvasId={current.id} button={button} />
+            )}
             <button
               type="button"
               className={button}
@@ -124,7 +129,7 @@ export function CanvasWorkspace() {
         <AssetPanel
           canvasId={current?.id}
           beforePlace={async () => engine?.save()}
-          afterPlace={async (ids) => engine?.arrange(ids)}
+          afterPlace={async (ids) => engine && placeInFrame(engine, ids)}
           onJump={jump}
         />
         <PlaybookPanel />
