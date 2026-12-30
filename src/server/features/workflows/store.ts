@@ -1,8 +1,9 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 import type { FlowModel, Plan, Run, Scope, Step } from "../../../shared/schemas/workflow.js";
-import { jobs, workflowRuns as table } from "../../db/schema.js";
+import { assetItems, jobs, workflowRuns as table } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
+import { maxReferenceBytes } from "../generation/limits.js";
 import { compileFrame, hash, reject } from "./compile.js";
 
 export function record(tx: Pick<AssetTransaction, "select">, id: string) {
@@ -84,6 +85,23 @@ export async function plan(
       if (primary !== old.asset) changed.add(s.id);
     }
     s.state = "cached";
+  }
+  // Only known, pinned inputs count here. Recheck dynamic outputs at execution.
+  for (const step of steps) {
+    if (step.type !== "processing" || step.state !== "pending") continue;
+    let total = 0;
+    for (const id of step.inputs) {
+      const asset = steps.find((s) => s.id === id)?.asset;
+      if (!asset) continue;
+      const row = await tx
+        .select({ size: assetItems.size })
+        .from(assetItems)
+        .where(eq(assetItems.id, asset))
+        .get();
+      if (!row) reject("reference_size");
+      total += row.size;
+      if (total > maxReferenceBytes) reject("reference_size");
+    }
   }
   const signature = hash([id, expires, scope, model, graph, previous?.id, steps]);
   return { ...scope, id, expires, model, signature, graph, steps };

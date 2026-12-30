@@ -187,53 +187,62 @@ test("04 displays names and sizes without reading files", () => {
   expect(formatBytes(1536)).toBe("1.5 KB");
 });
 
-test("56 and 57 transition independently and never grant copy permission", () => {
+test("only 56 may transition, 57 requires implemented interfaces on both sides", () => {
   fixture((root, peer, save) => {
     const local = load(join(import.meta.dirname, ".."), map.project);
     const byId = (id) => peer.modules.find((m) => m.id === id);
-    for (const active of [[], ["56"], ["57"], ["56", "57"]]) {
-      const a = structuredClone(local);
-      for (const id of ["56", "57"]) {
-        const item = a.get(id);
-        item.mode = active.includes(id) ? "interface" : "exclusive";
-        item.paths = active.includes(id) ? ["src/server/features/workflows/service.ts"] : [];
-        byId(id).mode = "exclusive";
-      }
+    const read = () => {
       save();
-      expect(() => pair(a, load(root, "sky-canvas"))).not.toThrow();
-      for (const id of active) byId(id).mode = "interface";
-      save();
-      expect(() => pair(a, load(root, "sky-canvas"))).not.toThrow();
-      for (const id of ["56", "57"].filter((i) => !active.includes(i))) {
-        byId(id).mode = "interface";
-        save();
-        expect(() => pair(a, load(root, "sky-canvas"))).toThrow();
-        byId(id).mode = "exclusive";
-      }
+      return load(root, "sky-canvas");
+    };
+    for (const [a, b, valid] of [
+      ["exclusive", "exclusive", true],
+      ["interface", "exclusive", true],
+      ["interface", "interface", true],
+      ["exclusive", "interface", false],
+    ]) {
+      const trial = structuredClone(local);
+      Object.assign(trial.get("56"), {
+        mode: a,
+        paths: a === "exclusive" ? [] : ["src/client/features/workflows/FlowPanel.tsx"],
+      });
+      byId("56").mode = b;
+      const check = () => pair(trial, read());
+      if (valid) expect(check).not.toThrow();
+      else expect(check).toThrow();
     }
+    byId("56").mode = "exclusive";
     for (const id of ["56", "57"]) {
-      const row = byId(id);
-      row.mode = "exclusive";
-      const original = structuredClone(row);
+      const row = byId(id),
+        original = structuredClone(row);
       for (const patch of [
         { paths: [] },
         { mode: "adapt" },
         { copyAllowlist: ["copy"] },
         { name: "wrong" },
         { paths: ["../x"] },
+        { paths: ["missing-file.ts"] },
+        ...(id === "57" ? [{ mode: "exclusive" }] : []),
       ]) {
         Object.assign(row, patch);
-        save();
-        expect(() => load(root, "sky-canvas")).toThrow();
+        expect(read).toThrow();
         Object.assign(row, original);
       }
-    }
-    save();
-    for (const id of ["56", "57"]) {
+      read();
       const result = run("--peer", root, id);
       expect(result.status).toBe(0);
-      expect(result.text).toContain(local.get(id).mode === "interface" ? "过渡中" : "双方一致");
+      expect(result.text).toContain(
+        id === "56" && local.get(id).mode === "interface" ? "过渡中" : "双方一致",
+      );
       expect(result.text).toContain("禁止直接复制");
+    }
+    for (const patch of [{ mode: "exclusive" }, { paths: [] }, { copyAllowlist: ["copy"] }]) {
+      const a = structuredClone(local),
+        b = read();
+      Object.assign(a.get("57"), patch);
+      expect(() => pair(a, b)).toThrow();
+      Object.assign(b.get("57"), patch);
+      expect(() => pair(a, b)).toThrow();
     }
   });
 });

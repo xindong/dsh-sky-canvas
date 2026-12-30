@@ -8,6 +8,7 @@ import {
 } from "../../../shared/schemas/workflow.js";
 import { workflowRuns } from "../../db/schema.js";
 import type { Generation } from "../generation/service.js";
+import { cancelStep } from "./cancel.js";
 import { reject } from "./compile.js";
 import { execute, type Language, next } from "./execute.js";
 import { plan, projectText, record, save } from "./store.js";
@@ -94,11 +95,12 @@ export class Workflows {
       for (const step of run.steps)
         if (["pending", "running"].includes(step.state)) step.state = "cancelled";
       if (active?.type === "llm") await projectText(tx, run, active);
+      const job = active?.jobId && (await cancelStep(tx, run.id, active.jobId));
       await save(tx, run);
-      return { run, job: active?.jobId };
+      return { run, job };
     });
     this.workers.get(id)?.abort();
-    if (result.job) await this.generation.action(result.job, "cancel");
+    if (result.job) this.generation.stopCancelled(result.job);
     return result.run;
   }
   private launch(id: string) {
