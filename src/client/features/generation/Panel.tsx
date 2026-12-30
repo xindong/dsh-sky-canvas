@@ -168,11 +168,7 @@ export function Panel({
         <button
           type="button"
           aria-label={english ? "Generate" : "开始生成"}
-          title={
-            selected
-              ? (english ? "Preview generation · " : "预览生成 · ") + selected.p.base
-              : undefined
-          }
+          title={selected ? (english ? "Generate · " : "开始生成 · ") + selected.p.base : undefined}
           disabled={!ready}
           className="sky:ml-auto sky:grid sky:size-7 sky:place-items-center sky:rounded-md sky:border-0 sky:bg-transparent sky:text-foreground sky:cursor-pointer sky:enabled:hover:bg-muted sky:disabled:opacity-40 sky:disabled:cursor-default"
           onClick={run}
