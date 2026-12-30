@@ -161,11 +161,30 @@ export function createCommands(
       };
     if (action) {
       event.preventDefault();
-      event.stopImmediatePropagation();
       void action();
     }
   };
-  host.addEventListener("keydown", key, true);
-  return { ...commands, destroy: () => host.removeEventListener("keydown", key, true) };
+  const guardBusyDelete = (event: KeyboardEvent) => {
+    if (
+      event.target instanceof HTMLInputElement ||
+      event.target instanceof HTMLTextAreaElement ||
+      (event.target instanceof HTMLElement && event.target.isContentEditable)
+    )
+      return;
+    const name = event.key.toLowerCase();
+    if ((name === "delete" || name === "backspace") && selectionBusy()) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  };
+  host.addEventListener("keydown", guardBusyDelete, true);
+  host.addEventListener("keydown", key);
+  return {
+    ...commands,
+    destroy: () => {
+      host.removeEventListener("keydown", guardBusyDelete, true);
+      host.removeEventListener("keydown", key);
+    },
+  };
 }
 export type BoardCommands = ReturnType<typeof createCommands>;

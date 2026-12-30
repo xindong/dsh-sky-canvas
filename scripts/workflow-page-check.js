@@ -330,7 +330,11 @@ export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
       );
       return item?.disabled === true;
     }, "Running step context action was not disabled while frame busy");
-    document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await waitFor(
+      () => !document.querySelector('[role="menu"]'),
+      "Escape did not close context menu",
+    );
     await settled(downstream.id);
     assert(
       confirms === 3 && (await calls()) === initialCalls + 5,

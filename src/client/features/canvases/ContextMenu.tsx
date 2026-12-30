@@ -27,13 +27,16 @@ export function ContextMenu({
       if (!ref.current?.contains(event.target as Node)) setMenu(undefined);
     };
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMenu(undefined);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu(undefined);
     };
     window.addEventListener("pointerdown", close, true);
-    window.addEventListener("keydown", key);
+    window.addEventListener("keydown", key, true);
     return () => {
       window.removeEventListener("pointerdown", close, true);
-      window.removeEventListener("keydown", key);
+      window.removeEventListener("keydown", key, true);
     };
   }, [menu]);
   const actions = buildMenuItems(engine, menu, t, previewStep, busy);
