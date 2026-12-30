@@ -1,0 +1,280 @@
+/** Verify node runs in the authenticated DSH page with a loopback-only fixture provider. */
+export async function verifyNodeWorkflow({ mockOrigin, mockCompiler }) {
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(mockOrigin)) throw new Error("Loopback mock required");
+  const name = `Single-step fixture ${crypto.randomUUID().slice(0, 8)}`;
+  const providerId = crypto.randomUUID();
+  const model = "gpt-image-2.6-flare";
+  const checks = [];
+  const assert = (value, label) => {
+    if (!value) throw new Error(label);
+  };
+  const safeCompiler = (plan) =>
+    !plan.model ||
+    (plan.model.provider === mockCompiler?.provider &&
+      mockCompiler.models.includes(plan.model.model));
+  async function waitFor(probe, label) {
+    const end = performance.now() + 10000;
+    while (performance.now() < end) {
+      const value = await probe();
+      if (value) return value;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    throw new Error(label);
+  }
+  const request = async (path, json, method = json === undefined ? "GET" : "POST") => {
+    const response = await originalFetch(`/sky-canvas/api${path}`, {
+      method,
+      ...(json === undefined
+        ? {}
+        : {
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(json),
+          }),
+    });
+    assert(response.ok, `${path} returned ${response.status}`);
+    return response.json();
+  };
+  const button = (pattern) =>
+    [...document.querySelectorAll("button")].find((el) =>
+      pattern.test((el.getAttribute("aria-label") ?? el.textContent).trim()),
+    );
+  async function click(pattern) {
+    const item = await waitFor(() => button(pattern), `Missing button ${pattern}`);
+    item.click();
+    return item;
+  }
+  const board = () => document.querySelector('[data-sky-board][data-phase="ready"]');
+  const originalFetch = window.fetch;
+  const before = board()?.dataset.canvasId;
+  const original = (await request("/canvases")).items.find((item) => item.id === before);
+  const calls = async () => (await (await originalFetch(`${mockOrigin}/calls`)).json()).calls;
+  const initialCalls = await calls();
+  const previews = [];
+  const previewErrors = [];
+  let confirms = 0;
+  const accepted = new Set();
+  let fixture;
+  let provider = false;
+  window.fetch = async (input, options) => {
+    const path = typeof input === "string" ? input : "";
+    if (path.endsWith("/workflows/confirm")) confirms++;
+    const response = await originalFetch(input, options);
+    if (path.endsWith("/workflows/preview")) {
+      const value = await response.clone().json();
+      if (response.ok) previews.push(value);
+      else previewErrors.push(value.error ?? response.status);
+    }
+    if (path.endsWith("/workflows/confirm") && response.ok)
+      accepted.add((await response.clone().json()).id);
+    return response;
+  };
+  try {
+    await request("/generation/providers", {
+      op: "save",
+      key: "local-fixture-key",
+      config: {
+        id: providerId,
+        name,
+        protocol: "OpenAI",
+        base: mockOrigin,
+        auth: "bearer",
+        models: [model],
+      },
+    });
+    provider = true;
+    fixture = (await request("/canvases", { name })).item.id;
+    const path = `/canvases/${fixture}/document`;
+    const read = async () => (await request(path)).document;
+    const write = (document) => request(path, { document, baseRevision: document.revision }, "PUT");
+    const solid = (id, type, x, y, props, parentId) => ({
+      id,
+      type,
+      name: id,
+      typeVersion: 1,
+      x,
+      y,
+      width: 132,
+      height: 104,
+      rotation: 0,
+      zIndex: type === "frame" ? 0 : 1,
+      props,
+      parentId,
+    });
+    const draft = (intent) => ({
+      status: "idle",
+      draft: { intent, target: `${providerId}/${model}` },
+    });
+    const initial = await read();
+    initial.viewport = { scale: 1, offset: { x: 20, y: 65 } };
+    initial.nodes = [
+      { ...solid("frame", "frame", 40, 40, {}), width: 462, height: 290 },
+      solid("upstream", "processing", 70, 100, draft("fixture upstream"), "frame"),
+      solid("target", "processing", 228, 100, draft("fixture target"), "frame"),
+      solid("other", "processing", 70, 220, draft("fixture unrelated"), "frame"),
+      solid("root", "processing", 70, 360, draft("fixture root")),
+    ];
+    initial.metadata = {
+      connections: [{ id: "link", source: "upstream", target: "target", kind: "data" }],
+    };
+    await write(initial);
+    const open = async (title, id) => {
+      await click(/^(切换画布|Switch canvas)$/);
+      await click(new RegExp(`^${title}$`));
+      await waitFor(() => board()?.dataset.canvasId === id, "Canvas did not open");
+    };
+    await open(name, fixture);
+
+    const menu = async (x, y, useEditor = false) => {
+      const host = board();
+      const rect = host.getBoundingClientRect();
+      const panel = host
+        .closest("section[data-sky-workbench]")
+        ?.querySelector("[data-sky-chat]:not([inert])");
+      const width = panel?.getClientRects().length
+        ? Math.max(1, panel.getBoundingClientRect().left - rect.left)
+        : host.clientWidth;
+      const height = host.clientHeight;
+      const padding = Math.min(72, width / 4, height / 4);
+      const scale = Math.min(1, (width - padding * 2) / 462, (height - padding * 2) / 424);
+      host.dispatchEvent(
+        new MouseEvent("contextmenu", {
+          bubbles: true,
+          clientX: rect.left + width / 2 + (x - 271) * scale,
+          clientY: rect.top + height / 2 + (y - 252) * scale,
+        }),
+      );
+      const run = await waitFor(
+        () =>
+          [...document.querySelectorAll('[role="menuitem"]')].find((el) =>
+            /仅运行此节点|Run This Step/.test(el.textContent),
+          ),
+        "Single-step context action missing",
+      );
+      if (useEditor) {
+        document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+        const editor = await waitFor(() => {
+          const item = button(/^(开始生成|Generate)$/);
+          return item && !item.disabled && item.getBoundingClientRect().width ? item : undefined;
+        }, "Free-canvas generation editor missing or disabled");
+        editor.click();
+      } else run.click();
+    };
+    const section = () =>
+      document.querySelector('[aria-label="单节点执行"], [aria-label="Step run"]');
+    const count = (list, status) => list.filter((s) => s.state === status).length;
+    await menu(275, 140);
+    await waitFor(
+      () => previews.length === 1 && button(/^(确认执行|Confirm and run)$/),
+      "Node preview missing",
+    );
+    const first = previews[0];
+    assert(first.nodeId === "target" && first.frameId === "frame", "Wrong target preview");
+    assert(
+      safeCompiler(first) && first.steps.every((s) => s.generation?.providerId === providerId),
+      "Fixture requires a loopback DSH model and its own image provider",
+    );
+    assert(
+      first.steps.map((s) => s.id).join() === "upstream,target" &&
+        count(first.steps, "pending") === 2,
+      "First preview must include the missing upstream only",
+    );
+    assert((await calls()) === initialCalls, "Preview reached mock provider");
+    const confirm = await click(/^(确认执行|Confirm and run)$/);
+    confirm.click();
+    const settled = async (id) =>
+      waitFor(async () => {
+        if (!accepted.has(id)) return;
+        const run = await request(`/workflows/${id}`);
+        if (run.status === "running") return;
+        assert(run.status === "succeeded", JSON.stringify(run.steps.map((s) => [s.id, s.state])));
+        return run;
+      }, "Run did not settle");
+    const completed = await settled(first.id);
+    await waitFor(
+      () => /已完成|succeeded/.test(section()?.textContent ?? ""),
+      "Run state was not shown",
+    );
+    assert(confirms === 1 && (await calls()) === initialCalls + 2, "Duplicate submission");
+    const updated = await read();
+    assert(
+      updated.nodes.find((n) => n.id === "other")?.props.status === "idle",
+      "Unrelated node ran",
+    );
+    const upstream = updated.nodes.find((n) => n.id === "upstream");
+    upstream.props.draft.intent = "edited after result";
+    await write(updated);
+    await menu(275, 140);
+    await waitFor(
+      () => previews.length === 2 && button(/^(确认执行|Confirm and run)$/),
+      "Second preview missing",
+    );
+    const next = previews[1];
+    assert(
+      safeCompiler(next) &&
+        count(next.steps, "pending") === 1 &&
+        next.steps[0].state === "cached" &&
+        next.steps[0].asset === completed.steps[0].asset &&
+        next.steps[1].generation?.providerId === providerId,
+      "Second preview must reuse the original upstream asset",
+    );
+    await click(/^(确认执行|Confirm and run)$/);
+    await settled(next.id);
+    assert((await calls()) === initialCalls + 3, "Upstream was submitted again");
+    checks.push(
+      "frame node context menu, confirmation, exact once, existing result reuse, unrelated node skipped",
+    );
+
+    await menu(110, 398, true);
+    await waitFor(
+      () => previews.length === 3 && button(/^(确认执行|Confirm and run)$/),
+      "Root preview missing",
+    );
+    const root = previews[2];
+    assert(
+      root.nodeId === "root" &&
+        !root.frameId &&
+        safeCompiler(root) &&
+        root.steps.length === 1 &&
+        root.steps[0].generation?.providerId === providerId,
+      "Invalid free-canvas scope",
+    );
+    await click(/^(确认执行|Confirm and run)$/);
+    await settled(root.id);
+    const history = await request(`/workflows/history/${fixture}`);
+    assert(
+      history.find((r) => r.id === root.id)?.status === "succeeded" &&
+        (await calls()) === initialCalls + 4,
+      "Root run missing from history or was submitted twice",
+    );
+    checks.push("free-canvas editor, writeback, and persisted run history");
+    return { checks, mockCalls: (await calls()) - initialCalls, confirms };
+  } catch (error) {
+    const alerts = [...document.querySelectorAll("[data-sky-workbench] [role=alert]")].map(
+      (item) => item.textContent,
+    );
+    throw new Error(
+      `${error.message} (${JSON.stringify({ previews: previews.map((p) => p.nodeId), previewErrors, alerts })})`,
+    );
+  } finally {
+    window.fetch = originalFetch;
+    if (fixture) {
+      if (original) {
+        await click(/^(切换画布|Switch canvas)$/);
+        await click(new RegExp(`^${RegExp.escape(original.name)}$`));
+        await waitFor(
+          () => board()?.dataset.canvasId === original.id,
+          "Original board did not reopen",
+        );
+      }
+      const { document: doc } = await request(`/canvases/${fixture}/document`);
+      const assets = [
+        ...new Set(
+          doc.nodes.flatMap((n) => Object.values(n.assetRefs ?? {}).map((r) => r.assetId)),
+        ),
+      ];
+      await request(`/canvases/${fixture}`, undefined, "DELETE");
+      if (assets.length) await request("/assets/delete", { assetIds: assets });
+    }
+    if (provider) await request(`/generation/remove/${providerId}`, {});
+  }
+}

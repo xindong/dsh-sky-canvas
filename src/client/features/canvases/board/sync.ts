@@ -3,9 +3,9 @@ import type { BoardDocument } from "pixiboardjs/core";
 import { translate } from "../../../i18n/index.ts";
 import { events as defaultEvents, type EventsClient } from "../../../lib/events.ts";
 import { useFeedback } from "../feedback.ts";
-import { rebase } from "./rebase.ts";
+import { rebase, retainUnsavedBoard } from "./rebase.ts";
 import { applyRemoteDocument } from "./remote.ts";
-import { coalesced, remoteReader, serializePull } from "./remoteRead.ts";
+import { coalesced, remoteDocument, serializePull } from "./remoteRead.ts";
 import type { PrepareRemote } from "./remoteSettle.ts";
 import { motion } from "./tidyMotion.ts";
 import { restoreViewport } from "./viewport.ts";
@@ -20,72 +20,78 @@ export async function syncBoard(
   fitOnOpen?: () => Promise<unknown> | undefined,
 ) {
   const controller = new AbortController();
-  const remoteDoc = remoteReader(canvasId, controller.signal);
-  const url = remoteDoc.url;
-  const read = remoteDoc.document;
-  let base = await read();
+  const remoteDoc = remoteDocument(canvasId, controller.signal);
+  let base = await remoteDoc.document();
   await board.document.load(base);
   if (fitOnOpen && base.nodes.length) await fitOnOpen();
   else restoreViewport(board, base);
   const snapshot = () => ({ ...board.document.toJSON(), viewport: board.viewport.get() });
   let savedSnapshot = JSON.stringify(snapshot());
   let dirty = false;
-  let saving = false;
   let conflicted = false;
   let failed = false;
   let applying = false;
   let rebases = 0;
   let disposed = false;
-  const recover = () =>
-    sessionStorage.setItem(
-      `sky-canvas:recovery:${canvasId}`,
-      JSON.stringify(board.document.toJSON()),
-    );
-  let again = false;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let pending: Promise<void> | undefined;
-  const flush = (): Promise<void> => {
-    if (pending)
-      return pending.then(() =>
-        !conflicted && !failed && (dirty || JSON.stringify(snapshot()) !== savedSnapshot)
-          ? flush()
-          : undefined,
-      );
-    pending = perform().finally(() => {
+  const hasLocalChanges = () => dirty || JSON.stringify(snapshot()) !== savedSnapshot;
+  const recovery = retainUnsavedBoard(board, canvasId, () => !!pending || hasLocalChanges());
+  let rebased = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const schedule = (ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => void flush(), ms);
+  };
+  const canSave = () => !conflicted && !failed && !motion.nodes && !controller.signal.aborted;
+  async function flush() {
+    if (pending) {
+      await pending;
+      if (conflicted || failed) return;
+    }
+    pending ??= save().finally(() => {
       pending = undefined;
     });
     return pending;
-  };
+  }
+  async function save() {
+    failed = false;
+    do {
+      rebased = false;
+      await perform();
+    } while (rebased || (dirty && canSave()));
+  }
   const perform = async () => {
-    if (JSON.stringify(snapshot()) !== savedSnapshot) dirty = true;
-    if (!dirty || saving || conflicted || motion.nodes || controller.signal.aborted) return;
-    saving = true;
+    if (hasLocalChanges()) dirty = true;
+    if (!dirty || !canSave()) return;
     dirty = false;
     const document = snapshot();
     const serialized = JSON.stringify(document);
     try {
-      const response = await fetch(url, {
-        method: "PUT",
-        signal: controller.signal,
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ baseRevision: base.revision, document }),
-      });
+      const response = await remoteDoc.save(document, base.revision);
       if (response.status === 409) {
-        const merged = rebases++ < 5 ? await rebase(board, base, response) : undefined;
+        applying = true;
+        const merged =
+          rebases++ < 5
+            ? await rebase(board, base, response).finally(() => {
+                applying = false;
+              })
+            : undefined;
+        applying = false;
         if (merged) {
           base = merged;
           savedSnapshot = "";
           dirty = true;
-          again = true;
+          rebased = true;
           return;
         }
         conflicted = true;
-        recover();
+        recovery.recover();
         throw new Error(translate("sync.conflict"));
       }
       if (!response.ok) throw new Error(translate("sync.saveFailed"));
       base = (await response.json()).document;
       savedSnapshot = serialized;
+      dirty = JSON.stringify(snapshot()) !== savedSnapshot;
       rebases = 0;
       failed = false;
       onError("");
@@ -94,35 +100,23 @@ export async function syncBoard(
       dirty = true;
       if (!controller.signal.aborted) onError(String(cause));
     } finally {
-      saving = false;
-      if (dirty && !conflicted && !disposed && !controller.signal.aborted) {
-        clearTimeout(timer); // never orphan an earlier pending flush
-        timer = setTimeout(() => void flush(), again ? 0 : 1000);
-      }
-      again = false;
+      if (dirty && !rebased && !conflicted && !disposed && !controller.signal.aborted)
+        schedule(1000);
     }
   };
   const off = board.on("change", (event) => {
     if (applying || event.changeSet.origin === "remote") return;
     dirty = true;
-    if (conflicted) recover();
-    clearTimeout(timer);
-    timer = setTimeout(() => void flush(), 120);
+    if (conflicted) recovery.recover();
+    schedule(120);
   });
   let stale = false;
+  const pullBlocked = () => dirty || !!pending || conflicted || controller.signal.aborted;
   const pull = async (
     force = false,
     stage?: (document: BoardDocument) => Promise<BoardDocument>,
   ) => {
-    if (
-      dirty ||
-      saving ||
-      applying ||
-      conflicted ||
-      motion.nodes ||
-      (useFeedback.getState().operation && !force) ||
-      controller.signal.aborted
-    ) {
+    if (pullBlocked() || applying || motion.nodes || (useFeedback.getState().operation && !force)) {
       if (stage) throw new Error(translate("sync.unsaved"));
       stale = true;
       return;
@@ -131,17 +125,11 @@ export async function syncBoard(
     let prepared: ReturnType<PrepareRemote>;
     try {
       if ((await remoteDoc.revision()) === base.revision) return;
-      const remote = await read();
+      const remote = await remoteDoc.document();
       if (remote.revision === base.revision) return;
       if (!force && !useFeedback.getState().operation) prepared = prepareRemote?.(remote);
       const ready = stage ? await stage(remote) : prepared ? await prepared.ready : remote;
-      if (
-        dirty ||
-        saving ||
-        conflicted ||
-        controller.signal.aborted ||
-        (!force && !prepared && useFeedback.getState().operation)
-      ) {
+      if (pullBlocked() || (!force && !prepared && useFeedback.getState().operation)) {
         if (stage) throw new Error(translate("sync.unsaved"));
         stale = true;
         return;
@@ -155,8 +143,7 @@ export async function syncBoard(
       else {
         // Preserve the server revision as the merge base until the staged geometry is saved.
         dirty = true;
-        clearTimeout(timer);
-        timer = setTimeout(() => void flush(), 120);
+        schedule(120);
       }
     } catch (cause) {
       if (stage) throw cause;
@@ -182,22 +169,14 @@ export async function syncBoard(
   const viewportOff = board.on("viewport:change", () => {
     if (!applying) {
       dirty = true;
-      clearTimeout(timer);
-      timer = setTimeout(() => void flush(), 500);
+      schedule(500);
     }
   });
-  const beforeUnload = (event: BeforeUnloadEvent) => {
-    if (!dirty && !saving && JSON.stringify(snapshot()) === savedSnapshot) return;
-    recover();
-    event.preventDefault();
-  };
-  window.addEventListener("beforeunload", beforeUnload);
   return {
     refresh,
     flush,
     assertSaved: () => {
-      if (dirty || conflicted || JSON.stringify(snapshot()) !== savedSnapshot)
-        throw new Error(translate("sync.unsaved"));
+      if (conflicted || hasLocalChanges()) throw new Error(translate("sync.unsaved"));
     },
     dispose: async () => {
       disposed = true;
@@ -206,9 +185,9 @@ export async function syncBoard(
       viewportOff();
       clearTimeout(timer);
       clearInterval(poll);
-      window.removeEventListener("beforeunload", beforeUnload);
+      recovery.dispose();
       await flush();
-      if (dirty || saving) recover();
+      if (dirty) recovery.recover();
       controller.abort();
     },
   };

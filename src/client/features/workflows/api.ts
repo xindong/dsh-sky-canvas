@@ -10,6 +10,8 @@ export async function request<T>(path: string, body?: unknown): Promise<T> {
       : {},
   );
   const value = await response.json();
-  if (!response.ok) throw Error(value.error ?? "invalid");
+  if (response.status >= 500) throw Error(value.error ?? "unavailable");
+  if (!response.ok) throw new WorkflowRequestError(value.error ?? "invalid");
   return value;
 }
+export class WorkflowRequestError extends Error {}

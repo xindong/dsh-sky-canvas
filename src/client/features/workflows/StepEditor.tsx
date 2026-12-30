@@ -6,10 +6,17 @@ import { btn, en, field, row, settings, useProviders } from "../generation/commo
 import { chosen, Options } from "../generation/Options.tsx";
 import { Select } from "../generation/Select.tsx";
 import { stepActions } from "./author.ts";
-import { panel } from "./Library.tsx";
 
 type Draft = { target?: string; intent?: string; options?: Record<string, string> };
-export function StepEditor({ engine, node }: { engine: ReadyBoard; node: BoardNode }) {
+export function StepEditor({
+  engine,
+  node,
+  preview,
+}: {
+  engine: ReadyBoard;
+  node: BoardNode;
+  preview: () => void;
+}) {
   const { board } = engine;
   const english = en();
   const id = node.id,
@@ -23,7 +30,6 @@ export function StepEditor({ engine, node }: { engine: ReadyBoard; node: BoardNo
   };
   const draft = props.draft ?? {};
   const providers = useProviders();
-  if (!frame) return null;
   const media = node.type === "processing",
     llm = node.type === "llm";
   const writable = ["idle", "succeeded", "failed", "cancelled"].includes(props.status ?? "idle");
@@ -37,17 +43,19 @@ export function StepEditor({ engine, node }: { engine: ReadyBoard; node: BoardNo
   const outputs = Object.keys(refs).filter((k) => k.startsWith("output:"));
   const change = (patch: Record<string, JsonValue>) => {
     const current = board.nodes.get(id);
-    if (current?.parentId !== frame || !writable) return;
+    if (!current || current.parentId !== frame || !writable) return;
     board.nodes.update(id, {
       props: { ...(current.props as Record<string, JsonValue>), ...patch },
     });
   };
   return (
-    <section className={panel + " sky:flex sky:flex-col sky:gap-3"}>
+    <div className="sky:flex sky:flex-col sky:gap-3">
       <div className={row}>
-        <button type="button" className={btn} onClick={() => engine.commands.focusNodes([frame])}>
-          {english ? "Back to workflow" : "返回创作流"}
-        </button>
+        {frame && (
+          <button type="button" className={btn} onClick={() => engine.commands.focusNodes([frame])}>
+            {english ? "Back to workflow" : "返回创作流"}
+          </button>
+        )}
         <strong>{llm ? "LLM" : node.name}</strong>
       </div>
       {(media || llm) && (
@@ -125,12 +133,18 @@ export function StepEditor({ engine, node }: { engine: ReadyBoard; node: BoardNo
         </>
       )}
       <div className={row}>
-        {stepActions(engine, frame, id).map((a) => (
-          <button type="button" className={btn} key={a.label} onClick={a.run}>
-            + {a.label}
+        {(media || llm) && (
+          <button type="button" className={btn} disabled={!writable} onClick={preview}>
+            {media ? (english ? "Generate" : "生成") : english ? "Run" : "执行"}
           </button>
-        ))}
+        )}
+        {frame &&
+          stepActions(engine, frame, id).map((a) => (
+            <button type="button" className={btn} key={a.label} onClick={a.run}>
+              + {a.label}
+            </button>
+          ))}
       </div>
-    </section>
+    </div>
   );
 }

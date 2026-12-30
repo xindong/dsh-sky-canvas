@@ -942,6 +942,8 @@
       "paths": [
         "src/server/features/workflows/service.ts",
         "src/server/features/workflows/compile.ts",
+        "src/server/features/workflows/node-scope.ts",
+        "src/server/features/workflows/node-scope.test.ts",
         "src/server/features/workflows/execute.ts",
         "src/server/features/workflows/store.ts",
         "src/server/features/workflows/routes.ts",
@@ -952,8 +954,10 @@
         "src/server/features/generation/limits.ts",
         "src/shared/schemas/workflow.ts",
         "src/client/features/workflows/FlowPanel.tsx",
+        "src/client/features/workflows/RunPanel.tsx",
         "src/plugin/run-flow.ts",
-        "src/plugin/workflow-language.ts"
+        "src/plugin/workflow-language.ts",
+        "docs/workflow-alignment.md"
       ],
       "mode": "interface",
       "notes": "按框编译数据连线。预览后明确确认，使用当前会话模型和本机连接。按持久化任务编号恢复，未知结果不得自动重发。",
@@ -999,7 +1003,13 @@
     {
       "id": "61",
       "name": "独有宿主验收",
-      "paths": ["scripts/dsh-local.py", "scripts/host-check.ts", "scripts/pack-check.ts"],
+      "paths": [
+        "scripts/dsh-local.py",
+        "scripts/host-check.ts",
+        "scripts/pack-check.ts",
+        "scripts/workflow-page-check.js",
+        "scripts/workflow-page-mock.js"
+      ],
       "mode": "exclusive",
       "notes": "本端专用 profile 和构建指纹验收，不复用其他实例或用户会话。",
       "targetSuffix": "scripts/dsh-local.py",

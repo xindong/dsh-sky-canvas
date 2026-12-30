@@ -93,3 +93,22 @@ export async function rebase(
   await applyRemoteDocument(board, merged);
   return remote;
 }
+
+export function retainUnsavedBoard(
+  board: PixiBoard,
+  canvasId: string,
+  hasUnsavedChanges: () => boolean,
+) {
+  const recover = () =>
+    sessionStorage.setItem(
+      `sky-canvas:recovery:${canvasId}`,
+      JSON.stringify(board.document.toJSON()),
+    );
+  const beforeUnload = (event: BeforeUnloadEvent) => {
+    if (!hasUnsavedChanges()) return;
+    recover();
+    event.preventDefault();
+  };
+  window.addEventListener("beforeunload", beforeUnload);
+  return { recover, dispose: () => window.removeEventListener("beforeunload", beforeUnload) };
+}

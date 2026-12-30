@@ -50,7 +50,7 @@ test("an Agent import landing while the page has unsaved edits merges instead of
   });
   expect(written.ok).toBe(true);
   await sync.flush();
-  await sync.flush();
+  expect(() => sync.assertSaved()).not.toThrow();
   expect(errors.filter(Boolean)).toEqual([]);
   const texts = board.document
     .toJSON()
@@ -60,4 +60,32 @@ test("an Agent import landing while the page has unsaved edits merges instead of
   const saved = await (await fetch("/sky-canvas/api/canvases/board/document")).json();
   expect(JSON.stringify(saved.document.nodes)).toContain("mine");
   expect(JSON.stringify(saved.document.nodes)).toContain("from import");
+});
+
+test("rebasing a remote asset update reloads cleanly without leaving board dirty", async () => {
+  const errors: string[] = [];
+  const { board, sync } = await fixture.setup(errors);
+  await board.nodes.create(node("local-1") as never);
+  await sync.flush();
+  const current = (await (await fetch("/sky-canvas/api/canvases/board/document")).json()).document;
+  const remotePut = await fetch("/sky-canvas/api/canvases/board/document", {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      baseRevision: current.revision,
+      document: {
+        ...current,
+        assets: [{ id: "asset-1", kind: "image", mime: "image/png" }],
+      },
+    }),
+  });
+  expect(remotePut.ok).toBe(true);
+  board.transaction(
+    "Edit",
+    () => board.nodes.update("local-1", { props: { text: "edited-after-asset" } } as never),
+    { origin: "ui" },
+  );
+  await sync.flush();
+  expect(() => sync.assertSaved()).not.toThrow();
+  expect(errors.filter(Boolean)).toEqual([]);
 });

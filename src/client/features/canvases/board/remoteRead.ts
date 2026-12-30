@@ -3,7 +3,7 @@ import { translate } from "../../../i18n/index.ts";
 import { withUsableViewport } from "./viewport.ts";
 
 /** REST reads behind reconciliation: events say "pull", these are the pulls. */
-export function remoteReader(canvasId: string, signal: AbortSignal) {
+export function remoteDocument(canvasId: string, signal: AbortSignal) {
   const base = `/sky-canvas/api/canvases/${encodeURIComponent(canvasId)}`;
   const get = async (path: string) => {
     const response = await fetch(base + path, { signal });
@@ -11,7 +11,13 @@ export function remoteReader(canvasId: string, signal: AbortSignal) {
     return response.json();
   };
   return {
-    url: `${base}/document`,
+    save: (document: BoardDocument, baseRevision: number) =>
+      fetch(`${base}/document`, {
+        method: "PUT",
+        signal,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ baseRevision, document }),
+      }),
     document: async () => withUsableViewport((await get("/document")).document as BoardDocument),
     /** Cheap: lets an event-driven refresh skip the full document when nothing moved. */
     revision: async () => (await get("/revision")).revision as number,

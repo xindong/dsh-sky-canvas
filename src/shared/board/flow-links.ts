@@ -30,3 +30,15 @@ export function frameLinks(doc: BoardDocument) {
     return link.kind === "data";
   });
 }
+
+/** Workflow steps on the free canvas follow ordinary incoming connections. */
+export function scopeLinks(doc: BoardDocument, frameId?: string) {
+  if (frameId !== undefined) return frameLinks(doc);
+  const roots = new Set(
+    doc.nodes.filter((n) => !n.parentId && n.type !== "frame").map((n) => n.id),
+  );
+  return edgeSchema
+    .array()
+    .parse(doc.metadata?.connections ?? [])
+    .filter((link) => roots.has(link.source) && roots.has(link.target));
+}

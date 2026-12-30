@@ -148,7 +148,7 @@ export type Job = GenerationInput & {
   /** Assigned inside the server only. Public submission schemas reject this field. */
   flow?: {
     runId: string;
-    frameId: string;
+    frameId?: string;
     assets: string[];
     connection?: string;
     model?: import("./workflow.js").FlowModel | null;

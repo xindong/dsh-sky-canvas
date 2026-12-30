@@ -12,12 +12,13 @@ import {
   flowDraft,
   llmDraft,
   noteInput,
-  type Scope,
+  type Plan,
   type Step,
 } from "../../../shared/schemas/workflow.js";
 import { assetItems, providers } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import { loadDocument } from "../canvases/documents.js";
+import { nodeOrder } from "./node-scope.js";
 
 export function hash(value: unknown) {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex");
@@ -40,7 +41,7 @@ export function order(doc: BoardDocument, frame: string) {
     ids.push(edge.source);
   }
   const done = new Set<string>();
-  const ordered: Array<{ node: Node; inputs: string[] }> = [];
+  const ordered: Array<{ node: Node; inputs: string[]; cached?: Step; kind?: string }> = [];
   while (done.size < nodes.length) {
     const next = nodes.find(
       (n) => !done.has(n.id) && incoming.get(n.id)?.every((id) => done.has(id)),
@@ -51,13 +52,26 @@ export function order(doc: BoardDocument, frame: string) {
   }
   return ordered;
 }
-export async function compileFrame(tx: AssetTransaction, scope: Scope, model?: FlowModel) {
+export async function compile(
+  tx: AssetTransaction,
+  scope: Pick<Plan, "canvasId" | "frameId" | "nodeId">,
+  model?: FlowModel,
+  pinned?: Step[],
+) {
   const doc = await loadDocument(tx, scope.canvasId);
   if (!doc) reject("canvas");
   const steps: Step[] = [];
   const outputKind = new Map<string, string>();
-  for (const { node, inputs } of order(doc, scope.frameId)) {
+  const { ordered, frameId } = scope.nodeId
+    ? await nodeOrder(tx, doc, scope.canvasId, scope.nodeId, pinned)
+    : { ordered: order(doc, scope.frameId ?? reject("frame")), frameId: scope.frameId };
+  for (const { node, inputs, cached, kind } of ordered) {
     const { id, type } = node;
+    if (cached && kind) {
+      steps.push(cached);
+      outputKind.set(id, kind);
+      continue;
+    }
     const images = inputs.filter((i) => outputKind.get(i) === "image");
     if (inputs.some((i) => !["image", "text"].includes(outputKind.get(i) ?? "")))
       reject("unsupported_input");
@@ -115,5 +129,8 @@ export async function compileFrame(tx: AssetTransaction, scope: Scope, model?: F
     steps.push(step);
   }
   if (!steps.some((s) => s.state === "pending")) reject("empty");
-  return { doc, steps, graph: hash(steps.map((s) => s.key)) };
+  const keys = steps.map((s) =>
+    s.state === "cached" ? [s.key, s.output, s.asset, s.jobId] : s.key,
+  );
+  return { doc, frameId, steps, graph: hash(scope.nodeId ? [frameId, keys] : keys) };
 }
