@@ -78,7 +78,6 @@ export async function compile(
       reject("unsupported_input");
     const base = {
       id,
-      ...(node.parentId ? { frameId: node.parentId } : {}),
       inputs,
       key: "",
       prompt: "",
@@ -133,16 +132,24 @@ export async function compile(
       outputKind.set(id, spec.kind);
     } else reject("unsupported_node");
     step.key = hash([step, model, inputs.map((i) => steps.find((s) => s.id === i)?.key)]);
+    if (node.parentId) step.frameId = node.parentId;
     steps.push(step);
   }
   if (!steps.some((s) => s.state === "pending")) reject("empty");
   const keys = steps.map((s) =>
     s.state === "cached" ? [s.key, s.output, s.asset, s.jobId] : s.key,
   );
+  const graphKey = scope.nodeIds?.length
+    ? [frameId, scope.nodeIds, keys]
+    : scope.nodeId
+      ? scope.mode && scope.mode !== "only"
+        ? [frameId, scope.mode, keys]
+        : [frameId, keys]
+      : keys;
   return {
     doc,
     frameId,
     steps,
-    graph: hash(subgraph ? [frameId, scope.mode, scope.nodeIds, keys] : keys),
+    graph: hash(graphKey),
   };
 }

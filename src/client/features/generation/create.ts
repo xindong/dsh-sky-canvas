@@ -1,6 +1,7 @@
 // Source: Cindy sky-canvas board/generationNode.ts (MIT).
 import type { PixiBoard } from "pixiboardjs";
 import { createNodeId } from "../../../shared/board/id.ts";
+import { effectiveMediaKind } from "../previews/controls/media-utils.ts";
 import { en } from "./common.ts";
 
 /** A local draft only. Nothing is sent or billed until the panel above the node is submitted. */
@@ -25,7 +26,7 @@ export function createGenerationNode(
       props: { status: "idle" },
     });
     for (const source of sources)
-      if (all.some((n) => n.id === source && n.type === "image"))
+      if (all.some((n) => n.id === source && effectiveMediaKind(n) === "image"))
         board.connections.create({ source, target: id });
   });
   board.selection.set([id]);

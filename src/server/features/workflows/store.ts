@@ -1,11 +1,14 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import type { FlowModel, Plan, Run, Scope, Step } from "../../../shared/schemas/workflow.js";
 import { assetItems, jobs, workflowRuns as table } from "../../db/schema.js";
 import type { AssetTransaction } from "../assets/storage.js";
 import { loadDocument, persistDocument, validateDocument } from "../canvases/documents.js";
 import { maxReferenceBytes } from "../generation/limits.js";
 import { compile, hash, reject } from "./compile.js";
+import { checkLocks, isFrameRunning, refreshUnknown } from "./locks.js";
 import { successfulOutput } from "./node-scope.js";
+
+export { isFrameRunning };
 
 export function record(tx: Pick<AssetTransaction, "select">, id: string) {
   return tx.select().from(table).where(eq(table.id, id)).get();
@@ -49,58 +52,6 @@ export async function save(tx: AssetTransaction, run: Run) {
     .onConflictDoUpdate({ target: table.id, set: { status, data: run } });
 }
 
-export async function isFrameRunning(tx: AssetTransaction, canvasId: string, frameId: string) {
-  const row = await tx
-    .select({ id: table.id })
-    .from(table)
-    .where(
-      and(eq(table.canvasId, canvasId), eq(table.frameId, frameId), eq(table.status, "running")),
-    )
-    .get();
-  return !!row;
-}
-
-async function checkLocks(tx: AssetTransaction, canvasId: string, steps: Step[]) {
-  const allocated = new Set(steps.filter((s) => s.state === "pending").map((s) => s.id));
-  if (!allocated.size) return;
-  const active = await tx
-    .select()
-    .from(table)
-    .where(and(eq(table.canvasId, canvasId), inArray(table.status, ["running", "unknown"])));
-  for (const { data: run } of active) {
-    if (!run.steps.some((s) => allocated.has(s.id))) continue;
-    if (run.status === "unknown") await refreshUnknown(tx, run);
-    if (
-      run.status === "unknown" &&
-      run.steps.some((s) => allocated.has(s.id) && s.state === "unknown")
-    )
-      reject("unknown");
-    if (
-      run.status === "running" &&
-      run.steps.some((s) => allocated.has(s.id) && ["pending", "running"].includes(s.state))
-    )
-      reject("running");
-  }
-}
-// A manual vendor lookup or download retry may resolve an uncertain step.
-// Reconcile the recorded identity only. Never submit or resume downstream work here.
-async function refreshUnknown(tx: AssetTransaction, run: Run) {
-  for (const step of run.steps) {
-    if (step.state !== "unknown" || !step.jobId) continue;
-    const job = (await tx.select().from(jobs).where(eq(jobs.id, step.jobId)).get())?.data;
-    if (job?.flow?.runId !== run.id || job.nodeId !== step.id || job.canvasId !== run.canvasId)
-      continue;
-    if (job.status === "succeeded" && job.assetId) {
-      step.state = "succeeded";
-      step.asset = job.assetId;
-    } else if (job.status === "cancelled" || job.status === "failed") step.state = job.status;
-  }
-  if (run.steps.some((s) => s.state === "unknown")) return;
-  run.status = run.steps.every((s) => ["cached", "input", "succeeded"].includes(s.state))
-    ? "succeeded"
-    : "failed";
-  await save(tx, run);
-}
 export async function plan(
   tx: AssetTransaction,
   scope: Scope,
@@ -117,7 +68,6 @@ export async function plan(
   }
   const { doc, frameId, steps, graph } = await compile(tx, scope, model);
   await checkLocks(tx, scope.canvasId, steps);
-  const changed = new Set<string>();
   for (const s of steps) {
     if (s.state !== "pending") continue;
     const node = doc.nodes.find((n) => n.id === s.id);
@@ -125,19 +75,31 @@ export async function plan(
     if (!["idle", "succeeded", "failed", "cancelled"].includes(props.status ?? "")) reject("busy");
     if (single) continue;
     const previousStep = previous?.steps.find((o) => o.id === s.id);
-    const cached = node && (await successfulOutput(tx, scope.canvasId, node))?.step;
-    const old = cached?.key === s.key ? cached : previousStep;
+    const saved = node ? await successfulOutput(tx, scope.canvasId, node) : undefined;
+    const useSaved = saved?.step.key === s.key;
+    const old = useSaved ? saved.step : previousStep;
+    const usedSteps = useSaved ? saved.runSteps : previous?.steps;
+    const inputsMatch = s.inputs.every((i) => {
+      const current = steps.find((v) => v.id === i);
+      const used = usedSteps?.find((v) => v.id === i);
+      return (
+        current &&
+        current.state !== "pending" &&
+        used &&
+        (current.output ?? "") === (used.output ?? "") &&
+        (current.asset ?? "") === (used.asset ?? "")
+      );
+    });
     if (
       scope.rerun ||
       old?.key !== s.key ||
       !["succeeded", "cached"].includes(old.state) ||
-      s.inputs.some((i) => changed.has(i) || steps.find((v) => v.id === i)?.state === "pending")
+      !inputsMatch
     )
       continue;
     if (s.type === "llm") {
       if (!old.output || old.output !== props.output) continue;
       s.output = old.output;
-      if (s.output !== old.output) changed.add(s.id);
     } else {
       if (!old.jobId || old.jobId !== props.generationId || props.status !== "succeeded") continue;
       const job = (await tx.select().from(jobs).where(eq(jobs.id, old.jobId)).get())?.data;
@@ -145,7 +107,6 @@ export async function plan(
       if (job?.status !== "succeeded" || !primary || !job.assetIds?.includes(primary)) continue;
       s.jobId = job.id;
       s.asset = primary;
-      if (primary !== old.asset) changed.add(s.id);
     }
     s.state = "cached";
   }

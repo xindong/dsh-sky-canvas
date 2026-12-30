@@ -95,11 +95,27 @@ export function updateStep(node: Node, job: Job, results: AssetRow[]) {
   refs.primary = refs["output:0"];
   refs.preview = { assetId: results[0].id, variant: "preview" };
   node.assetRefs = refs;
+  const primary = results[0];
   node.props = {
     ...props,
+    name: primary.name,
+    mimeType: primary.mime,
+    size: primary.size,
+    ...(primary.width && primary.height
+      ? { intrinsicWidth: primary.width, intrinsicHeight: primary.height }
+      : {}),
     outputCount: results.length,
     outputMeta: Object.fromEntries(
-      results.map((a) => [a.id, { kind: a.kind, name: a.name, mimeType: a.mime, size: a.size }]),
+      results.map((a) => [
+        a.id,
+        {
+          kind: a.kind,
+          name: a.name,
+          mimeType: a.mime,
+          size: a.size,
+          ...(a.width && a.height ? { width: a.width, height: a.height } : {}),
+        },
+      ]),
     ),
   };
 }

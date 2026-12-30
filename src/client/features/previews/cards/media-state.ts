@@ -1,4 +1,5 @@
 import { fitMediaRect, resolveTextureAssetRef } from "pixiboardjs";
+import { effectiveMediaKind } from "../controls/media-utils.ts";
 import { extensionOf } from "./file-info.ts";
 import type { LiveProgress, MediaNode, State } from "./types.ts";
 export const MEDIA_KINDS = [
@@ -37,15 +38,20 @@ export const naturalSizes = new Map<string, { width: number; height: number }>()
 export function mediaContentRect(node: MediaNode) {
   const width = positive(node.width),
     height = positive(node.height);
+  const kind = effectiveMediaKind(node) ?? node?.type;
   const fit =
-    node.type === "audio"
+    kind === "audio"
       ? "stretch"
       : node.fit === "cover" || node.fit === "stretch"
         ? node.fit
         : "contain";
   const natural = naturalSizes.get(node.id);
-  const nw = positive(node.props?.intrinsicWidth) || positive(natural?.width);
-  const nh = positive(node.props?.intrinsicHeight) || positive(natural?.height);
+  const primary = node.assetRefs?.primary?.assetId;
+  const meta = primary ? node.props?.outputMeta?.[primary] : undefined;
+  const nw =
+    positive(meta?.width) || positive(node.props?.intrinsicWidth) || positive(natural?.width);
+  const nh =
+    positive(meta?.height) || positive(node.props?.intrinsicHeight) || positive(natural?.height);
   return fit !== "contain" || !nw || !nh || !width || !height
     ? { x: 0, y: 0, width, height }
     : fitMediaRect({ width, height }, { width: nw, height: nh }, "contain");

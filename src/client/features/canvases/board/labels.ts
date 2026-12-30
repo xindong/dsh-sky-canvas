@@ -3,8 +3,8 @@ import type { PixiBoard } from "pixiboardjs";
 import { attachOverlayLayer } from "pixiboardjs/browser";
 import { mediaContentRect } from "../../previews/cards/media-state.ts";
 import {
+  effectiveMediaKind,
   formatTime,
-  isMedia,
   type MediaNode,
   mediaNode,
 } from "../../previews/controls/media-utils.ts";
@@ -49,16 +49,24 @@ const DOC_TAG: Record<string, string> = {
 };
 /** 媒体名称前的类型标签；视频音频有时长时显示时长。 */
 export function mediaTag(node: MediaNode): string {
-  const ext = (/\.([a-z0-9]{1,8})$/i.exec(String(node.props.name ?? ""))?.[1] ?? "").toLowerCase();
-  const plain = ["image", "video", "audio"].includes(node.type);
-  if ((node.type === "video" || node.type === "audio") && Number(node.props.duration) > 0)
+  const kind = effectiveMediaKind(node) ?? node.type;
+  const ext = (/\.([a-z0-9]{1,8})$/i.exec(String(nodeName(node)))?.[1] ?? "").toLowerCase();
+  const plain = ["image", "video", "audio"].includes(kind);
+  if ((kind === "video" || kind === "audio") && Number(node.props.duration) > 0)
     return formatTime(Number(node.props.duration));
-  return (!plain && DOC_TAG[ext]) || KIND_TAG[node.type] || node.type.toUpperCase();
+  return (!plain && DOC_TAG[ext]) || KIND_TAG[kind] || kind.toUpperCase();
 }
-export const nodeName = (node: MediaNode) =>
-  typeof node.props.name === "string" && node.props.name
-    ? node.props.name
-    : (node.name ?? node.type);
+export function nodeName(node: MediaNode) {
+  const primary = node.assetRefs?.primary?.assetId;
+  const metaName = primary
+    ? (node.props.outputMeta as Record<string, { name?: string }> | undefined)?.[primary]?.name
+    : undefined;
+  return typeof metaName === "string" && metaName
+    ? metaName
+    : typeof node.props.name === "string" && node.props.name
+      ? node.props.name
+      : (node.name ?? node.type);
+}
 const parts = new WeakMap<HTMLElement, { icon: HTMLElement; text: HTMLElement }>();
 const iconWidth = (icon?: string) => (icon ? 10 + icon.length * 8 : 0);
 const GAP = 5,
@@ -79,7 +87,7 @@ export function attachMediaLabels(
     collapsedClassName: "media-label-collapsed",
     item: (raw) => {
       const node = mediaNode(board, raw.id);
-      if (!node || !isMedia(node.type)) return undefined;
+      if (!node || !effectiveMediaKind(node)) return undefined;
       const rect = mediaContentRect(node),
         scale = board.viewport.get().scale;
       return {

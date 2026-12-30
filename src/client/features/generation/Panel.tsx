@@ -6,7 +6,9 @@ import { capability } from "../../../shared/schemas/generation.ts";
 import { modelLabel } from "../../../shared/schemas/image-models.js";
 import type { ReadyBoard } from "../canvases/BoardSurface.tsx";
 import { pop } from "../canvases/motion.ts";
+import { effectiveMediaKind } from "../previews/controls/media-utils.ts";
 import { en, settings, useProviders } from "./common.ts";
+import { useGenerationEdit } from "./edit-state.ts";
 import { editable } from "./NodeEditor.tsx";
 import { chosen, Options } from "./Options.tsx";
 import { References } from "./References.tsx";
@@ -40,15 +42,7 @@ export function Panel({
     .list()
     .filter((c) => c.target === id)
     .flatMap((c) => board.nodes.get(c.source) ?? []);
-  const sources = incoming.filter((node) => {
-    const primary = node.assetRefs?.primary?.assetId;
-    if (!primary) return false;
-    const props = node.props as { outputMeta?: Record<string, { kind?: string }> };
-    return (
-      node.type === "image" ||
-      (node.type === "processing" && props.outputMeta?.[primary]?.kind === "image")
-    );
-  });
+  const sources = incoming.filter((node) => effectiveMediaKind(node) === "image");
   const choices =
     providers.data?.flatMap((p) => p.models.map((m) => ({ p, m, id: p.id + "/" + m }))) ?? [];
   const selected = choices.find((x) => x.id === draft.target) ?? choices[0];
@@ -67,7 +61,8 @@ export function Panel({
   function change(patch: Draft) {
     const node = board.nodes.get(id);
     if (!node || !editable(board, id)) return;
-    const next = { ...draft, ...patch };
+    const defaults = selected && !draft.target ? { target: selected.id, options: params } : {};
+    const next = { ...defaults, ...draft, ...patch };
     if (JSON.stringify(next) === JSON.stringify(draft)) return;
     setDraft(next);
     board.transaction(
@@ -79,9 +74,26 @@ export function Panel({
       { origin: "ui", recordHistory: false } as never,
     );
   }
+  useEffect(() => {
+    if (!selected || draft.target) return;
+    const node = board.nodes.get(id);
+    if (!node || !editable(board, id)) return;
+    const next = { ...draft, target: selected.id, options: params };
+    setDraft(next);
+    board.transaction(
+      "Generation draft",
+      () =>
+        board.nodes.update(id, {
+          props: { ...(node.props as object), draft: next },
+        } as never),
+      { origin: "ui", recordHistory: false } as never,
+    );
+  }, [board, draft, id, params, selected]);
+
   function run() {
     if (!ready || !editable(board, id)) return;
     change({ target: selected.id, intent, options: params });
+    useGenerationEdit.getState().setEditingId(undefined);
     previewStep(id);
   }
   return (
@@ -92,7 +104,11 @@ export function Panel({
       className="sky:pointer-events-auto sky:flex sky:w-[min(388px,calc(100vw-20px))] sky:flex-col sky:gap-1 sky:rounded-xl sky:border sky:border-border sky:bg-surface sky:p-[5px] sky:text-xs sky:shadow-lg"
       onKeyDown={(e) => {
         e.stopPropagation();
-        if (e.key === "Escape") board.selection.clear();
+        if (e.key === "Escape") {
+          if (useGenerationEdit.getState().editingId === id)
+            useGenerationEdit.getState().setEditingId(undefined);
+          else board.selection.clear();
+        }
       }}
     >
       <References nodes={sources} />

@@ -6,6 +6,7 @@ import { createNodeTypeRegistry, NODE_TYPES } from "../../../shared/board/node-t
 import type { CanvasDatabase } from "../../db/index.js";
 import { agentAssetServices, prepareImports } from "../assets/agent-import.js";
 import { enrich } from "../workflows/inspect.js";
+import { runningFrames } from "../workflows/locks.js";
 import { resolveDeletePairs, tidyCanvas, viewCanvas } from "./agent-operations.js";
 import { loadDocument, persistDocument, validateDocument } from "./documents.js";
 import { hasImportSources, type ImportTracker } from "./importing.js";
@@ -63,6 +64,36 @@ async function runCanvasAgent(
       );
       const payload = input && typeof input === "object" ? (input as Record<string, unknown>) : {};
       const resolved = resolveDeletePairs(core, payload);
+      if (operation === "canvas.write" && payload.type !== "view") {
+        const lockedFrames = await runningFrames(tx, canvasId);
+        if (lockedFrames.size) {
+          const byId = new Map(document.nodes.map((node) => [node.id, node]));
+          const hits = new Set<string>();
+          for (const id of Array.isArray(payload.nodeIds) ? payload.nodeIds : [])
+            if (typeof id === "string") hits.add(id);
+          for (const item of Array.isArray(payload.updates) ? payload.updates : [])
+            if (
+              item &&
+              typeof item === "object" &&
+              typeof (item as { id?: unknown }).id === "string"
+            )
+              hits.add((item as { id: string }).id);
+          for (const edgeId of Array.isArray(resolved.input.connectionIds)
+            ? resolved.input.connectionIds
+            : []) {
+            const edge = core.connections.list().find((c) => c.id === edgeId);
+            if (edge) {
+              hits.add(edge.source);
+              hits.add(edge.target);
+            }
+          }
+          for (const id of hits) {
+            const target = byId.get(id);
+            if (lockedFrames.has(id) || (target?.parentId && lockedFrames.has(target.parentId)))
+              throw new Error("running");
+          }
+        }
+      }
       const noop =
         operation === "canvas.write" &&
         payload.type === "delete" &&
